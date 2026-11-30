@@ -42,6 +42,10 @@ At the top, from the latest check that holds a right fit:
 - a third plan: the room as drawn, thin, and the smallest room, bold, with an arrow and the distance on each wall that moves, and the area saved;
 - the two sets in 3D, side by side at the same scale, with dimension lines for L, W, H and labels for weight, pumps and power;
 - the other candidates as small chips, each with its reason in a hover.
+- a clash model (RF-06): the room in 3D with the walls cut away (the back walls at 1.1 m, the front ones at 0.25 m), the fixed things, the set, its service space as dashed boxes and each clash as a red box with the check that found it;
+- before and after (RF-07): the plan of the set in the model under the plan of the right fit, and a handle the person drags across to compare them;
+- how the floor is used (RF-08): for each of the two sets, the floor split into fixed equipment, the set, its service space, the door swing and free floor, in m² and per cent, counted on a 50 mm grid so each part of the floor counts once (`floorZones` in `web/src/rightfit.ts`);
+- the options board (RF-09): a small plan of every candidate in the room with its reason (fits, no standby, standby not known, doesn't fit). For this, each candidate in `others` also carries its body, envelope, service space and clashes, as the check already works them out.
 Two buttons send the right fit to the person's own linked Revit: **Place in Revit** swaps it into the model, as the Swap button does, after the person confirms in a Revit dialog (one Undo puts the old set back), and the page redraws the room after the swap; **Preview only** draws it without changing the model (MAF-37b). The message kinds are in `spec/features/revit_link.md` §9.
 
 ## 6. Tests
