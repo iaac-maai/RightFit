@@ -72,6 +72,9 @@ A RightFit tab with six buttons:
 
 The preview draws the set in the verdict colour (green would pass, amber flag, red FAIL), its service space in translucent teal, and clashes in red or amber, in a 3D view cropped to the room.
 
+## 5b. The right fit
+Since 30 Nov 2026 Check Pump also suggests the right fit and shows what it does to the room: `spec/features/right_fit.md`.
+
 ## 6. Tests
 `tests/test_space_checks.py`: hand-written cases for every check, on a made-up room; Luca approves the cases with the rules. The Revit part cannot run in CI; it is tested by hand in Revit 2026 and each test session is written up in `eval/revit/`.
 

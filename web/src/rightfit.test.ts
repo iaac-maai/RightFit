@@ -1,0 +1,55 @@
+// The right fit's drawings (spec/features/right_fit.md §6): the scale, the door and the pumps
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { doorDrawing, iso, isoBox, planBounds, pumpsInPlan, setParts, short, toPlan, type RFSet, type RightFit } from "./rightfit.ts";
+
+const set = (body: number[], envelope: number[]): RFSet => ({
+  set: { L: body[2] - body[0], W: body[3] - body[1], pumps: 2 }, label: "Maker Set", body, zones: [], envelope,
+  footprint_m2: 0, envelope_m2: 0, verdict: "pass", confirmed: true, served: true, fits: true, problems: [],
+});
+const rf: RightFit = {
+  current: set([-600, -350, 600, 350], [-1200, -350, 1200, 1150]),
+  suggested: set([-450, -300, 450, 300], [-1050, -300, 1050, 1100]),
+  current_ok: false, others: [], effect: { current_m2: 3.6 }, rules: [],
+  room: { outline: [[-2000, -1500], [3000, -1500], [3000, 2500], [-2000, 2500]], area_m2: 20, doors: [], things: [{ box: [-2000, -1500, -1500, 0] }] },
+};
+
+test("both plans share one frame: the room and both sets, with a margin", () => {
+  assert.deepEqual(planBounds(rf, 500), [-2500, -2000, 3500, 3000]);
+});
+
+test("the plan turns millimetres into the drawing, y up", () => {
+  const p = toPlan([-2500, -2000, 3500, 3000], 600); // 6 m across 600 units: 0.1 a millimetre
+  assert.equal(p.k, 0.1);
+  assert.equal(p.height, 500);
+  assert.equal(p.x(0), 250);
+  assert.equal(p.y(3000), 0);
+  assert.deepEqual(p.rect([0, 0, 1000, 500]), { x: 250, y: 250, width: 100, height: 50 });
+});
+
+test("a door is drawn in the wall its swing touches", () => {
+  const d = doorDrawing([1467, -696, 2567, 390], rf.room.outline.map(([x, y]) => [x === 3000 ? 2567 : x, y]));
+  assert.equal(d.side, "east");
+  assert.equal(d.r, 1086);
+  assert.equal(doorDrawing([1500, 1600, 2400, 2500], rf.room.outline).side, "north");
+});
+
+test("pumps stand in a row along the set, inside it", () => {
+  const p = pumpsInPlan([-600, -350, 600, 350], 3);
+  assert.equal(p.length, 3);
+  assert.deepEqual(p.map((c) => c.cx), [-400, 0, 400]);
+  for (const c of p) assert.ok(c.cx - c.r >= -600 && c.cx + c.r <= 600 && c.cy - c.r >= -350 && c.cy + c.r <= 350);
+});
+
+test("the isometric view: up is up, and a box shows three faces", () => {
+  assert.deepEqual(iso(0, 0, 100), [0, -100]);
+  const f = isoBox(0, 0, 0, 100, 100, 100);
+  assert.equal(f.top.split(" ").length, 4);
+  const parts = setParts(1200, 700, 900, 2);
+  assert.equal(parts.pumps.length, 2);
+  assert.ok(parts.pumps.every((q) => q.z1 <= 900 && q.z0 >= 0));
+});
+
+test("long Grundfos names are shortened for the labels", () => {
+  assert.equal(short("Grundfos Hydro Multi-E 2 CME 15-2 U2 A-A-A-A-A"), "Hydro Multi-E 2 CME 15-2");
+});
