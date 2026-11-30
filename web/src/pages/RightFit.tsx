@@ -45,7 +45,7 @@ export function RightFitView({ rf, at, onPreview, onPlace, revit, onRevitOk }: {
       <header className="rf-head">
         <div>
           <span className="rf-eyebrow">Right fit · room {rf.room.name ?? ""}</span>
-          <h2>{sug ? (rf.current_ok ? "A smaller set also fits" : "RightFit suggests a set that fits") : rf.current_ok ? "The set in the model fits" : "No candidate fits this room"}</h2>
+          <h2>{sug ? (rf.current_ok ? "A smaller set also fits" : "RightFit suggests a set that fits") : rf.current_ok ? (rf.previewing ? "This option fits" : "The set in the model fits") : "No candidate fits this room"}</h2>
         </div>
         <ul className="rf-legend" aria-label="Legend">
           <li><i className="lg-set" />pump set</li>
@@ -57,7 +57,7 @@ export function RightFitView({ rf, at, onPreview, onPlace, revit, onRevitOk }: {
       </header>
 
       <div className="rf-duo">
-        <PlanCard title="In the model" no="RF-01" s={cur} rf={rf} bounds={bounds} mark={cur.fits && cur.served ? "ok" : "no"} date={date} />
+        <PlanCard title={rf.previewing ? "Previewed in Revit" : "In the model"} no="RF-01" s={cur} rf={rf} bounds={bounds} mark={cur.fits && cur.served ? "ok" : "no"} date={date} />
         <div className="rf-arrow" aria-hidden="true">
           <svg viewBox="0 0 60 24"><path d="M2 12h50M44 4l10 8-10 8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           {rf.effect.given_back_m2 != null && <b>{rf.effect.given_back_m2 >= 0 ? "−" : "+"}{Math.abs(rf.effect.given_back_m2).toFixed(2)} m²</b>}
@@ -629,7 +629,7 @@ function Schedule({ rf }: { rf: RF }) {
     <article className="rf-card rf-schedule">
       <div className="rf-card-head"><span className="rf-tag">Area schedule</span><b>room {rf.room.name}: {s.room.toFixed(2)} m², fixed equipment {s.fixed.toFixed(2)} m²</b></div>
       <table>
-        <thead><tr><th /><th>In the model</th>{s.suggested && <th>Right fit</th>}{s.suggested && <th>Δ</th>}</tr></thead>
+        <thead><tr><th /><th>{rf.previewing ? "Previewed" : "In the model"}</th>{s.suggested && <th>Right fit</th>}{s.suggested && <th>Δ</th>}</tr></thead>
         <tbody>
           {rows.map(([name, f]) => {
             const a = s.current ? f(s.current) : "–", b = s.suggested ? f(s.suggested) : null;

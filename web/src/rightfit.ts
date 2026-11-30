@@ -27,6 +27,7 @@ export interface RFRoom {
 export interface SmallestRoom { outline: Pt[]; moved: Record<"west" | "east" | "south" | "north", number>; area_m2: number; was_m2: number; saved_m2: number; length: number; width: number; doors: { name?: string; width?: number; swing?: Box }[] }
 export interface RightFit {
   current: RFSet; suggested: RFSet | null; current_ok: boolean; room: RFRoom;
+  previewing?: boolean; // Check Pump on an option shown with Next Option: not in the model
   others: { label: string; id?: string; verdict: string; served: boolean; fits: boolean; why: string; L?: number; W?: number; H?: number }[];
   effect: { current_m2: number; suggested_m2?: number; given_back_m2?: number; smallest_room?: SmallestRoom | null };
   rules: string[];

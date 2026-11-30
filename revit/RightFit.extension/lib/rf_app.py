@@ -411,19 +411,20 @@ def right_fit_report(out, rf):
     """The right fit in the report: what RightFit suggests and what it does to the room."""
     out.print_md(u"## The right fit")
     cur, sug, e = rf["current"], rf["suggested"], rf["effect"]
+    this = u"The option on screen" if rf.get("previewing") else u"The set in the model"
     if rf["current_ok"]:
-        out.print_md(u"The set in the model serves the building and fits the room. A smaller one that also does: "
-                     u"**{}**.".format(sug["label"]) if sug else u"The set in the model serves the building and fits the room.")
+        out.print_md(this + u" serves the building and fits the room. A smaller one that also does: "
+                     u"**{}**.".format(sug["label"]) if sug else this + u" serves the building and fits the room.")
     elif sug is None:
         out.print_md(u"**No candidate both serves the building (one pump carries the duty) and fits this room.** "
                      u"The table below says what stops each one.")
         return
     else:
-        out.print_md(u"The set in the model does not fit or does not serve the building. RightFit suggests "
+        out.print_md(this + u" does not fit or does not serve the building. RightFit suggests "
                      u"**{}**: one pump carries the duty, and it stands in the room with its service space free.".format(
                          sug["label"]))
     if sug:
-        rows = [[u"", u"In the model", u"Right fit"],
+        rows = [[u"", u"On screen" if rf.get("previewing") else u"In the model", u"Right fit"],
                 [u"Set and service space take", u"{:.2f} m2".format(float(cur["envelope_m2"])), u"{:.2f} m2".format(float(sug["envelope_m2"]))],
                 [u"Size L x W x H mm", u"{:.0f} x {:.0f} x {:.0f}".format(float(cur["set"]["L"]), float(cur["set"]["W"]), float(cur["set"]["H"])),
                  u"{:.0f} x {:.0f} x {:.0f}".format(float(sug["set"]["L"]), float(sug["set"]["W"]), float(sug["set"]["H"]))],
