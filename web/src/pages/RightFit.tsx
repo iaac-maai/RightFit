@@ -244,6 +244,7 @@ function ScaleBar({ p, x, y }: { p: Plan; x: number; y: number }) {
 function PlanCard({ title, no, s, rf, bounds, mark, ghost, date }: { title: string; no: string; s: RFSet; rf: RF; bounds: Box; mark: "ok" | "no"; ghost?: RFSet; date: string }) {
   const p = toPlan(bounds, 460);
   const id = `rf-${title.replace(/\W/g, "")}`;
+  const notes = planNotes(s, rf, ghost);
   return (
     <article className="rf-card rf-plan">
       <div className="rf-card-head">
@@ -266,9 +267,11 @@ function PlanCard({ title, no, s, rf, bounds, mark, ghost, date }: { title: stri
         <Grid p={p} outline={rf.room.outline} />
         <Chains p={p} outline={rf.room.outline} env={s.envelope} />
         <SectionMark p={p} outline={rf.room.outline} y={(s.body[1] + s.body[3]) / 2} />
+        {notes.map((n) => <Keynote key={n.n} n={n.n} at={[p.x(n.at[0]), p.y(n.at[1])]} off={n.off} warn={n.warn} />)}
         <North x={p.width - 18} y={22} />
         <ScaleBar p={p} x={12} y={p.height - 10} />
       </svg>
+      <Keys notes={notes} />
       <TitleBlock no={no} name={`Plan · ${title.toLowerCase()}`} room={rf.room.name} date={date} />
       <ul className="rf-stats">
         <li><Glyph d="M3 3h14v14H3z M3 9h14" /><b>{m2(s.envelope_m2)}</b><span>with service</span></li>
@@ -516,7 +519,18 @@ function Section({ rf }: { rf: RF }) {
     );
   };
   const t = top(sug);
+  const sb = sug.body, sh = sb[5] - sb[4], sL = sb[2] - sb[0];
+  const secNotes: Note[] = [
+    { n: 1, at: [X(sb[0] + sL * 0.25), Z(sb[4] + sh * 0.74)], off: [-60, -40], text: `Motors, ${kw(sug.set)}` },
+    { n: 2, at: [X(sb[0] + sL * 0.5), Z(sb[4] + sh * 0.34)], off: [70, -30], text: "Manifold (schematic)" },
+    { n: 3, at: [X(sb[2] - 60), Z(sb[4] + sh * 0.8)], off: [60, -40], text: "Control panel" },
+    { n: 4, at: [X(sb[0] + sL * 0.2), Z(sb[4] + 40)], off: [-90, -6], text: "Base frame" },
+    ...(t ? [{ n: 5, at: [X(t[0] + 80), Z((t[4] + t[5]) / 2)] as Pt, off: [-70, -10] as Pt, text: `Service space above the motors, ${mm(t[5] - t[4])} mm` }] : []),
+    { n: t ? 6 : 5, at: [X(sb[0] - 300), Z((sb[5] + H) / 2)], off: [-60, 0], text: `Clear to the soffit: ${mm(H - sb[5])} mm` },
+    ...(rf.suggested && cur !== sug ? [{ n: t ? 7 : 6, at: [X(cur.body[2]), Z(cur.body[5] - 60)] as Pt, off: [60, -26] as Pt, text: `${short(cur.label)} as in the model, ${mm(cur.body[5] - cur.body[4])} mm high`, warn: true }] : []),
+  ];
   return (
+    <>
     <svg viewBox={`0 0 ${width} ${height}`} className="rf-svg" role="img" aria-label="Section A-A through the pump set">
       <defs>
         <pattern id="rf-sec-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#9aa5a0" strokeWidth="1" /></pattern>
@@ -553,7 +567,10 @@ function Section({ rf }: { rf: RF }) {
         <line x1={X(sug.body[0])} x2={X(sug.body[2])} y1={Z(-WALL - 380)} y2={Z(-WALL - 380)} />
         <text x={(X(sug.body[0]) + X(sug.body[2])) / 2} y={Z(-WALL - 380) - 3}>{mm(sug.body[2] - sug.body[0])}</text>
       </g>
+      {secNotes.map((n) => <Keynote key={n.n} n={n.n} at={n.at} off={n.off} warn={n.warn} />)}
     </svg>
+    <Keys notes={secNotes} />
+    </>
   );
 }
 
@@ -605,4 +622,53 @@ function diff(name: string, a: NonNullable<ReturnType<typeof schedule>["current"
   const [x, y, unit, up] = pick[name];
   const d = y - x;
   return { text: `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(unit === " pts" ? 0 : 2)}${unit}`, good: up ? d >= 0 : d <= 0 };
+}
+
+// ---------------------------------------------------------------- annotations: numbered keynotes with leaders
+
+interface Note { n: number; at: Pt; off: Pt; text: string; warn?: boolean }
+
+// A keynote: a numbered bubble with a leader to the point it describes, as on a construction drawing
+function Keynote({ n, at, off, warn }: { n: number; at: Pt; off: Pt; warn?: boolean }) {
+  const bx = at[0] + off[0], by = at[1] + off[1];
+  const elbow: Pt = [at[0] + off[0] * 0.55, by];
+  return (
+    <g className={warn ? "rf-key warn" : "rf-key"}>
+      <polyline points={`${at[0]},${at[1]} ${elbow[0]},${elbow[1]} ${bx},${by}`} />
+      <circle cx={at[0]} cy={at[1]} r="1.8" className="dot" />
+      <circle cx={bx} cy={by} r="7.5" /><text x={bx} y={by + 0.5}>{n}</text>
+    </g>
+  );
+}
+
+function Keys({ notes }: { notes: Note[] }) {
+  return (
+    <ol className="rf-keys">
+      {notes.map((n) => <li key={n.n} className={n.warn ? "warn" : undefined}><span>{n.n}</span>{n.text}</li>)}
+    </ol>
+  );
+}
+
+const depth = (z: Box, axis: "x" | "y") => Math.round(axis === "x" ? z[2] - z[0] : z[3] - z[1]);
+
+// What the plan's keynotes point at: the set, its front and side service space, each problem, the door, and on the
+// right fit the floor it gives back
+function planNotes(s: RFSet, rf: RF, ghost?: RFSet): Note[] {
+  const b = s.body, out: Note[] = [];
+  const add = (at: Pt, off: Pt, text: string, warn?: boolean) => out.push({ n: out.length + 1, at, off, text, warn });
+  add([b[0] + (b[2] - b[0]) * 0.15, b[1] + (b[3] - b[1]) * 0.15], [-46, 26], `${short(s.label)}: ${mm(s.set.L)} × ${mm(s.set.W)} × ${mm(s.set.H)} mm, ${s.set.pumps ?? "?"} pumps`);
+  const front = s.zones.find(([w]) => w === "front")?.[1], side = s.zones.find(([w]) => w === "right side")?.[1];
+  if (front) add([front[0] + (front[2] - front[0]) * 0.2, (front[1] + front[3]) / 2], [-44, -18], `Service space in front, ${mm(depth(front, "y"))} mm deep`);
+  if (side) add([(side[0] + side[2]) / 2, side[1] + 80], [34, 30], `Service space at the sides, ${mm(depth(side, "x"))} mm`);
+  for (const q of s.problems.filter((q) => q.boxes.length && ["S1", "S2", "S3"].includes(q.check)).slice(0, 2)) {
+    const c = q.boxes[0];
+    add([(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], [38, -22], `${q.check}: ${q.reason}`, true);
+  }
+  const d = rf.room.doors.find((x) => x.swing);
+  if (d?.swing) add([(d.swing[0] + d.swing[2]) / 2, (d.swing[1] + d.swing[3]) / 2], [-30, 34], `${d.name ?? "Door"}, ${mm(d.width)} mm wide: the way in and out (S4)`);
+  if (ghost) {
+    const g = ghost.envelope;
+    add([(g[0] + g[2]) / 2 + (g[2] - g[0]) * 0.3, (s.envelope[3] + g[3]) / 2], [44, -20], `Floor given back: ${Math.max(0, ghost.envelope_m2 - s.envelope_m2).toFixed(2)} m², and the set in the model (dashed)`);
+  }
+  return out;
 }

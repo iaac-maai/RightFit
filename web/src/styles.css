@@ -893,3 +893,18 @@ main { min-width: 0; }
 .rf-schedule tbody th { text-align: left; font-weight: 600; color: var(--rf-ink); }
 .rf-schedule td.good { color: var(--rf-green); font-weight: 700; }
 .rf-schedule td.bad { color: var(--rf-red); font-weight: 700; }
+/* Keynotes: numbered bubbles with leaders, and their list under the drawing */
+.rf-key polyline { fill: none; stroke: #1f2a25; stroke-width: 0.7; }
+.rf-key circle { fill: #fff; stroke: #1f2a25; stroke-width: 0.9; }
+.rf-key circle.dot { fill: #1f2a25; stroke: none; }
+.rf-key text { font-size: 8.5px; font-weight: 700; fill: #1f2a25; text-anchor: middle; dominant-baseline: middle; }
+.rf-key.warn polyline { stroke: var(--rf-red); }
+.rf-key.warn circle { stroke: var(--rf-red); }
+.rf-key.warn circle.dot { fill: var(--rf-red); }
+.rf-key.warn text { fill: var(--rf-red); }
+.rf-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; margin: 0; padding: 0; list-style: none; font-size: 11px; line-height: 1.35; color: #34423a; }
+.rf-keys li { display: flex; gap: 6px; align-items: baseline; }
+.rf-keys li span { flex: none; display: inline-grid; place-items: center; width: 15px; height: 15px; border: 1px solid #1f2a25; border-radius: 50%; font-size: 9px; font-weight: 700; }
+.rf-keys li.warn { color: var(--rf-red); }
+.rf-keys li.warn span { border-color: var(--rf-red); }
+@media (max-width: 640px) { .rf-keys { grid-template-columns: 1fr; } }
