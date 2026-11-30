@@ -3,6 +3,7 @@
 // check that ran in Revit; this page only draws them.
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { BeforeAfter, ClashModel, FloorSplit, OptionsBoard } from "./RightFitViews";
 import {
   chain, doorDrawing, extents, iso, isoBounds, isoBox, kw, m2, mm, planBounds, pumpsInPlan, schedule, setParts, short, toPlan,
   type Box, type Pt, type RFRoom, type RFSet, type RightFit as RF,
@@ -67,6 +68,35 @@ export function RightFitView({ rf, at, onPreview, onPlace, revit, onRevitOk }: {
             ? <div className="rf-card rf-none ok"><span className="rf-mark ok big">✓</span><p><b>It fits and serves the building.</b><br />No smaller candidate does both.</p></div>
             : <div className="rf-card rf-none"><span className="rf-mark no big">✕</span><p>No candidate both carries the duty with one pump and fits this room with its service space.</p></div>}
       </div>
+
+      <article className="rf-card">
+        <div className="rf-card-head"><span className="rf-tag">Clash model</span><b>{short(cur.label)} in room {rf.room.name}, walls cut away</b></div>
+        <ClashModel rf={rf} s={cur} />
+        <TitleBlock no="RF-06" name="Clash model, 3D" room={rf.room.name} date={date} />
+      </article>
+
+      {sug && (
+        <article className="rf-card">
+          <div className="rf-card-head"><span className="rf-tag">Before / after</span><b>drag across the plan</b></div>
+          <BeforeAfter rf={rf} before={cur} after={sug} draw={(s, ghost) => <PlanDrawing s={s} rf={rf} bounds={bounds} ghost={ghost} id={ghost ? "ba-a" : "ba-b"} />} />
+          <TitleBlock no="RF-07" name="Plan, before and after" room={rf.room.name} date={date} />
+        </article>
+      )}
+
+      <article className="rf-card">
+        <div className="rf-card-head"><span className="rf-tag">How the floor is used</span><b>{rf.room.area_m2.toFixed(2)} m² room</b></div>
+        <div className="rf-row">
+          <FloorSplit rf={rf} s={cur} title={rf.previewing ? "Previewed" : "In the model"} />
+          {sug && <FloorSplit rf={rf} s={sug} title="Right fit" />}
+        </div>
+        <TitleBlock no="RF-08" name="Area diagram" room={rf.room.name} date={date} />
+      </article>
+
+      <article className="rf-card">
+        <div className="rf-card-head"><span className="rf-tag">Options board</span><b>every candidate in this room</b></div>
+        <OptionsBoard rf={rf} />
+        <TitleBlock no="RF-09" name="Options board" room={rf.room.name} date={date} />
+      </article>
 
       <article className="rf-card">
         <div className="rf-card-head"><span className="rf-tag">Section A–A</span><b>through the set, looking to the back wall</b></div>
@@ -281,25 +311,7 @@ function PlanCard({ title, no, s, rf, bounds, mark, ghost, date }: { title: stri
         <span className="rf-tag">{title}</span>
         <b title={s.label}>{short(s.label)}</b>
       </div>
-      <svg viewBox={`0 0 ${p.width} ${p.height}`} className="rf-svg" role="img" aria-label={`Plan of the room with ${s.label}`}>
-        <Defs id={id} />
-        <Walls p={p} outline={rf.room.outline} doors={rf.room.doors} id={id} />
-        <Things p={p} room={rf.room} id={id} />
-        {ghost && (
-          <g>
-            <rect {...p.rect(ghost.envelope)} fill={`url(#${id}-free)`} />
-            <rect {...p.rect(s.envelope)} fill="#fff" />
-            <rect {...p.rect(ghost.body)} className="rf-ghost" />
-          </g>
-        )}
-        <SetInPlan p={p} s={s} id={id} />
-        <Grid p={p} outline={rf.room.outline} />
-        <Chains p={p} outline={rf.room.outline} env={s.envelope} />
-        <SectionMark p={p} outline={rf.room.outline} y={(s.body[1] + s.body[3]) / 2} />
-        {notes.map((n) => <Keynote key={n.n} n={n.n} at={[p.x(n.at[0]), p.y(n.at[1])]} off={n.off} warn={n.warn} />)}
-        <North x={p.width - 18} y={22} />
-        <ScaleBar p={p} x={12} y={p.height - 10} />
-      </svg>
+      <PlanDrawing s={s} rf={rf} bounds={bounds} ghost={ghost} id={id} notes={notes} />
       <Keys notes={notes} />
       <TitleBlock no={no} name={`Plan · ${title.toLowerCase()}`} room={rf.room.name} date={date} />
       <ul className="rf-stats">
@@ -308,6 +320,34 @@ function PlanCard({ title, no, s, rf, bounds, mark, ghost, date }: { title: stri
         <li><Glyph d="M11 2 4 11h5l-1 7 7-9h-5z" /><b>{kw(s.set)}</b><span>motors</span></li>
       </ul>
     </article>
+  );
+}
+
+
+// The plan itself: walls, door, fixed equipment, the set with its service space and clashes, the grid, the dimension
+// chains, the cut line, keynotes; with ghost, the floor given back
+export function PlanDrawing({ s, rf, bounds, ghost, id, notes = [] }: { s: RFSet; rf: RF; bounds: Box; ghost?: RFSet; id: string; notes?: Note[] }) {
+  const p = toPlan(bounds, 460);
+  return (
+    <svg viewBox={`0 0 ${p.width} ${p.height}`} className="rf-svg" role="img" aria-label={`Plan of the room with ${s.label}`}>
+      <Defs id={id} />
+      <Walls p={p} outline={rf.room.outline} doors={rf.room.doors} id={id} />
+      <Things p={p} room={rf.room} id={id} />
+      {ghost && (
+        <g>
+          <rect {...p.rect(ghost.envelope)} fill={`url(#${id}-free)`} />
+          <rect {...p.rect(s.envelope)} fill="#fff" />
+          <rect {...p.rect(ghost.body)} className="rf-ghost" />
+        </g>
+      )}
+      <SetInPlan p={p} s={s} id={id} />
+      <Grid p={p} outline={rf.room.outline} />
+      <Chains p={p} outline={rf.room.outline} env={s.envelope} />
+      <SectionMark p={p} outline={rf.room.outline} y={(s.body[1] + s.body[3]) / 2} />
+      {notes.map((n) => <Keynote key={n.n} n={n.n} at={[p.x(n.at[0]), p.y(n.at[1])]} off={n.off} warn={n.warn} />)}
+      <North x={p.width - 18} y={22} />
+      <ScaleBar p={p} x={12} y={p.height - 10} />
+    </svg>
   );
 }
 

@@ -1,7 +1,7 @@
 // The right fit's drawings (spec/features/right_fit.md §6): the scale, the door and the pumps
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chain, doorDrawing, iso, isoBox, planBounds, pumpsInPlan, schedule, setParts, short, toPlan, type RFSet, type RightFit } from "./rightfit.ts";
+import { chain, doorDrawing, floorZones, iso, isoBox, planBounds, pumpsInPlan, schedule, setParts, short, toPlan, type RFSet, type RightFit } from "./rightfit.ts";
 
 const set = (body: number[], envelope: number[]): RFSet => ({
   set: { L: body[2] - body[0], W: body[3] - body[1], pumps: 2 }, label: "Maker Set", body, zones: [], envelope,
@@ -66,4 +66,12 @@ test("the area schedule: the room's floor, the fixed equipment, the set with its
   assert.equal(s.current!.env, 3.6);
   assert.equal(Math.round(s.current!.free * 100) / 100, 20 - 0.75 - 3.6);
   assert.ok(s.suggested!.free > s.current!.free);
+});
+
+test("the floor split: every 50 mm square counted once, the shares add up to the whole room", () => {
+  const z = floorZones(rf, rf.suggested!);
+  const sum = z.reduce((a, b) => a + b.share, 0);
+  assert.ok(Math.abs(sum - 1) < 1e-9);
+  assert.equal(Math.round(z.find((k) => k.key === "set")!.m2 * 100) / 100, 0.54); // 900 x 600
+  assert.equal(Math.round(z.find((k) => k.key === "fixed")!.m2 * 100) / 100, 0.75);
 });

@@ -28,7 +28,8 @@ export interface SmallestRoom { outline: Pt[]; moved: Record<"west" | "east" | "
 export interface RightFit {
   current: RFSet; suggested: RFSet | null; current_ok: boolean; room: RFRoom;
   previewing?: boolean; // Check Pump on an option shown with Next Option: not in the model
-  others: { label: string; id?: string; verdict: string; served: boolean; fits: boolean; why: string; L?: number; W?: number; H?: number }[];
+  others: { label: string; id?: string; verdict: string; served: boolean; fits: boolean; why: string; L?: number; W?: number; H?: number;
+    body?: Box; envelope?: Box; zones?: [string, Box][]; clashes?: Box[] }[];
   effect: { current_m2: number; suggested_m2?: number; given_back_m2?: number; smallest_room?: SmallestRoom | null };
   rules: string[];
 }
@@ -155,4 +156,27 @@ export function schedule(rf: RightFit) {
     return { foot, env, service: env - foot, free, share: free / rf.room.area_m2, volume: (L * W * H) / 1e9 };
   };
   return { room: rf.room.area_m2, fixed, current: row(rf.current), suggested: row(rf.suggested) };
+}
+
+// The floor of the room split into what takes it: fixed equipment, the set, its service space, the door's swing, and
+// what is left. Overlaps count once, in that order (a 50 mm grid over the room).
+export function floorZones(rf: RightFit, s: RFSet) {
+  const e = extents(rf.room.outline);
+  const step = 50;
+  const inside = (b: Box, x: number, y: number) => x >= b[0] && x < b[2] && y >= b[1] && y < b[3];
+  const zones = s.zones.filter(([w]) => w !== "above the motors").map(([, z]) => z);
+  const swings = rf.room.doors.map((d) => d.swing).filter(Boolean) as Box[];
+  const n = { fixed: 0, set: 0, service: 0, door: 0, free: 0 };
+  for (let x = e.x0 + step / 2; x < e.x1; x += step) {
+    for (let y = e.y0 + step / 2; y < e.y1; y += step) {
+      if (rf.room.things.some((t) => inside(t.box, x, y))) n.fixed++;
+      else if (inside(s.body, x, y)) n.set++;
+      else if (zones.some((z) => inside(z, x, y))) n.service++;
+      else if (swings.some((z) => inside(z, x, y))) n.door++;
+      else n.free++;
+    }
+  }
+  const cell = (step * step) / 1e6;
+  const total = Object.values(n).reduce((a, b) => a + b, 0);
+  return (Object.keys(n) as (keyof typeof n)[]).map((k) => ({ key: k, m2: n[k] * cell, share: total ? n[k] / total : 0 }));
 }

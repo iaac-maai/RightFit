@@ -551,7 +551,11 @@ def right_fit(sets, room, service, current, base_z=0.0):
     others = [{"label": _name(r["set"]), "id": r["set"].get("id"), "verdict": r["verdict"]["verdict"],
                "served": _served(r), "fits": _fits(r),
                "why": u"also fits, but larger" if r in good else _why_not(r),
-               "L": r["set"].get("L"), "W": r["set"].get("W"), "H": r["set"].get("H")}
+               "L": r["set"].get("L"), "W": r["set"].get("W"), "H": r["set"].get("H"),
+               # enough to draw it in the room too (the options board, spec/features/right_fit.md section 5)
+               "body": r["body"], "envelope": _envelope(r),
+               "zones": [[w, z] for w, z in r["zones"] if w != "above the motors"],
+               "clashes": [b for q in r["results"] if q["would_be"] != "pass" and q["check"] in FITS for b in q["boxes"]]}
               for r in tried if r is not best]
     cur = _summary(now, room)
     sug = _summary(best, room) if best else None
