@@ -201,3 +201,18 @@ def test_the_smallest_room_stops_at_the_service_space_the_tank_and_the_door():
 def test_no_smallest_room_for_a_room_that_is_not_a_rectangle():
     l_room = dict(ROOM, outline=[[-2000, -1500], [3000, -1500], [3000, 2500], [0, 2500], [0, 200], [-2000, 200]])
     assert sc.smallest_room(pump_set(), l_room, SERVICE, 100) is None
+
+
+def test_a_door_swing_that_reaches_into_its_wall_still_lets_the_walls_move():
+    # Revit measures the door's swing from the wall's far face, so it pokes 100 mm past the room's outline
+    room = dict(ROOM, doors=[dict(ROOM["doors"][0], swing=[1500, 1600, 2400, 2600, 0, 2100])])
+    r = sc.smallest_room(pump_set(L=900, W=600), room, SERVICE, base_z=100)
+    assert r["moved"]["north"] == 1400 and r["moved"]["east"] == 600
+
+
+def test_when_the_set_in_the_model_fits_and_nothing_smaller_does_the_room_is_worked_out_for_it():
+    small = pump_set(id="small", L=900, W=600)
+    big = pump_set(id="big", L=4400)
+    out = sc.right_fit([small, big], ROOM, SERVICE, small, base_z=100)
+    assert out["current_ok"] and out["suggested"] is None
+    assert out["effect"]["smallest_room"]["moved"]["east"] == 600

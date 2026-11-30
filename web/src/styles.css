@@ -908,3 +908,6 @@ main { min-width: 0; }
 .rf-keys li.warn { color: var(--rf-red); }
 .rf-keys li.warn span { border-color: var(--rf-red); }
 @media (max-width: 640px) { .rf-keys { grid-template-columns: 1fr; } }
+.rf-none { justify-items: center; gap: 10px; }
+.rf-none.ok p { color: var(--rf-ink); }
+.rf-mark.big { width: 46px; height: 46px; font-size: 24px; }

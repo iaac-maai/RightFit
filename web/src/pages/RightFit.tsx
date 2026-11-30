@@ -10,6 +10,8 @@ import {
 
 const COL: Record<string, string> = { FAIL: "#c2402f", flag: "#c98a12", "would pass": "#2f7d4f", pass: "#2f7d4f", unclear: "#7a857f" };
 const WALL = 200; // mm drawn around the room as its walls
+// A name as Revit gives it, without RightFit's test-room prefix and the category in brackets
+const clean = (t = "") => t.replace(/\bRFT\s+/g, "").replace(/\s*\((Mechanical Equipment|Plumbing Fixtures|Generic Models|MechanicalEquipment|PlumbingFixtures|GenericModel)\)/g, "");
 // A set's colour on the drawings: red when it doesn't fit the room, amber when it fits but one pump may not carry the
 // duty, green when it does both (its own verdict also counts papers like the drinking-water approval)
 const colour = (s: RFSet) => (!s.fits ? COL.FAIL : !s.served ? COL.flag : COL.pass);
@@ -29,13 +31,14 @@ export function RightFitView({ rf, at, onPreview }: { rf: RF; at?: string; onPre
   const bounds = planBounds(rf, 1250);
   const date = (at ?? "").slice(0, 10);
   const cur = rf.current, sug = rf.suggested;
+  const stand = sug ?? (rf.current_ok ? cur : null); // the set the room is worked out for
   const room = rf.effect.smallest_room;
   return (
     <section className="rf" aria-label="The right fit">
       <header className="rf-head">
         <div>
           <span className="rf-eyebrow">Right fit · room {rf.room.name ?? ""}</span>
-          <h2>{sug ? (rf.current_ok ? "A smaller set also fits" : "RightFit suggests a set that fits") : "No candidate fits this room"}</h2>
+          <h2>{sug ? (rf.current_ok ? "A smaller set also fits" : "RightFit suggests a set that fits") : rf.current_ok ? "The set in the model fits" : "No candidate fits this room"}</h2>
         </div>
         <ul className="rf-legend" aria-label="Legend">
           <li><i className="lg-set" />pump set</li>
@@ -53,7 +56,9 @@ export function RightFitView({ rf, at, onPreview }: { rf: RF; at?: string; onPre
           {rf.effect.given_back_m2 != null && <b>{rf.effect.given_back_m2 >= 0 ? "−" : "+"}{Math.abs(rf.effect.given_back_m2).toFixed(2)} m²</b>}
         </div>
         {sug ? <PlanCard title="RightFit suggests" no="RF-02" s={sug} rf={rf} bounds={bounds} mark="ok" ghost={cur} date={date} />
-          : <div className="rf-card rf-none"><p>No candidate both carries the duty with one pump and fits this room with its service space.</p></div>}
+          : rf.current_ok
+            ? <div className="rf-card rf-none ok"><span className="rf-mark ok big">✓</span><p><b>It fits and serves the building.</b><br />No smaller candidate does both.</p></div>
+            : <div className="rf-card rf-none"><span className="rf-mark no big">✕</span><p>No candidate both carries the duty with one pump and fits this room with its service space.</p></div>}
       </div>
 
       <article className="rf-card">
@@ -62,16 +67,16 @@ export function RightFitView({ rf, at, onPreview }: { rf: RF; at?: string; onPre
         <TitleBlock no="RF-03" name="Section A–A" room={rf.room.name} date={date} />
       </article>
 
-      {sug && (
+      {stand && (
         <div className="rf-row">
           <article className="rf-card">
             <div className="rf-card-head"><span className="rf-tag">The room</span><b>{room && room.saved_m2 > 0 ? `${room.area_m2.toFixed(1)} m² instead of ${room.was_m2.toFixed(1)}` : "No wall can move"}</b></div>
-            {room ? <RoomPlan rf={rf} room={room} s={sug} /> : <p className="meta">The room is not a rectangle: the smallest room is not drawn.</p>}
+            {room ? <RoomPlan rf={rf} room={room} s={stand} /> : <p className="meta">The room is not a rectangle: the smallest room is not drawn.</p>}
             {room && room.saved_m2 > 0 && <p className="rf-big"><span>−{room.saved_m2.toFixed(2)}</span> m² of room</p>}
             <TitleBlock no="RF-04" name="Smallest room that works" room={rf.room.name} date={date} />
           </article>
           <article className="rf-card">
-            <div className="rf-card-head"><span className="rf-tag">3D, same scale</span><b>{short(cur.label)} → {short(sug.label)}</b></div>
+            <div className="rf-card-head"><span className="rf-tag">3D, same scale</span><b>{sug ? `${short(cur.label)} → ${short(sug.label)}` : short(cur.label)}</b></div>
             <Iso a={cur} b={sug} />
             <TitleBlock no="RF-05" name="Axonometric, same scale" room={rf.room.name} date={date} />
           </article>
@@ -84,7 +89,7 @@ export function RightFitView({ rf, at, onPreview }: { rf: RF; at?: string; onPre
         <span className="rf-tag">Other candidates</span>
         <ul>
           {rf.others.map((o, i) => (
-            <li key={i} title={o.why}>
+            <li key={i} title={clean(o.why)}>
               <i style={{ background: o.served && o.fits ? COL.pass : !o.served && o.why.startsWith("not known") ? COL.unclear : !o.served ? COL.FAIL : COL.flag }} />
               {short(o.label)}
               <span className="rf-why">{whyShort(o)}</span>
@@ -174,7 +179,7 @@ function Things({ p, room, id }: { p: Plan; room: RFRoom; id: string }) {
     <g className="rf-things">
       {room.things.map((t, i) => {
         const r = p.rect(t.box);
-        const name = (t.name ?? "").replace(/\s*\(.*\)$/, "").replace(/\s+\d.*$/, "");
+        const name = clean(t.name).replace(/\s*\(.*\)$/, "").replace(/\s+\d.*$/, "");
         return (
           <g key={i}>
             <rect {...r} fill={`url(#${id}-hatch)`} />
@@ -391,25 +396,25 @@ function IsoDim({ a, b, off, label }: { a: Pt; b: Pt; off: Pt; label: string }) 
   );
 }
 
-function Iso({ a, b }: { a: RFSet; b: RFSet }) {
+function Iso({ a, b }: { a: RFSet; b: RFSet | null }) {
   const size = (s: RFSet) => ({ L: s.set.L ?? s.body[2] - s.body[0], W: s.set.W ?? s.body[3] - s.body[1], H: s.set.H ?? 1000 });
-  const A = size(a), B = size(b);
+  const A = size(a), B = b ? size(b) : null;
   const gap = 1500;
-  const bb = isoBounds([A, B], gap);
+  const bb = isoBounds(B ? [A, B] : [A], gap);
   const width = 460, pad = 34;
   const k = (width - pad * 2) / (bb[2] - bb[0]);
   const height = (bb[3] - bb[1]) * k + pad * 2 + 30;
   const o: Pt = [bb[0] - pad / k, bb[1] - pad / k];
   const labelAt = (L: number, off: number) => { const [x] = iso(off + L / 2, 0, 0); return (x - o[0]) * k; };
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="rf-svg rf-iso-svg" role="img" aria-label={`${a.label} and ${b.label} in 3D at the same scale`}>
+    <svg viewBox={`0 0 ${width} ${height}`} className="rf-svg rf-iso-svg" role="img" aria-label={b ? `${a.label} and ${b.label} in 3D at the same scale` : `${a.label} in 3D`}>
       <IsoSet s={a} off={0} k={k} o={o} col={colour(a)} />
-      <IsoSet s={b} off={A.L + gap} k={k} o={o} col={colour(b)} />
+      {b && <IsoSet s={b} off={A.L + gap} k={k} o={o} col={colour(b)} />}
       <g className="rf-iso-labels">
         <text x={labelAt(A.L, 0)} y={height - 22}>{a.set.kg ? `${a.set.kg} kg` : ""}</text>
-        <text x={labelAt(B.L, A.L + gap)} y={height - 22}>{b.set.kg ? `${b.set.kg} kg` : ""}</text>
+        {b && B && <text x={labelAt(B.L, A.L + gap)} y={height - 22}>{b.set.kg ? `${b.set.kg} kg` : ""}</text>}
         <text x={labelAt(A.L, 0)} y={height - 8} className="sub">{kw(a.set)} · {((A.L * A.W * A.H) / 1e9).toFixed(2)} m³</text>
-        <text x={labelAt(B.L, A.L + gap)} y={height - 8} className="sub">{kw(b.set)} · {((B.L * B.W * B.H) / 1e9).toFixed(2)} m³</text>
+        {b && B && <text x={labelAt(B.L, A.L + gap)} y={height - 8} className="sub">{kw(b.set)} · {((B.L * B.W * B.H) / 1e9).toFixed(2)} m³</text>}
       </g>
     </svg>
   );
@@ -547,7 +552,7 @@ function Section({ rf }: { rf: RF }) {
         return <rect {...R(wx, 0, wx + WALL, h)} className="rf-sec-door"><title>door, {mm(h)} high</title></rect>;
       })()}
       {rf.room.things.filter((th) => th.box.length >= 6).map((th, i) => (
-        <rect key={i} {...R(th.box[0], th.box[4], th.box[2], th.box[5])} fill="url(#rf-sec-hatch)" className="rf-sec-thing"><title>{th.name}</title></rect>
+        <rect key={i} {...R(th.box[0], th.box[4], th.box[2], th.box[5])} fill="url(#rf-sec-hatch)" className="rf-sec-thing"><title>{clean(th.name)}</title></rect>
       ))}
       {t && <rect {...R(t[0], t[4], t[2], t[5])} className="rf-zone" />}
       {elev(sug, "rf-elev")}
@@ -662,7 +667,7 @@ function planNotes(s: RFSet, rf: RF, ghost?: RFSet): Note[] {
   if (side) add([(side[0] + side[2]) / 2, side[1] + 80], [34, 30], `Service space at the sides, ${mm(depth(side, "x"))} mm`);
   for (const q of s.problems.filter((q) => q.boxes.length && ["S1", "S2", "S3"].includes(q.check)).slice(0, 2)) {
     const c = q.boxes[0];
-    add([(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], [38, -22], `${q.check}: ${q.reason}`, true);
+    add([(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], [38, -22], `${q.check}: ${clean(q.reason)}`, true);
   }
   const d = rf.room.doors.find((x) => x.swing);
   if (d?.swing) add([(d.swing[0] + d.swing[2]) / 2, (d.swing[1] + d.swing[3]) / 2], [-30, 34], `${d.name ?? "Door"}, ${mm(d.width)} mm wide: the way in and out (S4)`);

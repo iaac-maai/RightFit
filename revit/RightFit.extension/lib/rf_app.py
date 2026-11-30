@@ -423,18 +423,24 @@ def right_fit_report(out, rf):
                      u"**{}**: one pump carries the duty, and it stands in the room with its service space free.".format(
                          sug["label"]))
     if sug:
-        rows = [[u"Set and service space take", u"{:.2f} m2".format(cur["envelope_m2"]), u"{:.2f} m2".format(sug["envelope_m2"])],
-                [u"Size L x W x H mm", u"{:.0f} x {:.0f} x {:.0f}".format(cur["set"]["L"], cur["set"]["W"], cur["set"]["H"]),
-                 u"{:.0f} x {:.0f} x {:.0f}".format(sug["set"]["L"], sug["set"]["W"], sug["set"]["H"])],
+        rows = [[u"", u"In the model", u"Right fit"],
+                [u"Set and service space take", u"{:.2f} m2".format(float(cur["envelope_m2"])), u"{:.2f} m2".format(float(sug["envelope_m2"]))],
+                [u"Size L x W x H mm", u"{:.0f} x {:.0f} x {:.0f}".format(float(cur["set"]["L"]), float(cur["set"]["W"]), float(cur["set"]["H"])),
+                 u"{:.0f} x {:.0f} x {:.0f}".format(float(sug["set"]["L"]), float(sug["set"]["W"]), float(sug["set"]["H"]))],
                 [u"Verdict", cur["verdict"], sug["verdict"]]]
-        out.print_table(rows, columns=[u"", u"In the model", u"Right fit"])
+        out.print_table(rows)  # the first row is the header
         sr = e.get("smallest_room")
-        give = e.get("given_back_m2", 0)
+        give = float(e.get("given_back_m2", 0))  # IronPython refuses {:.2f} on a whole number
         out.print_md(u"Floor given back: **{:.2f} m2**.".format(give) if give > 0 else
                      u"The right fit takes {:.2f} m2 more floor than the set in the model.".format(-give))
         if sr and sr["saved_m2"] > 0:
-            moved = u", ".join(u"{} wall {:.0f} mm".format(k, v) for k, v in sorted(sr["moved"].items()) if v)
+            moved = u", ".join(u"{} wall {:.0f} mm".format(k, float(v)) for k, v in sorted(sr["moved"].items()) if v)
             out.print_md(u"With the right fit the room could be **{:.2f} m2 smaller** ({:.2f} instead of {:.2f} m2): {}. "
                          u"A what-if for the architect, with the service space and every fixed thing kept.".format(
-                             sr["saved_m2"], sr["area_m2"], sr["was_m2"], moved))
+                             float(sr["saved_m2"]), float(sr["area_m2"]), float(sr["was_m2"]), moved))
         out.print_md(u"*Click Next Option to see it in the pump's place, then Swap to put it in the model.*")
+    sr = e.get("smallest_room")
+    if sug is None and rf["current_ok"] and sr and sr["saved_m2"] > 0:
+        moved = u", ".join(u"{} wall {:.0f} mm".format(k, float(v)) for k, v in sorted(sr["moved"].items()) if v)
+        out.print_md(u"With this set the room could be **{:.2f} m2 smaller** ({:.2f} instead of {:.2f} m2): {}. "
+                     u"A what-if for the architect.".format(float(sr["saved_m2"]), float(sr["area_m2"]), float(sr["was_m2"]), moved))

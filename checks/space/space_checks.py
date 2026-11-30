@@ -448,23 +448,29 @@ def _rectangle(outline):
 def _room_in(room, rect, moved):
     """The room with its walls at rect; a door on a wall that moved moves with it."""
     x0, y0, x1, y1 = rect
+    first = _rectangle(room["outline"])
     doors = []
     for d in room.get("doors", []):
         d = dict(d)
         sw = list(d.get("swing") or [])
         if sw:
-            for side, (i, j, k) in (("west", (0, 2, 0)), ("east", (2, 0, 2)), ("south", (1, 3, 1)), ("north", (3, 1, 3))):
+            # its part inside the room as drawn (Revit's swing reaches into the wall), moved with it
+            inner = _clip(sw, first) + sw[4:] if first else list(sw)
+            for side, (i, j) in (("west", (0, 2)), ("east", (2, 0)), ("south", (1, 3)), ("north", (3, 1))):
                 if moved.get(side) and _on_wall(d, room, side):
                     shift = moved[side] if side in ("west", "south") else -moved[side]
-                    sw[i] += shift
-                    sw[j] += shift
+                    for box in (sw, inner):
+                        box[i] += shift
+                        box[j] += shift
             d["swing"] = sw
+            d["inside"] = inner
         doors.append(d)
     return dict(room, outline=[[x0, y0], [x1, y0], [x1, y1], [x0, y1]], doors=doors)
 
 
-def _on_wall(door, room, side, tol=60):
-    """True when the door stands in that wall of the rectangular room (its swing touches the wall)."""
+def _on_wall(door, room, side, tol=300):
+    """True when the door stands in that wall of the rectangular room: its swing touches the wall, or reaches into
+    it (Revit measures the swing from the wall's far face, up to a wall's thickness away)."""
     r = _rectangle(room["outline"])
     sw = door.get("swing")
     if not r or not sw:
@@ -490,7 +496,8 @@ def _still_works(room, s, service, base_z, before, first):
         for d in room.get("doors", []):
             if d.get("swing") and overlap(o["box"], d["swing"]):
                 return False
-    return all(inside_outline(d["swing"], room["outline"]) for d in room.get("doors", []) if d.get("swing"))
+    # a swing measured in Revit reaches into the wall itself; only its part inside the room as drawn counts
+    return all(inside_outline(d.get("inside") or d["swing"], room["outline"]) for d in room.get("doors", []) if d.get("swing"))
 
 
 def smallest_room(s, room, service, base_z=0.0):
@@ -548,11 +555,13 @@ def right_fit(sets, room, service, current, base_z=0.0):
               for r in tried if r is not best]
     cur = _summary(now, room)
     sug = _summary(best, room) if best else None
+    keep = cur["fits"] and cur["served"]
     effect = {"current_m2": cur["envelope_m2"]}
     if sug:
         effect.update({"suggested_m2": sug["envelope_m2"], "given_back_m2": round(cur["envelope_m2"] - sug["envelope_m2"], 2),
                        "smallest_room": smallest_room(best["set"], room, service, base_z)})
-    keep = cur["fits"] and cur["served"]
+    elif keep:  # the set in the model is the right fit: the smallest room is worked out for it
+        effect["smallest_room"] = smallest_room(current, room, service, base_z)
     return {
         "current": cur, "suggested": sug, "others": others, "effect": effect,
         "current_ok": keep,
