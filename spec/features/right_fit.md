@@ -33,7 +33,7 @@ The same as Check Pump: the room from the model (outline, height, doors with the
 | `room` | the outline, the doors with their swing, the fixed things, in the pump's frame, to draw the plans |
 | `effect` | the floor the set and its service space take (m²) for both, the floor given back, and the smallest room: its outline, area, and how far each wall moved |
 
-Check Pump sends it with the check to RightFit online (`rightfit` in the run), and prints it in Revit's report.
+Check Pump sends it with the check to RightFit online (`rightfit` in the run), and prints it in Revit's report. Swap does the same with the new set as the one in the model, so the page shows the room as it is after the swap. The page draws the latest Check Pump or Swap.
 
 ## 5. On the Fit check page
 At the top, from the latest check that holds a right fit:

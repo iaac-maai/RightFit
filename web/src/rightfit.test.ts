@@ -1,7 +1,7 @@
 // The right fit's drawings (spec/features/right_fit.md §6): the scale, the door and the pumps
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { doorDrawing, iso, isoBox, planBounds, pumpsInPlan, setParts, short, toPlan, type RFSet, type RightFit } from "./rightfit.ts";
+import { chain, doorDrawing, iso, isoBox, planBounds, pumpsInPlan, schedule, setParts, short, toPlan, type RFSet, type RightFit } from "./rightfit.ts";
 
 const set = (body: number[], envelope: number[]): RFSet => ({
   set: { L: body[2] - body[0], W: body[3] - body[1], pumps: 2 }, label: "Maker Set", body, zones: [], envelope,
@@ -52,4 +52,18 @@ test("the isometric view: up is up, and a box shows three faces", () => {
 
 test("long Grundfos names are shortened for the labels", () => {
   assert.equal(short("Grundfos Hydro Multi-E 2 CME 15-2 U2 A-A-A-A-A"), "Hydro Multi-E 2 CME 15-2");
+});
+
+test("a dimension chain runs wall, set and service space, wall", () => {
+  assert.deepEqual(chain(-2000, 3000, -1200, 1200), [{ from: -2000, to: -1200 }, { from: -1200, to: 1200 }, { from: 1200, to: 3000 }]);
+  assert.deepEqual(chain(0, 100, 0, 100), [{ from: 0, to: 100 }]); // no zero-length pieces
+});
+
+test("the area schedule: the room's floor, the fixed equipment, the set with its service space and what is left", () => {
+  const s = schedule(rf);
+  assert.equal(s.room, 20);
+  assert.equal(s.fixed, 0.75); // the 500 x 1500 tank
+  assert.equal(s.current!.env, 3.6);
+  assert.equal(Math.round(s.current!.free * 100) / 100, 20 - 0.75 - 3.6);
+  assert.ok(s.suggested!.free > s.current!.free);
 });

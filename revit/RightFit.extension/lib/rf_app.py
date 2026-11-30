@@ -392,12 +392,12 @@ def candidates_table(out, g):
 
 # ---------------------------------------------------------------- the right fit (spec/features/right_fit.md)
 
-def find_right_fit(g):
-    """The right fit for the set in the model, and the place of that set in the candidates (for Next Option);
-    None when there are no candidates."""
+def find_right_fit(g, current=None):
+    """The right fit for the set in the model (or current, the set just swapped in), and the place of that set in
+    the candidates (for Next Option); None when there are no candidates."""
     if not g["sets"] or g["room"] is None:
         return None, None
-    rf = right_fit(g["sets"], g["room"], g["service"], g["current"], g["sit"].base_z)
+    rf = right_fit(g["sets"], g["room"], g["service"], current or g["current"], g["sit"].base_z)
     sug = rf["suggested"]
     index = None
     if sug is not None:

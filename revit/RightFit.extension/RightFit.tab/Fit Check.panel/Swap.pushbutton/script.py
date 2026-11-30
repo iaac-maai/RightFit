@@ -41,4 +41,8 @@ if res is None:
     forms.alert(msg, exitscript=True)
 out = script.get_output()
 rf_app.report(out, g, res, u"Swapped to {} {}".format(s["maker"], s["model"]), u"RightFit " + msg + u".")
-rf_online_pull.send(out, doc, g, res, "swap")
+# The right fit again, with the new set as the one in the model, so the Fit check page shows the room as it is now
+rf, _ = rf_app.find_right_fit(g, res["set"])
+if rf is not None:
+    rf_app.right_fit_report(out, rf)
+rf_online_pull.send(out, doc, g, res, "swap", rf)

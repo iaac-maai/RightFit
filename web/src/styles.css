@@ -860,3 +860,36 @@ main { min-width: 0; }
 .rf-why { color: var(--rf-mute); font-size: 11px; }
 .rf-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font-size: 11px; line-height: 1.45; color: var(--rf-mute); border-top: 1px dashed var(--rf-line); padding-top: 10px; }
 @media (prefers-reduced-motion: reduce) { .rf-card { animation: none; } }
+/* The right fit as a drawing set: grid axes, dimension chains, section, title blocks, schedule */
+.rf-grid line { stroke: #9aa5a0; stroke-width: 0.6; stroke-dasharray: 10 3 2 3; }
+.rf-grid circle { fill: #fff; stroke: #4a5650; stroke-width: 0.8; }
+.rf-grid text { font-size: 8.5px; font-weight: 700; fill: #1f2a25; text-anchor: middle; dominant-baseline: middle; }
+.rf-cut line { stroke: #1f2a25; stroke-width: 0.9; stroke-dasharray: 14 3 2 3; }
+.rf-cut path { fill: #1f2a25; }
+.rf-cut text { font-size: 9px; font-weight: 700; fill: #1f2a25; text-anchor: middle; }
+.rf-title { display: grid; grid-template-columns: auto 1fr auto auto; margin: 0; border: 1px solid #1f2a25; font-size: 10px; }
+.rf-title div { padding: 4px 8px; border-left: 1px solid #1f2a25; min-width: 0; }
+.rf-title div:first-child { border-left: 0; }
+.rf-title dt { font-size: 8px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rf-mute); }
+.rf-title dd { margin: 1px 0 0; font-weight: 700; color: var(--rf-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rf-slab { fill: #1f2a25; }
+.rf-sec-door { fill: #fff; stroke: #1f2a25; stroke-width: 0.8; stroke-dasharray: 3 2; }
+.rf-sec-thing { stroke: #9aa5a0; stroke-width: 0.8; opacity: 0.75; }
+.rf-ffl { stroke: #1f2a25; stroke-width: 1.2; }
+.rf-level path { fill: #1f2a25; }
+.rf-level line { stroke: #1f2a25; stroke-width: 0.7; }
+.rf-level text { font-size: 9px; fill: #2c3832; font-variant-numeric: tabular-nums; }
+.rf-elev .frame { fill: color-mix(in srgb, var(--c) 45%, #fff); stroke: var(--c); stroke-width: 0.9; }
+.rf-elev .pump { fill: color-mix(in srgb, var(--c) 20%, #fff); stroke: var(--c); stroke-width: 0.9; }
+.rf-elev .motor { fill: color-mix(in srgb, var(--c) 55%, #fff); stroke: var(--c); stroke-width: 0.9; }
+.rf-elev .manifold { fill: color-mix(in srgb, var(--c) 60%, #556); opacity: 0.85; }
+.rf-elev .panel { fill: color-mix(in srgb, var(--c) 30%, #fff); stroke: var(--c); stroke-width: 0.7; }
+.rf-dim.accent line { stroke: var(--rf-green); stroke-width: 1.2; }
+.rf-dim.accent text { fill: var(--rf-green); font-weight: 700; }
+.rf-iso-grid line { stroke: #c9d3cd; stroke-width: 0.5; }
+.rf-schedule table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.rf-schedule th, .rf-schedule td { padding: 6px 10px; text-align: right; border-bottom: 1px solid var(--rf-line); }
+.rf-schedule thead th { font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--rf-mute); font-weight: 700; border-bottom: 1.5px solid #1f2a25; }
+.rf-schedule tbody th { text-align: left; font-weight: 600; color: var(--rf-ink); }
+.rf-schedule td.good { color: var(--rf-green); font-weight: 700; }
+.rf-schedule td.bad { color: var(--rf-red); font-weight: 700; }

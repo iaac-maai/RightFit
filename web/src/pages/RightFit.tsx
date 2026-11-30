@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import {
-  doorDrawing, iso, isoBounds, isoBox, kw, m2, mm, planBounds, pumpsInPlan, setParts, short, toPlan,
+  chain, doorDrawing, extents, iso, isoBounds, isoBox, kw, m2, mm, planBounds, pumpsInPlan, schedule, setParts, short, toPlan,
   type Box, type Pt, type RFRoom, type RFSet, type RightFit as RF,
 } from "../rightfit";
 
@@ -26,7 +26,8 @@ export function RightFitPanel({ projectId, runId, onPreview }: { projectId: stri
 }
 
 export function RightFitView({ rf, at, onPreview }: { rf: RF; at?: string; onPreview?: (setId: string, label: string) => void }) {
-  const bounds = planBounds(rf);
+  const bounds = planBounds(rf, 1250);
+  const date = (at ?? "").slice(0, 10);
   const cur = rf.current, sug = rf.suggested;
   const room = rf.effect.smallest_room;
   return (
@@ -46,14 +47,20 @@ export function RightFitView({ rf, at, onPreview }: { rf: RF; at?: string; onPre
       </header>
 
       <div className="rf-duo">
-        <PlanCard title="In the model" s={cur} rf={rf} bounds={bounds} mark={cur.fits && cur.served ? "ok" : "no"} />
+        <PlanCard title="In the model" no="RF-01" s={cur} rf={rf} bounds={bounds} mark={cur.fits && cur.served ? "ok" : "no"} date={date} />
         <div className="rf-arrow" aria-hidden="true">
           <svg viewBox="0 0 60 24"><path d="M2 12h50M44 4l10 8-10 8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           {rf.effect.given_back_m2 != null && <b>{rf.effect.given_back_m2 >= 0 ? "−" : "+"}{Math.abs(rf.effect.given_back_m2).toFixed(2)} m²</b>}
         </div>
-        {sug ? <PlanCard title="RightFit suggests" s={sug} rf={rf} bounds={bounds} mark="ok" ghost={cur} />
+        {sug ? <PlanCard title="RightFit suggests" no="RF-02" s={sug} rf={rf} bounds={bounds} mark="ok" ghost={cur} date={date} />
           : <div className="rf-card rf-none"><p>No candidate both carries the duty with one pump and fits this room with its service space.</p></div>}
       </div>
+
+      <article className="rf-card">
+        <div className="rf-card-head"><span className="rf-tag">Section A–A</span><b>through the set, looking to the back wall</b></div>
+        <Section rf={rf} />
+        <TitleBlock no="RF-03" name="Section A–A" room={rf.room.name} date={date} />
+      </article>
 
       {sug && (
         <div className="rf-row">
@@ -61,13 +68,17 @@ export function RightFitView({ rf, at, onPreview }: { rf: RF; at?: string; onPre
             <div className="rf-card-head"><span className="rf-tag">The room</span><b>{room && room.saved_m2 > 0 ? `${room.area_m2.toFixed(1)} m² instead of ${room.was_m2.toFixed(1)}` : "No wall can move"}</b></div>
             {room ? <RoomPlan rf={rf} room={room} s={sug} /> : <p className="meta">The room is not a rectangle: the smallest room is not drawn.</p>}
             {room && room.saved_m2 > 0 && <p className="rf-big"><span>−{room.saved_m2.toFixed(2)}</span> m² of room</p>}
+            <TitleBlock no="RF-04" name="Smallest room that works" room={rf.room.name} date={date} />
           </article>
           <article className="rf-card">
             <div className="rf-card-head"><span className="rf-tag">3D, same scale</span><b>{short(cur.label)} → {short(sug.label)}</b></div>
             <Iso a={cur} b={sug} />
+            <TitleBlock no="RF-05" name="Axonometric, same scale" room={rf.room.name} date={date} />
           </article>
         </div>
       )}
+
+      <Schedule rf={rf} />
 
       <div className="rf-others">
         <span className="rf-tag">Other candidates</span>
@@ -230,7 +241,7 @@ function ScaleBar({ p, x, y }: { p: Plan; x: number; y: number }) {
   );
 }
 
-function PlanCard({ title, s, rf, bounds, mark, ghost }: { title: string; s: RFSet; rf: RF; bounds: Box; mark: "ok" | "no"; ghost?: RFSet }) {
+function PlanCard({ title, no, s, rf, bounds, mark, ghost, date }: { title: string; no: string; s: RFSet; rf: RF; bounds: Box; mark: "ok" | "no"; ghost?: RFSet; date: string }) {
   const p = toPlan(bounds, 460);
   const id = `rf-${title.replace(/\W/g, "")}`;
   return (
@@ -252,9 +263,13 @@ function PlanCard({ title, s, rf, bounds, mark, ghost }: { title: string; s: RFS
           </g>
         )}
         <SetInPlan p={p} s={s} id={id} />
+        <Grid p={p} outline={rf.room.outline} />
+        <Chains p={p} outline={rf.room.outline} env={s.envelope} />
+        <SectionMark p={p} outline={rf.room.outline} y={(s.body[1] + s.body[3]) / 2} />
         <North x={p.width - 18} y={22} />
         <ScaleBar p={p} x={12} y={p.height - 10} />
       </svg>
+      <TitleBlock no={no} name={`Plan · ${title.toLowerCase()}`} room={rf.room.name} date={date} />
       <ul className="rf-stats">
         <li><Glyph d="M3 3h14v14H3z M3 9h14" /><b>{m2(s.envelope_m2)}</b><span>with service</span></li>
         <li><Glyph d="M6 4h8l2 12H4z M8 4a2 2 0 1 1 4 0" /><b>{s.set.kg ? `${s.set.kg} kg` : "–"}</b><span>weight</span></li>
@@ -327,6 +342,16 @@ function IsoSet({ s, off, k, o, col, faint }: { s: RFSet; off: number; k: number
   const dl = [corner(0, W, 0), corner(L, W, 0)], dw = [corner(L, W, 0), corner(L, 0, 0)], dh = [corner(0, W, 0), corner(0, W, H)];
   return (
     <g className={faint ? "rf-iso faint" : "rf-iso"} style={{ ["--c" as string]: col }}>
+      <g className="rf-iso-grid">
+        {Array.from({ length: Math.floor((L + 500) / 250) + 1 }, (_, i) => -250 + i * 250).map((x) => {
+          const a = tr(x, -250, 0), b = tr(x, W + 250, 0);
+          return <line key={`gx${x}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />;
+        })}
+        {Array.from({ length: Math.floor((W + 500) / 250) + 1 }, (_, i) => -250 + i * 250).map((y) => {
+          const a = tr(-250, y, 0), b = tr(L + 250, y, 0);
+          return <line key={`gy${y}`} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} />;
+        })}
+      </g>
       <polygon points={base.left} className="f-left" /><polygon points={base.right} className="f-right" /><polygon points={base.top} className="f-top" />
       <polygon points={ctrl.left} className="f-left ctrl" /><polygon points={ctrl.right} className="f-right ctrl" /><polygon points={ctrl.top} className="f-top ctrl" />
       {pumps.map((q, i) => {
@@ -380,9 +405,204 @@ function Iso({ a, b }: { a: RFSet; b: RFSet }) {
       <g className="rf-iso-labels">
         <text x={labelAt(A.L, 0)} y={height - 22}>{a.set.kg ? `${a.set.kg} kg` : ""}</text>
         <text x={labelAt(B.L, A.L + gap)} y={height - 22}>{b.set.kg ? `${b.set.kg} kg` : ""}</text>
-        <text x={labelAt(A.L, 0)} y={height - 8} className="sub">{kw(a.set)}</text>
-        <text x={labelAt(B.L, A.L + gap)} y={height - 8} className="sub">{kw(b.set)}</text>
+        <text x={labelAt(A.L, 0)} y={height - 8} className="sub">{kw(a.set)} · {((A.L * A.W * A.H) / 1e9).toFixed(2)} m³</text>
+        <text x={labelAt(B.L, A.L + gap)} y={height - 8} className="sub">{kw(b.set)} · {((B.L * B.W * B.H) / 1e9).toFixed(2)} m³</text>
       </g>
     </svg>
   );
+}
+
+// ---------------------------------------------------------------- drawing furniture: grid, chains, section mark, title block
+
+// Grid axes, as on a general arrangement: lettered across, numbered up, on the room's wall lines
+function Grid({ p, outline }: { p: Plan; outline: Pt[] }) {
+  const e = extents(outline);
+  const xs = [e.x0, e.x1], ys = [e.y0, e.y1];
+  const top = p.y(e.y1 + 1000), left = p.x(e.x0 - 1000);
+  return (
+    <g className="rf-grid">
+      {xs.map((x, i) => (
+        <g key={`x${i}`}>
+          <line x1={p.x(x)} x2={p.x(x)} y1={top + 9} y2={p.y(e.y0 - 300)} />
+          <circle cx={p.x(x)} cy={top} r="8" /><text x={p.x(x)} y={top + 0.5}>{String.fromCharCode(65 + i)}</text>
+        </g>
+      ))}
+      {ys.map((y, i) => (
+        <g key={`y${i}`}>
+          <line y1={p.y(y)} y2={p.y(y)} x1={left + 9} x2={p.x(e.x1 + 300)} />
+          <circle cx={left} cy={p.y(y)} r="8" /><text x={left} y={p.y(y) + 0.5}>{i + 1}</text>
+        </g>
+      ))}
+    </g>
+  );
+}
+
+// Dimension chains outside the walls: wall to the set's service space, the service space, to the other wall
+function Chains({ p, outline, env }: { p: Plan; outline: Pt[]; env: Box }) {
+  const e = extents(outline);
+  const yh = e.y0 - WALL - 380, xv = e.x1 + WALL + 380;
+  return (
+    <g>
+      {chain(e.x0, e.x1, env[0], env[2]).map((c, i) => <Dim key={`h${i}`} p={p} a={[c.from, yh]} b={[c.to, yh]} label={mm(c.to - c.from)} />)}
+      <Dim p={p} a={[e.x0, yh - 330]} b={[e.x1, yh - 330]} label={mm(e.x1 - e.x0)} />
+      {chain(e.y0, e.y1, env[1], env[3]).map((c, i) => <Dim key={`v${i}`} p={p} a={[xv, c.from]} b={[xv, c.to]} label={mm(c.to - c.from)} vertical />)}
+      <Dim p={p} a={[xv + 330, e.y0]} b={[xv + 330, e.y1]} label={mm(e.y1 - e.y0)} vertical />
+    </g>
+  );
+}
+
+// Where Section A-A cuts the plan: a dash-dot line across the room with its arrows and letters
+function SectionMark({ p, outline, y }: { p: Plan; outline: Pt[]; y: number }) {
+  const e = extents(outline);
+  const x0 = p.x(e.x0 - WALL - 150), x1 = p.x(e.x1 + WALL + 150), Y = p.y(y);
+  return (
+    <g className="rf-cut">
+      <line x1={x0} x2={x1} y1={Y} y2={Y} />
+      {[x0, x1].map((x, i) => (
+        <g key={i} transform={`translate(${x} ${Y})`}>
+          <path d="M0 0 v-9 l-5 6 z" transform={i ? "scale(-1 1)" : undefined} />
+          <text y="12">A</text>
+        </g>
+      ))}
+    </g>
+  );
+}
+
+function TitleBlock({ no, name, room, date }: { no: string; name: string; room?: string; date: string }) {
+  return (
+    <dl className="rf-title">
+      <div><dt>Drawing</dt><dd>{no}</dd></div>
+      <div className="wide"><dt>Title</dt><dd>{name}</dd></div>
+      <div><dt>Room</dt><dd>{room ?? "–"}</dd></div>
+      <div><dt>Source</dt><dd>Revit · {date || "–"}</dd></div>
+    </dl>
+  );
+}
+
+// ---------------------------------------------------------------- section A-A
+
+// Section through the set along its length, looking to its back: floor and ceiling slabs, the walls cut, the door in
+// a wall it cuts, the fixed equipment in elevation behind, both sets (the one in the model as a dashed outline) with
+// the service space above the motors and the clearance to the ceiling
+function Section({ rf }: { rf: RF }) {
+  const e = extents(rf.room.outline);
+  const H = rf.room.height ?? 2800;
+  const pad = 900;
+  const x0 = e.x0 - WALL - pad, x1 = e.x1 + WALL + pad, z0 = -WALL - 500, z1 = H + WALL + 450;
+  const width = 940, k = width / (x1 - x0), height = (z1 - z0) * k;
+  const X = (x: number) => (x - x0) * k, Z = (z: number) => (z1 - z) * k;
+  const R = (a: number, b: number, c: number, d: number) => ({ x: X(Math.min(a, c)), y: Z(Math.max(b, d)), width: Math.abs(c - a) * k, height: Math.abs(d - b) * k });
+  const sug = rf.suggested ?? rf.current, cur = rf.current;
+  const top = (s: RFSet) => s.zones.find(([w]) => w === "above the motors")?.[1];
+  const doorAt = rf.room.doors.map((d) => d.swing && doorDrawing(d.swing, rf.room.outline)).find((d) => d && (d.side === "east" || d.side === "west"));
+  const elev = (s: RFSet, cls: string) => {
+    const b = s.body, hgt = b[5] - b[4], n = Math.max(1, Math.min(8, s.set.pumps ?? 2)), L = b[2] - b[0];
+    const base = Math.min(140, hgt * 0.12);
+    return (
+      <g className={cls} style={{ ["--c" as string]: colour(s) }}>
+        <rect {...R(b[0], b[4], b[2], b[4] + base)} className="frame" />
+        {Array.from({ length: n }, (_, i) => {
+          const cx = b[0] + (L * (i + 0.5)) / n, r = Math.min(L / n / 2.6, (b[3] - b[1]) / 3.2);
+          return (
+            <g key={i}>
+              <rect {...R(cx - r, b[4] + base, cx + r, b[4] + hgt * 0.62)} className="pump" />
+              <rect {...R(cx - r * 0.7, b[4] + hgt * 0.62, cx + r * 0.7, b[4] + hgt * 0.86)} className="motor" />
+            </g>
+          );
+        })}
+        <rect {...R(b[0] + 40, b[4] + hgt * 0.3, b[2] - 40, b[4] + hgt * 0.38)} className="manifold" />
+        <rect {...R(b[2] - Math.min(220, L * 0.16), b[4] + base, b[2] - 20, b[5])} className="panel" />
+      </g>
+    );
+  };
+  const t = top(sug);
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} className="rf-svg" role="img" aria-label="Section A-A through the pump set">
+      <defs>
+        <pattern id="rf-sec-hatch" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#9aa5a0" strokeWidth="1" /></pattern>
+        <pattern id="rf-earth" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#1f2a25" strokeWidth="0.7" /></pattern>
+      </defs>
+      <rect {...R(e.x0 - WALL, -WALL, e.x1 + WALL, 0)} className="rf-slab" />
+      <rect {...R(e.x0 - WALL, -WALL - 260, e.x1 + WALL, -WALL)} fill="url(#rf-earth)" />
+      <rect {...R(e.x0 - WALL, H, e.x1 + WALL, H + WALL)} className="rf-slab" />
+      <rect {...R(e.x0 - WALL, 0, e.x0, H)} className="rf-slab" />
+      <rect {...R(e.x1, 0, e.x1 + WALL, H)} className="rf-slab" />
+      {doorAt && (() => {
+        const h = rf.room.doors[0]?.swing?.[5] ?? 2100;
+        const wx = doorAt.side === "east" ? e.x1 : e.x0 - WALL;
+        return <rect {...R(wx, 0, wx + WALL, h)} className="rf-sec-door"><title>door, {mm(h)} high</title></rect>;
+      })()}
+      {rf.room.things.filter((th) => th.box.length >= 6).map((th, i) => (
+        <rect key={i} {...R(th.box[0], th.box[4], th.box[2], th.box[5])} fill="url(#rf-sec-hatch)" className="rf-sec-thing"><title>{th.name}</title></rect>
+      ))}
+      {t && <rect {...R(t[0], t[4], t[2], t[5])} className="rf-zone" />}
+      {elev(sug, "rf-elev")}
+      {rf.suggested && cur !== sug && <rect {...R(cur.body[0], cur.body[4], cur.body[2], cur.body[5])} className="rf-ghost" />}
+      <line x1={X(e.x0)} x2={X(e.x1)} y1={Z(0)} y2={Z(0)} className="rf-ffl" />
+      <g className="rf-level">
+        {[[0, "FFL ±0.00"], [H, `soffit +${(H / 1000).toFixed(2)}`], [sug.body[5], `set +${(sug.body[5] / 1000).toFixed(2)}`]].map(([z, label], i) => (
+          <g key={i} transform={`translate(${X(e.x1 + WALL + 120)} ${Z(z as number)})`}>
+            <path d="M0 0 l7 -7 h-14 z" /><line x1="0" x2="60" y1="0" y2="0" /><text x="10" y="-4">{label as string}</text>
+          </g>
+        ))}
+      </g>
+      <SecDim X={X} Z={Z} x={sug.body[0] - 300} a={sug.body[4]} b={sug.body[5]} label={mm(sug.body[5] - sug.body[4])} />
+      <SecDim X={X} Z={Z} x={sug.body[0] - 300} a={sug.body[5]} b={H} label={mm(H - sug.body[5])} accent />
+      <SecDim X={X} Z={Z} x={e.x0 + 250} a={0} b={H} label={mm(H)} />
+      <g className="rf-dim">
+        <line x1={X(sug.body[0])} x2={X(sug.body[2])} y1={Z(-WALL - 380)} y2={Z(-WALL - 380)} />
+        <text x={(X(sug.body[0]) + X(sug.body[2])) / 2} y={Z(-WALL - 380) - 3}>{mm(sug.body[2] - sug.body[0])}</text>
+      </g>
+    </svg>
+  );
+}
+
+function SecDim({ X, Z, x, a, b, label, accent }: { X: (v: number) => number; Z: (v: number) => number; x: number; a: number; b: number; label: string; accent?: boolean }) {
+  const xx = X(x), y1 = Z(a), y2 = Z(b), t = 4;
+  return (
+    <g className={accent ? "rf-dim accent" : "rf-dim"}>
+      <line x1={xx} x2={xx} y1={y1} y2={y2} />
+      <line x1={xx - t} y1={y1 + t} x2={xx + t} y2={y1 - t} /><line x1={xx - t} y1={y2 + t} x2={xx + t} y2={y2 - t} />
+      <text x={xx - 5} y={(y1 + y2) / 2} transform={`rotate(-90 ${xx - 5} ${(y1 + y2) / 2})`}>{label}</text>
+    </g>
+  );
+}
+
+// ---------------------------------------------------------------- area schedule
+
+function Schedule({ rf }: { rf: RF }) {
+  const s = schedule(rf);
+  const rows: [string, (r: NonNullable<typeof s.current>) => string][] = [
+    ["Set footprint", (r) => `${r.foot.toFixed(2)} m²`],
+    ["Service space", (r) => `${r.service.toFixed(2)} m²`],
+    ["Set volume", (r) => `${r.volume.toFixed(2)} m³`],
+    ["Free floor", (r) => `${r.free.toFixed(2)} m²`],
+    ["Floor left free", (r) => `${Math.round(r.share * 100)} %`],
+  ];
+  return (
+    <article className="rf-card rf-schedule">
+      <div className="rf-card-head"><span className="rf-tag">Area schedule</span><b>room {rf.room.name}: {s.room.toFixed(2)} m², fixed equipment {s.fixed.toFixed(2)} m²</b></div>
+      <table>
+        <thead><tr><th /><th>In the model</th>{s.suggested && <th>Right fit</th>}{s.suggested && <th>Δ</th>}</tr></thead>
+        <tbody>
+          {rows.map(([name, f]) => {
+            const a = s.current ? f(s.current) : "–", b = s.suggested ? f(s.suggested) : null;
+            const delta = s.current && s.suggested ? diff(name, s.current, s.suggested) : null;
+            return <tr key={name}><th>{name}</th><td>{a}</td>{b && <td>{b}</td>}{delta !== null && <td className={delta.good ? "good" : "bad"}>{delta.text}</td>}</tr>;
+          })}
+        </tbody>
+      </table>
+    </article>
+  );
+}
+
+function diff(name: string, a: NonNullable<ReturnType<typeof schedule>["current"]>, b: NonNullable<ReturnType<typeof schedule>["current"]>) {
+  const pick: Record<string, [number, number, string, boolean]> = {
+    "Set footprint": [a.foot, b.foot, " m²", false], "Service space": [a.service, b.service, " m²", false],
+    "Set volume": [a.volume, b.volume, " m³", false], "Free floor": [a.free, b.free, " m²", true],
+    "Floor left free": [a.share * 100, b.share * 100, " pts", true],
+  };
+  const [x, y, unit, up] = pick[name];
+  const d = y - x;
+  return { text: `${d >= 0 ? "+" : "−"}${Math.abs(d).toFixed(unit === " pts" ? 0 : 2)}${unit}`, good: up ? d >= 0 : d <= 0 };
 }

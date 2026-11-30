@@ -76,7 +76,7 @@ export function FitCheck({ projectId }: { projectId: string }) {
   const last = new Map<string, FitRun>();
   for (const r of data.runs) if (!last.has(r.setId)) last.set(r.setId, r); // runs come newest first
 
-  const lastCheck = data.runs.find((r) => r.action === "check"); // the right fit comes with Check Pump
+  const lastCheck = data.runs.find((r) => r.action === "check" || r.action === "swap"); // the right fit comes with Check Pump and Swap
 
   return (
     <>

@@ -126,3 +126,32 @@ export const m2 = (v: number | undefined | null) => (v == null ? "–" : `${v.to
 export const mm = (v: number | undefined | null) => (v == null ? "–" : `${Math.round(v).toLocaleString("en-GB")}`);
 export const kw = (s: RFSet["set"]) => (s.pumps && s.p2_each ? `${s.pumps} × ${s.p2_each} kW` : "–");
 export const short = (label: string) => label.replace(/\s+U2 A-A-A-[A-Z]-[A-Z]$/, "").replace(/^Grundfos Hydro Multi-E /, "Hydro Multi-E ");
+
+// The room's rectangle in plan, from its outline: west, south, east, north
+export function extents(outline: Pt[]) {
+  const xs = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
+  return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) };
+}
+
+// A dimension chain along one axis: the wall, the set with its service space, the other wall
+export function chain(lo: number, hi: number, a: number, b: number): { from: number; to: number }[] {
+  const stops = [lo, Math.max(lo, Math.min(a, hi)), Math.max(lo, Math.min(b, hi)), hi];
+  const out: { from: number; to: number }[] = [];
+  for (let i = 0; i < 3; i++) if (stops[i + 1] - stops[i] >= 1) out.push({ from: stops[i], to: stops[i + 1] });
+  return out;
+}
+
+// The area schedule: what the room holds with each set, in m2, and the share of the floor left free
+export function schedule(rf: RightFit) {
+  const e = extents(rf.room.outline);
+  const clip = (b: Box) => Math.max(0, Math.min(b[2], e.x1) - Math.max(b[0], e.x0)) * Math.max(0, Math.min(b[3], e.y1) - Math.max(b[1], e.y0)) / 1e6;
+  const fixed = rf.room.things.reduce((s, t) => s + clip(t.box), 0);
+  const row = (s: RFSet | null) => {
+    if (!s) return null;
+    const env = clip(s.envelope), foot = clip(s.body);
+    const free = Math.max(0, rf.room.area_m2 - fixed - env);
+    const L = s.set.L ?? s.body[2] - s.body[0], W = s.set.W ?? s.body[3] - s.body[1], H = s.set.H ?? 0;
+    return { foot, env, service: env - foot, free, share: free / rf.room.area_m2, volume: (L * W * H) / 1e9 };
+  };
+  return { room: rf.room.area_m2, fixed, current: row(rf.current), suggested: row(rf.suggested) };
+}
