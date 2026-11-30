@@ -142,10 +142,11 @@ export function commandFresh(createdAt: string, now: string) {
 export const mayAskRevit = maySeeFitCheck;
 
 // What the page shows for a message's state
-export function commandText(state: string, message: string) {
+export function commandText(state: string, message: string, kind = "preview") {
+  const swap = kind === "swap";
   if (state === "waiting") return "Waiting for your Revit…";
-  if (state === "taken") return "Revit is drawing it…";
-  if (state === "done") return message || "Shown in Revit.";
-  if (state === "failed") return message || "Revit could not show it.";
+  if (state === "taken") return swap ? "Revit asks you to confirm the swap, then places it…" : "Revit is drawing it…";
+  if (state === "done") return message || (swap ? "Placed in Revit." : "Shown in Revit.");
+  if (state === "failed") return message || (swap ? "Revit could not place it." : "Revit could not show it.");
   return "Revit did not answer: is it open, linked (RightFit › Online), with this project's folder linked?";
 }

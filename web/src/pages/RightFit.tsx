@@ -16,7 +16,12 @@ const clean = (t = "") => t.replace(/\bRFT\s+/g, "").replace(/\s*\((Mechanical E
 // duty, green when it does both (its own verdict also counts papers like the drinking-water approval)
 const colour = (s: RFSet) => (!s.fits ? COL.FAIL : !s.served ? COL.flag : COL.pass);
 
-export function RightFitPanel({ projectId, runId, onPreview }: { projectId: string; runId: string; onPreview?: (setId: string, label: string) => void }) {
+type Ask = (setId: string, label: string) => void;
+interface RevitState { label: string; text: string; final: boolean }
+
+export function RightFitPanel({ projectId, runId, onPreview, onPlace, revit, onRevitOk }: {
+  projectId: string; runId: string; onPreview?: Ask; onPlace?: Ask; revit?: RevitState | null; onRevitOk?: () => void;
+}) {
   const [rf, setRf] = useState<RF | null>(null);
   const [at, setAt] = useState("");
   useEffect(() => {
@@ -24,10 +29,12 @@ export function RightFitPanel({ projectId, runId, onPreview }: { projectId: stri
       .then((r) => { setRf(r.rightfit ?? null); setAt(r.ran_at ?? ""); }, () => setRf(null));
   }, [projectId, runId]);
   if (!rf) return null;
-  return <RightFitView rf={rf} at={at} onPreview={onPreview} />;
+  return <RightFitView rf={rf} at={at} onPreview={onPreview} onPlace={onPlace} revit={revit} onRevitOk={onRevitOk} />;
 }
 
-export function RightFitView({ rf, at, onPreview }: { rf: RF; at?: string; onPreview?: (setId: string, label: string) => void }) {
+export function RightFitView({ rf, at, onPreview, onPlace, revit, onRevitOk }: {
+  rf: RF; at?: string; onPreview?: Ask; onPlace?: Ask; revit?: RevitState | null; onRevitOk?: () => void;
+}) {
   const bounds = planBounds(rf, 1250);
   const date = (at ?? "").slice(0, 10);
   const cur = rf.current, sug = rf.suggested;
@@ -97,10 +104,27 @@ export function RightFitView({ rf, at, onPreview }: { rf: RF; at?: string; onPre
           ))}
         </ul>
       </div>
+      {sug && sug.set.id && (onPlace || onPreview) && (
+        <div className="rf-actions">
+          {onPlace && (
+            <button type="button" className="btn rf-place" disabled={Boolean(revit && !revit.final)} onClick={() => onPlace(sug.set.id!, sug.label)}>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h11M10 5l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              Place {short(sug.label)} in Revit
+            </button>
+          )}
+          {onPreview && (
+            <button type="button" className="btn small" disabled={Boolean(revit && !revit.final)} onClick={() => onPreview(sug.set.id!, sug.label)}>Preview only</button>
+          )}
+          <span className="meta">Place swaps it into your open Revit model after you confirm there; Ctrl+Z in Revit puts the old set back.</span>
+        </div>
+      )}
+      {revit && (
+        <p className={`rf-revit${revit.final ? " final" : ""}`} role="status">
+          <b>{revit.label}:</b> {revit.text}
+          {revit.final && onRevitOk && <button type="button" className="btn small" onClick={onRevitOk}>OK</button>}
+        </p>
+      )}
       <footer className="rf-foot">
-        {sug && onPreview && sug.set.id && (
-          <button type="button" className="btn small" onClick={() => onPreview(sug.set.id!, sug.label)}>Preview {short(sug.label)} in Revit</button>
-        )}
         <span>
           Fits = inside the room, no clash, service space free, through the door (S1–S4); serves the building = one pump carries the duty (S5).
           Pumps drawn as a schematic at the set's real size. The smallest room is a what-if; the architect decides.{at ? ` Checked in Revit ${at.slice(0, 10)}.` : ""}

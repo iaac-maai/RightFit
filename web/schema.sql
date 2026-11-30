@@ -190,7 +190,7 @@ create table if not exists revit_command (
   id text primary key,
   user_id text not null references "user" ("id") on delete cascade,
   project_id text not null references project (id) on delete cascade,
-  kind text not null check (kind in ('preview')),
+  kind text not null check (kind in ('preview', 'swap')),  -- swap since 30 Nov 2026 (migrations/0008)
   set_id text not null,
   set_label text not null default '',
   created_at text not null,

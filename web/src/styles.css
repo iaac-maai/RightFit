@@ -911,3 +911,10 @@ main { min-width: 0; }
 .rf-none { justify-items: center; gap: 10px; }
 .rf-none.ok p { color: var(--rf-ink); }
 .rf-mark.big { width: 46px; height: 46px; font-size: 24px; }
+/* Place the right fit in Revit, from the page */
+.rf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rf-place { display: inline-flex; align-items: center; gap: 8px; background: var(--rf-green); color: #fff; border-color: var(--rf-green); font-weight: 700; }
+.rf-place svg { width: 16px; height: 16px; }
+.rf-place:hover:not(:disabled) { filter: brightness(1.12); }
+.rf-revit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 10px 12px; font-size: 13px; background: #fff; border: 1px solid var(--rf-line); border-left: 4px solid #c98a12; border-radius: 4px; }
+.rf-revit.final { border-left-color: var(--rf-green); }

@@ -86,6 +86,9 @@ def _preview(uiapp, command):
     s = core.find_set(g["sets"], command["setId"])
     if s is None:
         return False, u"This pump set is not in Revit's copy of the project's sets: Online › Get project data."
+    label = u"{} {}".format(s.get("maker", u""), s.get("model", u"")).strip()
+    if command.get("kind") == "swap":
+        return _swap(doc, uidoc, g, s, label)
     res = rf_app.preview(doc, uidoc, g, s)
     st = rf_setup.state()
     st.update({"pump": pump.UniqueId, "index": g["sets"].index(s)})
@@ -95,6 +98,35 @@ def _preview(uiapp, command):
     except Exception:
         pass
     return True, core.shown_text(u"{} {}".format(s.get("maker", u""), s.get("model", u"")).strip(), res)
+
+
+def _swap(doc, uidoc, g, s, label):
+    """Place in Revit, from the right fit on the site: swap set s into the model, as the Swap button does, once the
+    person in front of Revit says yes. One Undo puts the old set back. Returns (ok, message for the site)."""
+    import rf_app
+    import rf_online
+    from Autodesk.Revit.UI import TaskDialog, TaskDialogCommonButtons, TaskDialogResult
+    now = u"{} {}".format(g["current"].get("maker", u""), g["current"].get("model", u"")).strip() or u"the set in the model"
+    if s.get("id") is not None and s.get("id") == g.get("current_id"):
+        return True, u"{} is already the set in the model.".format(label)
+    ask = TaskDialog(u"RightFit online")
+    ask.MainInstruction = u"Place {} in the model?".format(label)
+    ask.MainContent = (u"RightFit online asks to replace {} with {}, the right fit for this room.\n\n"
+                       u"Ctrl+Z puts the old set back.".format(now, label))
+    ask.CommonButtons = TaskDialogCommonButtons.Yes | TaskDialogCommonButtons.No
+    ask.DefaultButton = TaskDialogResult.No
+    if ask.Show() != TaskDialogResult.Yes:
+        return False, u"Not placed: the swap was declined in Revit."
+    res, msg = rf_app.swap(doc, uidoc, g, s)
+    if res is None:
+        return False, msg
+    rf, _ = rf_app.find_right_fit(g, res["set"])
+    try:
+        rf_online.after_check(_Quiet(), doc, g, res, "swap", right_fit=rf)  # the page redraws the room as it is now
+    except Exception:
+        pass
+    v = res["verdict"]
+    return True, u"Placed {} in Revit: {}{}.".format(label, v["verdict"], u"" if v["confirmed"] else u" (would be)")
 
 
 class _Handler(IExternalEventHandler):

@@ -36,11 +36,11 @@ export function FitCheck({ projectId }: { projectId: string }) {
   const [revit, setRevit] = useState<{ label: string; text: string; final: boolean } | null>(null);
   const watching = useRef(0);
   useEffect(() => () => { watching.current++; }, []);
-  const askRevit = async (setId: string, label: string) => {
+  const askRevit = async (setId: string, label: string, kind: "preview" | "swap" = "preview") => {
     const turn = ++watching.current;
     setRevit({ label, text: "Sending…", final: false });
     try {
-      const sent = await post<{ id: string; text: string }>(`/api/projects/${projectId}/fitcheck/revit`, { setId });
+      const sent = await post<{ id: string; text: string }>(`/api/projects/${projectId}/fitcheck/revit`, { setId, kind });
       setRevit({ label, text: sent.text, final: false });
       for (let i = 0; i < 80 && turn === watching.current; i++) {
         await new Promise((r) => setTimeout(r, 2000));
@@ -81,7 +81,11 @@ export function FitCheck({ projectId }: { projectId: string }) {
   return (
     <>
       {error && <p className="err" role="alert">{error}</p>}
-      {lastCheck && <RightFitPanel projectId={projectId} runId={lastCheck.id} onPreview={links.length ? (id, label) => void askRevit(id, label) : undefined} />}
+      {lastCheck && (
+        <RightFitPanel projectId={projectId} runId={lastCheck.id} revit={revit} onRevitOk={() => setRevit(null)}
+          onPreview={links.length ? (id, label) => void askRevit(id, label) : undefined}
+          onPlace={links.length ? (id, label) => void askRevit(id, label, "swap") : undefined} />
+      )}
       <section className="sheet" aria-labelledby="fit-chosen">
         <div className="sheet-head"><span className="lab" id="fit-chosen">The set the reviewers chose</span></div>
         {data.chosen ? (
