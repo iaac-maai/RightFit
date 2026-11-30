@@ -30,12 +30,12 @@ def refresh():
         return u"RightFit online {}; using {}.".format(why, u"the copy from " + when if when else u"the project folder's pump sets")
 
 
-def send(out, doc, g, res, action):
+def send(out, doc, g, res, action, right_fit=None):
     """Send the check, and print what happened at the end of the report."""
     if not _online():
         return
     try:
         import rf_online
-        rf_online.after_check(out, doc, g, res, action)
+        rf_online.after_check(out, doc, g, res, action, right_fit=right_fit)
     except Exception as e:
         out.print_md(u"*Not sent to RightFit online: {}*".format(e))

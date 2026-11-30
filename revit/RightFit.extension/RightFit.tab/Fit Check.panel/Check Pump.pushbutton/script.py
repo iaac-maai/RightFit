@@ -43,8 +43,16 @@ rf_app.report(out, g, res, u"The set in the model: " + (u"{} {}".format(g["curre
                                                                          g["current"].get("model", u""))).strip())
 if pulled:
     out.print_md(u"*" + pulled + u"*")
+rf = None
 if g["sets"]:
+    rf, at = rf_app.find_right_fit(g)
+    if rf is not None:
+        rf_app.right_fit_report(out, rf)
+        if at is not None:  # Next Option shows the right fit first
+            st = rf_setup.state()
+            st["index"] = (at - 1) % len(g["sets"])
+            rf_setup.save_state(st)
     rf_app.candidates_table(out, g)
 else:
     out.print_md(u"*No candidates.json in this project's revit folder, so there are no alternatives to compare.*")
-rf_online_pull.send(out, doc, g, res, "check")
+rf_online_pull.send(out, doc, g, res, "check", rf)

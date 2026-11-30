@@ -359,3 +359,215 @@ def table(sets, room, service, base_z=0.0):
         out.append([i + 1, v["verdict"], _name(s) + (u" (submitted)" if s.get("submitted") else u""),
                     u"{:.0f} x {:.0f} x {:.0f}".format(s["L"], s["W"], s["H"]), v["fails"], v["flags"]])
     return out
+
+
+# ---------------------------------------------------------------- the right fit (spec/features/right_fit.md)
+
+FITS = ("S1", "S2", "S3", "S4")  # inside the room, no clash, service space free, through a door
+STEP = 50  # mm: how far a wall moves at a time when looking for the smallest room
+
+
+def _area(outline):
+    """The area of a plan outline, in mm2 (shoelace)."""
+    n = len(outline)
+    return abs(sum(outline[i][0] * outline[(i + 1) % n][1] - outline[(i + 1) % n][0] * outline[i][1]
+                   for i in range(n))) / 2.0
+
+
+def _m2(mm2):
+    return round(mm2 / 1e6, 2)
+
+
+def _envelope(res):
+    """The floor the set and its service space take (mm2): its box grown by the service space in plan."""
+    xs, ys = [res["body"][0], res["body"][2]], [res["body"][1], res["body"][3]]
+    for where, z in res["zones"]:
+        if where != "above the motors":
+            xs += [z[0], z[2]]
+            ys += [z[1], z[3]]
+    return [min(xs), min(ys), max(xs), max(ys)]
+
+
+def _served(res):
+    """True when the set serves the building: one pump alone carries the duty (S5, RO-I9-6-56)."""
+    return any(r["check"] == "S5" and r["would_be"] == "pass" for r in res["results"])
+
+
+def _fits(res):
+    """True when S1 to S4 would pass: inside the room, no clash, service space free, through a door."""
+    return all(r["would_be"] == "pass" for r in res["results"] if r["check"] in FITS)
+
+
+def _summary(res, room):
+    """One set as the drawings want it: its data, its box and service space, its verdict and its problems."""
+    s = res["set"]
+    keep = ("id", "maker", "model", "submitted", "L", "W", "H", "kg", "pumps", "p2_each", "p2_needed", "standby", "status")
+    env = _envelope(res)
+    return {
+        "set": dict((k, s.get(k)) for k in keep if s.get(k) is not None),
+        "label": _name(s),
+        "body": res["body"],
+        "zones": [[w, z] for w, z in res["zones"]],
+        "envelope": env,
+        "footprint_m2": _m2((res["body"][2] - res["body"][0]) * (res["body"][3] - res["body"][1])),
+        "envelope_m2": _m2((env[2] - env[0]) * (env[3] - env[1])),
+        "verdict": res["verdict"]["verdict"],
+        "confirmed": res["verdict"]["confirmed"],
+        "served": _served(res),
+        "fits": _fits(res),
+        "problems": [{"check": r["check"], "result": r["result"], "would_be": r["would_be"], "reason": r["reason"],
+                      "blocking": r["blocking"], "boxes": r["boxes"]}
+                     for r in res["results"] if r["would_be"] != "pass"],
+    }
+
+
+def _why_not(res):
+    """Why a candidate was not chosen, in a few words."""
+    if not _served(res):
+        s5 = [r for r in res["results"] if r["check"] == "S5"][0]
+        return u"does not serve the building: " + s5["reason"] if s5["would_be"] == "flag" else \
+            u"not known whether one pump carries the duty"
+    bad = [r for r in res["results"] if r["check"] in FITS and r["would_be"] != "pass"]
+    return u"; ".join(r["reason"] for r in bad)
+
+
+def _same(a, b):
+    """True when two fits give the same result on every check."""
+    return [(r["check"], r["would_be"]) for r in a["results"]] == [(r["check"], r["would_be"]) for r in b["results"]]
+
+
+def _rectangle(outline):
+    """[x0, y0, x1, y1] when the outline is a rectangle along the pump's axes, else None."""
+    xs = sorted(set(round(p[0]) for p in outline))
+    ys = sorted(set(round(p[1]) for p in outline))
+    if len(outline) != 4 or len(xs) != 2 or len(ys) != 2:
+        return None
+    return [xs[0], ys[0], xs[1], ys[1]]
+
+
+def _room_in(room, rect, moved):
+    """The room with its walls at rect; a door on a wall that moved moves with it."""
+    x0, y0, x1, y1 = rect
+    first = _rectangle(room["outline"])
+    doors = []
+    for d in room.get("doors", []):
+        d = dict(d)
+        sw = list(d.get("swing") or [])
+        if sw:
+            # its part inside the room as drawn (Revit's swing reaches into the wall), moved with it
+            inner = _clip(sw, first) + sw[4:] if first else list(sw)
+            for side, (i, j) in (("west", (0, 2)), ("east", (2, 0)), ("south", (1, 3)), ("north", (3, 1))):
+                if moved.get(side) and _on_wall(d, room, side):
+                    shift = moved[side] if side in ("west", "south") else -moved[side]
+                    for box in (sw, inner):
+                        box[i] += shift
+                        box[j] += shift
+            d["swing"] = sw
+            d["inside"] = inner
+        doors.append(d)
+    return dict(room, outline=[[x0, y0], [x1, y0], [x1, y1], [x0, y1]], doors=doors)
+
+
+def _on_wall(door, room, side, tol=300):
+    """True when the door stands in that wall of the rectangular room: its swing touches the wall, or reaches into
+    it (Revit measures the swing from the wall's far face, up to a wall's thickness away)."""
+    r = _rectangle(room["outline"])
+    sw = door.get("swing")
+    if not r or not sw:
+        return False
+    return {"west": abs(sw[0] - r[0]) <= tol, "east": abs(sw[2] - r[2]) <= tol,
+            "south": abs(sw[1] - r[1]) <= tol, "north": abs(sw[3] - r[3]) <= tol}[side]
+
+
+def _clip(box, rect):
+    """The part of a box's plan inside the rectangle [x0, y0, x1, y1] (a thing drawn a little past a wall)."""
+    return [max(box[0], rect[0]), max(box[1], rect[1]), min(box[2], rect[2]), min(box[3], rect[3])]
+
+
+def _still_works(room, s, service, base_z, before, first):
+    """The set still gives the same results, every fixed thing (its part inside the room as drawn) still stands
+    inside, and no door swing hits one of them."""
+    res = fit(s, room, service, base_z)
+    if not _same(res, before):
+        return False
+    for o in room.get("obstacles", []):
+        if not inside_outline(_clip(o["box"], first), room["outline"]):
+            return False
+        for d in room.get("doors", []):
+            if d.get("swing") and overlap(o["box"], d["swing"]):
+                return False
+    # a swing measured in Revit reaches into the wall itself; only its part inside the room as drawn counts
+    return all(inside_outline(d.get("inside") or d["swing"], room["outline"]) for d in room.get("doors", []) if d.get("swing"))
+
+
+def smallest_room(s, room, service, base_z=0.0):
+    """The smallest room that still works with set s: each wall of a rectangular room moves in, 50 mm at a time,
+    while every check gives the same result and every fixed thing and door swing still fit. A what-if for the
+    architect, not a requirement. None when the room is not a rectangle."""
+    rect = _rectangle(room["outline"])
+    if rect is None:
+        return None
+    before = fit(s, room, service, base_z)
+    moved = {"west": 0, "east": 0, "south": 0, "north": 0}
+    sign = {"west": (0, 1), "east": (2, -1), "south": (1, 1), "north": (3, -1)}
+
+    def at(m):
+        r = list(rect)
+        for side, (i, k) in sign.items():
+            r[i] += k * m[side]
+        return r
+
+    for side in ("north", "south", "east", "west"):
+        while True:
+            m = dict(moved)
+            m[side] += STEP
+            r = at(m)
+            if r[2] - r[0] < STEP or r[3] - r[1] < STEP or not _still_works(_room_in(room, r, m), s, service, base_z, before, rect):
+                break
+            moved = m
+    r = at(moved)
+    outline = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]
+    was, now = _area(room["outline"]), _area(outline)
+    return {"outline": outline, "moved": moved, "area_m2": _m2(now), "was_m2": _m2(was), "saved_m2": _m2(was - now),
+            "length": r[2] - r[0], "width": r[3] - r[1], "doors": _room_in(room, r, moved)["doors"]}
+
+
+def right_fit(sets, room, service, current, base_z=0.0):
+    """The right fit for the set in the model (spec/features/right_fit.md): among the candidates, those that serve
+    the building (S5) and fit the room (S1 to S4), the smallest in plan, then the lightest. With what each choice
+    does to the room. current is the set in the model, sized as drawn."""
+    now = fit(current, room, service, base_z)
+    cur_id = current.get("id")
+    tried = []
+    for s in sets:
+        if cur_id is not None and s.get("id") == cur_id:
+            continue
+        res = fit(s, room, service, base_z)
+        tried.append(res)
+    good = [r for r in tried if _served(r) and _fits(r)]
+    good.sort(key=lambda r: (r["verdict"]["verdict"] not in ("pass", "would pass"),
+                             (r["body"][2] - r["body"][0]) * (r["body"][3] - r["body"][1]), r["set"].get("kg") or 0))
+    best = good[0] if good else None
+    others = [{"label": _name(r["set"]), "id": r["set"].get("id"), "verdict": r["verdict"]["verdict"],
+               "served": _served(r), "fits": _fits(r),
+               "why": u"also fits, but larger" if r in good else _why_not(r),
+               "L": r["set"].get("L"), "W": r["set"].get("W"), "H": r["set"].get("H")}
+              for r in tried if r is not best]
+    cur = _summary(now, room)
+    sug = _summary(best, room) if best else None
+    keep = cur["fits"] and cur["served"]
+    effect = {"current_m2": cur["envelope_m2"]}
+    if sug:
+        effect.update({"suggested_m2": sug["envelope_m2"], "given_back_m2": round(cur["envelope_m2"] - sug["envelope_m2"], 2),
+                       "smallest_room": smallest_room(best["set"], room, service, base_z)})
+    elif keep:  # the set in the model is the right fit: the smallest room is worked out for it
+        effect["smallest_room"] = smallest_room(current, room, service, base_z)
+    return {
+        "current": cur, "suggested": sug, "others": others, "effect": effect,
+        "current_ok": keep,
+        "room": {"name": room.get("name"), "outline": room["outline"], "height": room.get("height"),
+                 "area_m2": _m2(_area(room["outline"])),
+                 "doors": [{"name": d.get("name"), "width": d.get("width"), "swing": d.get("swing")} for d in room.get("doors", [])],
+                 "things": [{"name": o.get("name"), "box": o.get("box")} for o in room.get("obstacles", [])]},
+        "rules": ["RO-I9-19-2", "RO-I9-17-11", "RO-I9-6-56", "ANY-SPACE-SERVICE"],
+    }

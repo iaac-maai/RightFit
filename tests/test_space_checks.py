@@ -151,3 +151,68 @@ def test_rule_quotes_stay_short_and_pending_rules_say_so():
     for rid, r in sc.load_rules().items():
         assert len(r["quote"].split()) <= 15, rid
         assert r["status"] in ("verified", "to_confirm", "practice"), rid
+
+
+# ---------------------------------------------------------------- the right fit (spec/features/right_fit.md)
+
+def test_the_right_fit_is_the_smallest_set_that_serves_the_building_and_fits():
+    big = pump_set(id="big", model="Big", L=4400, W=1300)            # runs past the walls
+    small = pump_set(id="small", model="Small", L=900, W=600, kg=90)
+    mid = pump_set(id="mid", model="Mid", L=1100, W=650)
+    weak = pump_set(id="weak", model="Weak", L=600, W=500, standby="fail", p2_each=2.2)  # smallest, but no standby
+    out = sc.right_fit([big, mid, weak, small], ROOM, SERVICE, big, base_z=100)
+    assert out["current"]["verdict"] == "FAIL" and not out["current_ok"]
+    assert out["suggested"]["set"]["id"] == "small"
+    why = dict((o["id"], o["why"]) for o in out["others"])
+    assert why["mid"] == "also fits, but larger"
+    assert why["weak"].startswith("does not serve the building")
+    assert "big" not in why  # the set in the model is not a candidate for itself
+
+
+def test_no_right_fit_when_no_candidate_both_serves_the_building_and_fits():
+    big = pump_set(id="big", L=4400)
+    unknown = pump_set(id="unknown", standby=None)
+    out = sc.right_fit([big, unknown], ROOM, SERVICE, big, base_z=100)
+    assert out["suggested"] is None and "given_back_m2" not in out["effect"]
+    assert out["others"][0]["why"] == "not known whether one pump carries the duty"
+
+
+def test_the_floor_given_back_is_the_difference_of_set_plus_service_space():
+    big = pump_set(id="big", L=1200, W=700)
+    small = pump_set(id="small", L=900, W=600)
+    out = sc.right_fit([small], ROOM, SERVICE, big, base_z=100)
+    # (1200 + 2 x 600) x (700 + 800) = 3.6 m2, (900 + 1200) x (600 + 800) = 2.94 m2
+    assert out["effect"]["current_m2"] == 3.6 and out["effect"]["suggested_m2"] == 2.94
+    assert out["effect"]["given_back_m2"] == 0.66
+
+
+def test_the_smallest_room_stops_at_the_service_space_the_tank_and_the_door():
+    small = pump_set(L=900, W=600)
+    r = sc.smallest_room(small, ROOM, SERVICE, base_z=100)
+    # set x -450..450 with 600 sides: -1050..1050; y -300..300, 800 in front: up to 1100
+    # west and south: the tank stands against them. North: the wall comes down to the front service space at
+    # y 1100 (1400 mm); the door in it moves with it and its swing, at x 1500-2400, stays clear of the set.
+    # East: that swing reaches x 2400, so the wall stops there: 600 mm, though the side space ends at 1050.
+    assert r["moved"] == {"west": 0, "south": 0, "north": 1400, "east": 600}
+    assert sc.fit(small, dict(ROOM, outline=r["outline"], doors=r["doors"]), SERVICE, 100)["verdict"]["verdict"] == "pass"
+    assert r["saved_m2"] == round(r["was_m2"] - r["area_m2"], 2)
+
+
+def test_no_smallest_room_for_a_room_that_is_not_a_rectangle():
+    l_room = dict(ROOM, outline=[[-2000, -1500], [3000, -1500], [3000, 2500], [0, 2500], [0, 200], [-2000, 200]])
+    assert sc.smallest_room(pump_set(), l_room, SERVICE, 100) is None
+
+
+def test_a_door_swing_that_reaches_into_its_wall_still_lets_the_walls_move():
+    # Revit measures the door's swing from the wall's far face, so it pokes 100 mm past the room's outline
+    room = dict(ROOM, doors=[dict(ROOM["doors"][0], swing=[1500, 1600, 2400, 2600, 0, 2100])])
+    r = sc.smallest_room(pump_set(L=900, W=600), room, SERVICE, base_z=100)
+    assert r["moved"]["north"] == 1400 and r["moved"]["east"] == 600
+
+
+def test_when_the_set_in_the_model_fits_and_nothing_smaller_does_the_room_is_worked_out_for_it():
+    small = pump_set(id="small", L=900, W=600)
+    big = pump_set(id="big", L=4400)
+    out = sc.right_fit([small, big], ROOM, SERVICE, small, base_z=100)
+    assert out["current_ok"] and out["suggested"] is None
+    assert out["effect"]["smallest_room"]["moved"]["east"] == 600

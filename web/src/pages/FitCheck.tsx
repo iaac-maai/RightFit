@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, post } from "../api";
 import { day, plural } from "../format";
 import { Modal } from "../ui";
+import { RightFitPanel } from "./RightFit";
 
 interface FitSet {
   id: string; maker: string; model: string; submitted: boolean; status: string; verifiedBy: string; verifiedOn: string;
@@ -75,9 +76,12 @@ export function FitCheck({ projectId }: { projectId: string }) {
   const last = new Map<string, FitRun>();
   for (const r of data.runs) if (!last.has(r.setId)) last.set(r.setId, r); // runs come newest first
 
+  const lastCheck = data.runs.find((r) => r.action === "check" || r.action === "swap"); // the right fit comes with Check Pump and Swap
+
   return (
     <>
       {error && <p className="err" role="alert">{error}</p>}
+      {lastCheck && <RightFitPanel projectId={projectId} runId={lastCheck.id} onPreview={links.length ? (id, label) => void askRevit(id, label) : undefined} />}
       <section className="sheet" aria-labelledby="fit-chosen">
         <div className="sheet-head"><span className="lab" id="fit-chosen">The set the reviewers chose</span></div>
         {data.chosen ? (

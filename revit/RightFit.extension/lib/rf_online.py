@@ -212,7 +212,7 @@ def rightfit_view(doc):
     return None
 
 
-def after_check(out, doc, g, res, action, view=None):
+def after_check(out, doc, g, res, action, view=None, right_fit=None):
     """Send one check to the project's online space, when this project folder is linked, and say so in the report;
     show the set the reviewers chose. Never stops the check: without the site, the check waits on this computer."""
     online = core.linked_project(rf_setup.settings())
@@ -226,6 +226,8 @@ def after_check(out, doc, g, res, action, view=None):
         except Exception:
             cands = None
     payload = core.run_payload(action, g["room"], res, rules, model_file=doc.Title, candidates=cands, computer=computer())
+    if right_fit is not None:
+        payload["rightfit"] = right_fit  # the right fit and what it does to the room (spec/features/right_fit.md)
     view = view or rightfit_view(doc)
     img = picture(doc, view) if view is not None else None
     if img:
