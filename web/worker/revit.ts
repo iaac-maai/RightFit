@@ -312,13 +312,15 @@ async function choose_(request: Request, env: Env, projectId: string, me: Member
 
 // ---- From the site to Revit (spec/features/revit_link.md §9) ----------------------------------------------------------
 
-// POST /api/projects/<id>/fitcheck/revit {setId}: a message for this person's own linked Revit to preview that set
+// POST /api/projects/<id>/fitcheck/revit {setId, kind}: a message for this person's own linked Revit to preview that
+// set, or to swap it into the model (kind "swap": Revit asks the person to confirm first, and one Undo puts it back)
 async function askRevit(request: Request, env: Env, projectId: string, me: MemberRow, user: User) {
   if (!mayAskRevit(me.role)) return json({ error: "Your role does not use the fit check." }, 403);
   const linked = await env.DB.prepare("SELECT COUNT(*) AS n FROM revit_token WHERE user_id = ? AND revoked_at IS NULL").bind(user.id).first<{ n: number }>();
   if (!linked?.n) return json({ error: "No computer with Revit is linked to your account yet: in Revit, RightFit › Online › Connect this computer.", need: "link" }, 409);
   const body = await readBody(request);
   const setId = text(body.setId, 200);
+  const kind = body.kind === "swap" ? "swap" : "preview";
   const stored = await env.BUCKET.get(fitKeys(projectId).data);
   const set = setsView(stored ? (await stored.json<{ candidates: { sets?: unknown[] } }>()).candidates : null).find((s) => s.id === setId);
   if (!set) return json({ error: "No such pump set in this project's data." }, 404);
@@ -327,23 +329,24 @@ async function askRevit(request: Request, env: Env, projectId: string, me: Membe
   await env.DB.batch([
     // a newer message replaces the ones still waiting: only the last click counts
     env.DB.prepare("UPDATE revit_command SET state = 'expired' WHERE user_id = ? AND state = 'waiting'").bind(user.id),
-    env.DB.prepare("INSERT INTO revit_command (id, user_id, project_id, kind, set_id, set_label, created_at) VALUES (?, ?, ?, 'preview', ?, ?, ?)")
-      .bind(id, user.id, projectId, setId, `${set.maker} ${set.model}`.trim(), at),
+    env.DB.prepare("INSERT INTO revit_command (id, user_id, project_id, kind, set_id, set_label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .bind(id, user.id, projectId, kind, setId, `${set.maker} ${set.model}`.trim(), at),
+    logged(env, user.id, kind === "swap" ? "fitcheck.revit_swap" : "fitcheck.revit_preview", projectId, { set: setId }),
   ]);
-  return json({ id, state: "waiting", text: commandText("waiting", "") }, 201);
+  return json({ id, state: "waiting", text: commandText("waiting", "", kind) }, 201);
 }
 
 // GET /api/projects/<id>/fitcheck/revit/<message>: where the message stands, for the page
 async function commandState(env: Env, projectId: string, user: User, id: string) {
-  const c = await env.DB.prepare("SELECT state, created_at, message FROM revit_command WHERE id = ? AND project_id = ? AND user_id = ?")
-    .bind(id, projectId, user.id).first<{ state: string; created_at: string; message: string }>();
+  const c = await env.DB.prepare("SELECT kind, state, created_at, message FROM revit_command WHERE id = ? AND project_id = ? AND user_id = ?")
+    .bind(id, projectId, user.id).first<{ kind: string; state: string; created_at: string; message: string }>();
   if (!c) return json({ error: "No such message." }, 404);
   let state = c.state;
   if (state === "waiting" && !commandFresh(c.created_at, now())) {
     await env.DB.prepare("UPDATE revit_command SET state = 'expired' WHERE id = ? AND state = 'waiting'").bind(id).run();
     state = "expired";
   }
-  return json({ state, text: commandText(state, c.message), final: !["waiting", "taken"].includes(state) });
+  return json({ state, text: commandText(state, c.message, c.kind), final: !["waiting", "taken"].includes(state) });
 }
 
 // GET /api/revit/commands: the oldest message still waiting for this computer's person, given to this computer once

@@ -111,4 +111,6 @@ test("the page says where a message stands, and what to check when Revit did not
   assert.equal(commandText("done", "Revit shows DAB KVC: flag"), "Revit shows DAB KVC: flag");
   assert.match(commandText("failed", ""), /could not/);
   assert.match(commandText("expired", ""), /linked/);
+  assert.match(commandText("taken", "", "swap"), /confirm/);
+  assert.equal(commandText("done", "", "swap"), "Placed in Revit.");
 });

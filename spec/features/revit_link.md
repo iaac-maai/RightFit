@@ -72,3 +72,6 @@ Why this and not a server inside Revit: pyRevit's Routes server listens on the w
 - Revit does only what Next Option does: a preview, drawn by RightFit and cleared by Clear, never a change to the project's own elements. It runs only on the online project linked to the open project folder, and only when the pump set was picked with Check Pump (or there is one pump set in the model).
 - D1: `revit_command` (`web/migrations/0006_revit_command.sql`). Requests: `POST /api/projects/<id>/fitcheck/revit {setId}` and `GET /api/projects/<id>/fitcheck/revit/<message>` on the page; `GET /api/revit/commands` and `POST /api/revit/commands/<message>` with the token.
 - Tests: `web/worker/revit_link.test.ts` (when a message expires, what it may ask), `tests/test_revit_online.py` (how Revit reads a message).
+
+
+**Place in Revit (30 Nov 2026).** A message can also be a swap (`kind` swap in `revit_command`, migration 0008): Revit shows a dialog, "Place … in the model?", and swaps only on Yes, exactly as the Swap button (one Undo puts it back); then it sends the swap's check with the right fit, so the Fit check page redraws the room. Declining answers the page "Not placed: the swap was declined in Revit." The site never changes a model by itself: the person in front of Revit decides.

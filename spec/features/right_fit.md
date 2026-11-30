@@ -42,7 +42,7 @@ At the top, from the latest check that holds a right fit:
 - a third plan: the room as drawn, thin, and the smallest room, bold, with an arrow and the distance on each wall that moves, and the area saved;
 - the two sets in 3D, side by side at the same scale, with dimension lines for L, W, H and labels for weight, pumps and power;
 - the other candidates as small chips, each with its reason in a hover.
-A button sends the right fit to Revit (Preview in Revit, MAF-37b).
+Two buttons send the right fit to the person's own linked Revit: **Place in Revit** swaps it into the model, as the Swap button does, after the person confirms in a Revit dialog (one Undo puts the old set back), and the page redraws the room after the swap; **Preview only** draws it without changing the model (MAF-37b). The message kinds are in `spec/features/revit_link.md` §9.
 
 ## 6. Tests
 `tests/test_space_checks.py`: the right fit on the made-up room (a set that does not fit and two that do; none serves the building; the order by size), the floor given back, the smallest room (walls stop at the fixed things and the door swing; a room that is not a rectangle). `web/src/rightfit.test.ts`: the drawing's scale and the numbers it shows.
