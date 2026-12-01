@@ -532,6 +532,12 @@ def smallest_room(s, room, service, base_z=0.0):
             "length": r[2] - r[0], "width": r[3] - r[1], "doors": _room_in(room, r, moved)["doors"]}
 
 
+def _plan(res):
+    """The set's own footprint, in mm²."""
+    b = res["body"]
+    return (b[2] - b[0]) * (b[3] - b[1])
+
+
 def right_fit(sets, room, service, current, base_z=0.0):
     """The right fit for the set in the model (spec/features/right_fit.md): among the candidates, those that serve
     the building (S5) and fit the room (S1 to S4), the smallest in plan, then the lightest. With what each choice
@@ -546,8 +552,12 @@ def right_fit(sets, room, service, current, base_z=0.0):
         tried.append(res)
     good = [r for r in tried if _served(r) and _fits(r)]
     good.sort(key=lambda r: (r["verdict"]["verdict"] not in ("pass", "would pass"),
-                             (r["body"][2] - r["body"][0]) * (r["body"][3] - r["body"][1]), r["set"].get("kg") or 0))
+                             _plan(r), r["set"].get("kg") or 0))
     best = good[0] if good else None
+    # when the set in the model already fits and serves the building, a suggestion must take less floor than it,
+    # or there is nothing to suggest: the set in the model is the right fit
+    if best and _fits(now) and _served(now) and _plan(best) >= _plan(now):
+        best = None
     others = [{"label": _name(r["set"]), "id": r["set"].get("id"), "verdict": r["verdict"]["verdict"],
                "served": _served(r), "fits": _fits(r),
                "why": u"also fits, but larger" if r in good else _why_not(r),

@@ -8,7 +8,7 @@ import { short, type Box, type RFSet, type RightFit as RF } from "../rightfit";
 import { planShift, sizeGap, type FloorPlan } from "../../worker/plan_rules";
 
 const GREEN = "#2f7d4f", RED = "#c2402f", AMBER = "#c98a12";
-const verdictOf = (s: RFSet) => (!s.fits ? "doesn't fit" : !s.served ? "no standby" : "fits");
+const verdictOf = (s: RFSet) => (!s.fits ? "doesn't fit" : !s.served ? "fits, but doesn't cater for the building" : "fits and caters for the building");
 const colourOf = (s: RFSet) => (!s.fits ? RED : !s.served ? AMBER : GREEN);
 
 // The room's inside size in Revit, as the laptop's reader asks for it ("4950x5630")

@@ -216,3 +216,16 @@ def test_when_the_set_in_the_model_fits_and_nothing_smaller_does_the_room_is_wor
     out = sc.right_fit([small, big], ROOM, SERVICE, small, base_z=100)
     assert out["current_ok"] and out["suggested"] is None
     assert out["effect"]["smallest_room"]["moved"]["east"] == 600
+
+
+def test_a_set_that_already_works_is_only_beaten_by_a_smaller_one():
+    mid = pump_set(id="mid", L=1100, W=650)
+    small = pump_set(id="small", L=900, W=600)
+    larger = pump_set(id="larger", L=1300, W=700)
+    # the set in the model fits and serves: a smaller one that also does both is still suggested, for the floor it saves
+    out = sc.right_fit([small, larger], ROOM, SERVICE, mid, base_z=100)
+    assert out["current_ok"] and out["suggested"]["set"]["id"] == "small" and out["effect"]["given_back_m2"] > 0
+    # but a larger one never is: the set in the model is then the right fit
+    out = sc.right_fit([larger], ROOM, SERVICE, mid, base_z=100)
+    assert out["current_ok"] and out["suggested"] is None
+    assert out["others"][0]["why"] == "also fits, but larger"

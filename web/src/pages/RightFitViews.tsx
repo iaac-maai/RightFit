@@ -113,7 +113,7 @@ export function OptionsBoard({ rf }: { rf: RF }) {
             <figcaption>
               <span className="o-no">{String(i + 1).padStart(2, "0")}</span>
               <b>{short(c.label)}</b>
-              <span className="o-why" style={{ color: col }}>{c.tag === "model" ? (c.fits && c.served ? "in the model · fits" : "in the model") : c.tag === "fit" ? "right fit" : !c.served ? (c.why.startsWith("not known") ? "standby unknown" : "no standby") : !c.fits ? "doesn't fit" : "fits, larger"}</span>
+              <span className="o-why" style={{ color: col }}>{c.tag === "model" ? (c.fits && c.served ? "in the model · fits" : "in the model") : c.tag === "fit" ? "right fit" : !c.served ? (c.why.startsWith("not known") ? "building need unknown" : "✕ building not served") : !c.fits ? "doesn't fit" : "fits, larger"}</span>
             </figcaption>
           </figure>
         );

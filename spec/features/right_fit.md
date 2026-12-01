@@ -37,6 +37,7 @@ Check Pump sends it with the check to RightFit online (`rightfit` in the run), a
 
 ## 5. On the Fit check page
 At the top, from the latest check that holds a right fit:
+- two answers for the set in the model and for the suggestion, each with a tick, a cross or a question mark: does it fit the room with its service space (S1 to S4), and does it cater for the building (S5: one pump alone carries the duty, its flow at its pressure, as the standby test read it on the curve). A set that fits but does not cater for the building gets a cross and says so, in the heading too; no new rule, S5 as it is. When the set in the model already fits and caters for the building, the page says so, and still shows a smaller set that does both, with the floor it saves; a set as large or larger is never suggested then;
 - a band with the two verdicts as symbols (the set in the model, crossed; the right fit, ticked);
 - two plans, the same scale, north the same way: walls in black, the door with its swing, the fixed things hatched, the set in the verdict colour, its service space dashed, clashes in red; on the right fit's plan, the floor given back hatched in green;
 - a third plan: the room as drawn, thin, and the smallest room, bold, with an arrow and the distance on each wall that moves, and the area saved;
