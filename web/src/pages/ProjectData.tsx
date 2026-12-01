@@ -1,5 +1,6 @@
 // A project's own data: its MAF packages and the BOQ lines (a package's review is in Review.tsx, the rules in Rules.tsx).
 // Imported from the laptop (web/scripts/import_project.py); a locked project opens with the team password.
+import { Timeline } from "./Sheets";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, go, navigate, post } from "../api";
 import { AddPackage } from "./AddPackage";
@@ -81,6 +82,7 @@ export function Packages({ projectId }: { projectId: string }) {
       )}
       <AddPackage projectId={projectId} open={adding} onClose={() => setAdding(false)}
         onDone={(code) => { setAdding(false); navigate(`/p/${projectId}/packages/${code}`); }} />
+      <Timeline projectId={projectId} rows={all} />
       <div className="filters">
         <select aria-label="Discipline" value={discipline} onChange={(e) => setDiscipline(e.target.value)}>
           <option value="">All disciplines</option>

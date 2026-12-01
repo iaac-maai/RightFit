@@ -2,6 +2,7 @@
 // what the AI read page by page, and the draft answer; the document opens beside them. Every result comes from the
 // laptop's checks, run by the engine (web/engine/). A reviewer ticks readings and decides on findings and AI
 // suggestions here; each change goes to the engine, which runs the checks again (spec/features/rightfit_online.md, 11).
+import { AskedOffered, IdCards } from "./Sheets";
 import { createContext, useContext, useEffect, useId, useState, type MouseEvent, type SyntheticEvent } from "react";
 import { api, go, post } from "../api";
 import { day, plural } from "../format";
@@ -239,6 +240,11 @@ function Problems({ v }: { v: PackageReview }) {
   const name = (id: string | null) => v.items.find((i) => i.id === id)?.name;
   return (
     <>
+      <section className="sheet" aria-label="The products">
+        <div className="sheet-head"><span className="lab">The products</span></div>
+        <IdCards v={v} />
+        {v.status.letter !== "A" && <AskedOffered v={v} />}
+      </section>
       {list.map((g) => (
         <section key={g.id} className="sheet group" aria-label={g.name}>
           <div className="sheet-head">

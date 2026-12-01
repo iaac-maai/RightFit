@@ -1033,3 +1033,33 @@ main { min-width: 0; }
   text-transform: uppercase; color: var(--rf-mute); border: 1px dashed var(--rf-line); border-radius: 999px; opacity: .6; }
 .sb-badges li span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--rf-line); color: #fff; font-size: 10px; }
 .sb-badges li.on { color: var(--rf-ink); border: 1px solid var(--rf-ink); opacity: 1; } .sb-badges li.on span { background: var(--rf-green); }
+
+/* Drawings across the site (src/pages/Sheets.tsx): timeline, identity cards, asked against offered, water Sankey */
+.sh-time, .sh-ids, .sh-ao { --rf-ink: #18231e; --rf-mute: #66736c; --rf-line: #d7dfda; --rf-green: #2f7d4f; --rf-red: #c2402f; }
+.sh-time { margin: 0 0 12px; padding: 12px 14px; background: #fff; border: 1px solid var(--rf-line); }
+.sh-time figcaption { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; font-size: 13px; }
+.sh-time svg { width: 100%; height: auto; display: block; } .sh-time a { cursor: pointer; } .sh-time a:focus { outline: none; }
+.sh-tick { font: 9.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--rf-mute, #66736c); letter-spacing: .04em; }
+.sh-key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 11px; color: var(--rf-mute); }
+.sh-key i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; vertical-align: -2px; border-radius: 2px; }
+.sh-key i.draft { background: repeating-linear-gradient(45deg, #2f7d4f 0 2px, #9cc7ac 2px 4px); }
+.sh-key .sh-on { color: var(--rf-ink); }
+.sh-ids { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; padding: 12px 14px; }
+.sh-id { position: relative; margin: 0; padding: 12px; display: grid; gap: 8px; background: #fbfcfb; border: 1px solid var(--rf-line); }
+.sh-id .rf-mark { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; font-size: 18px; }
+.sh-sil { width: 100%; max-width: 170px; height: auto; justify-self: center; }
+.sh-body { fill: #dfe6e2; stroke: var(--rf-ink); stroke-width: 1.4; } .sh-line { fill: none; stroke: var(--rf-ink); stroke-width: .8; }
+.sh-sil .unknown .sh-body { fill: none; stroke-dasharray: 4 3; stroke: var(--rf-mute); } .sh-sil .unknown .sh-line { stroke: var(--rf-mute); stroke-dasharray: 2 2; }
+.sh-id figcaption { display: grid; gap: 2px; font-size: 12px; } .sh-id figcaption b { color: var(--rf-ink); }
+.sh-model { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--rf-mute); overflow-wrap: anywhere; }
+.sh-dims { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--rf-ink); }
+.sh-ao { display: grid; gap: 12px; padding: 0 14px 14px; }
+.sh-ao-one { margin: 0; padding: 12px; border: 1px solid var(--rf-line); background: #fff; }
+.sh-ao-one figcaption { display: flex; gap: 8px; align-items: center; font-size: 12.5px; margin-bottom: 6px; }
+.sh-ao-pairs { display: flex; flex-wrap: wrap; gap: 16px; } .sh-pair { width: 160px; height: auto; }
+.sh-asked { fill: none; stroke: var(--rf-ink); stroke-width: 1.4; stroke-dasharray: 4 2; }
+.sh-unknown { fill: none; stroke: #9aa5a0; stroke-dasharray: 3 3; }
+.sh-gap { fill: none; stroke: var(--rf-red); stroke-width: 1.5; }
+.sh-val { font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #18231e; } .sh-val.bad { fill: #c2402f; } .sh-val.inv { fill: #fff; }
+.sh-what { font: 700 9.5px system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; fill: #66736c; }
+.sh-sankey svg { width: 100%; height: auto; display: block; padding: 8px 14px 14px; box-sizing: border-box; }

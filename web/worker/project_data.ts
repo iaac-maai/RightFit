@@ -96,9 +96,11 @@ const seesForms = (me: MemberRow) => REVIEWERS.includes(me.role) || me.role === 
 async function packages(env: Env, projectId: string, me: MemberRow) {
   if (!seesForms(me)) return json({ packages: [], note: "Forms reach subcontractors once each has its branch." });
   const { results } = await env.DB.prepare(
-    `SELECT code, form_no AS formNo, revision, discipline, items, files, pages, letter, label, problems, questions,
-            to_confirm AS toConfirm, readings, reviewed_at AS reviewedAt, uploaded_at AS uploadedAt
-       FROM package WHERE project_id = ? ORDER BY code`,
+    `SELECT p.code, p.form_no AS formNo, p.revision, p.discipline, p.items, p.files, p.pages, p.letter, p.label, p.problems,
+            p.questions, p.to_confirm AS toConfirm, p.readings, p.reviewed_at AS reviewedAt, p.uploaded_at AS uploadedAt,
+            p.imported_at AS importedAt, a.answer, a.answered_at AS answeredAt
+       FROM package p LEFT JOIN form_answer a ON a.project_id = p.project_id AND a.code = p.code
+      WHERE p.project_id = ? ORDER BY p.code`,
   ).bind(projectId).all<{ items: string }>();
   return json({ packages: results.map((p) => ({ ...p, items: JSON.parse(p.items || "[]") as string[] })), mayAdd: mayAddPackage(me.role) });
 }

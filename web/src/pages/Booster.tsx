@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { post } from "../api";
 import { COLOR, Chart, ceilTo, type Point, type Series } from "../chart";
+import { WaterSankey } from "./Sheets";
 
 interface Judged {
   model: string; pumps: number; kw_total: number | null; head_at_need_m: number | null; head_one_pump_out_m: number | null;
@@ -18,7 +19,7 @@ const fmt = (n: number | null | undefined, d = 1) => (n == null ? "n/a" : Number
 export function Booster({ projectId }: { projectId: string }) {
   const [sets, setSets] = useState<string[]>([]);
   const [supply, setSupply] = useState("");
-  const [result, setResult] = useState<{ r: Sizing; flats: number } | null>(null);
+  const [result, setResult] = useState<{ r: Sizing; flats: number; floors: number; supply: string } | null>(null);
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -38,7 +39,7 @@ export function Booster({ projectId }: { projectId: string }) {
     setBusy(true);
     setProblem("");
     try {
-      setResult({ r: await post<Sizing>(`/api/projects/${projectId}/booster`, { flats, floors, submitted: String(f.get("submitted") ?? "").trim(), mains_m: mains }), flats });
+      setResult({ r: await post<Sizing>(`/api/projects/${projectId}/booster`, { flats, floors, submitted: String(f.get("submitted") ?? "").trim(), mains_m: mains }), flats, floors, supply });
     } catch (err) {
       setProblem((err as Error).message);
     } finally {
@@ -65,6 +66,7 @@ export function Booster({ projectId }: { projectId: string }) {
           {problem && <p className="err" role="alert">{problem}</p>}
         </form>
         {result && <Result r={result.r} flats={result.flats} />}
+        {result && <WaterSankey need={result.r.need} flats={result.flats} floors={result.floors} supply={result.supply} />}
       </div>
     </>
   );

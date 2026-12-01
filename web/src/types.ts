@@ -67,6 +67,7 @@ export interface PackageRow {
   code: string; formNo: string; revision: number; discipline: string; items: string[]; files: number; pages: number | null;
   letter: "A" | "B" | "C" | null; label: string | null; problems: number | null; questions: number | null;
   toConfirm: number | null; readings: number | null; reviewedAt: string | null; uploadedAt?: string | null;
+  importedAt?: string; answer?: "A" | "B" | "C" | null; answeredAt?: string | null; // the answer a reviewer recorded (MAF-36c)
 }
 export interface PackageFile { name: string; size: number; pages: number | null }
 // RightFit's review of one package, as the laptop's review page builds it (app/review_server.py, review())
