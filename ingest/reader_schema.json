@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AI reader answer for one MAF package (spec maf_checker.md §4-5)",
+  "type": "object",
+  "required": ["documents", "items", "notes_for_reviewer"],
+  "additionalProperties": false,
+  "properties": {
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["file", "pages", "text_layer", "languages", "method", "doc_type", "covers", "issuer",
+                     "issue_date", "valid_until", "cites", "listed_as", "status", "notes"],
+        "additionalProperties": false,
+        "properties": {
+          "file": {"type": "string"},
+          "pages": {"type": "integer", "minimum": 1},
+          "text_layer": {"type": "boolean"},
+          "languages": {"type": "array", "items": {"type": "string"}},
+          "method": {"enum": ["text", "page image"]},
+          "doc_type": {"enum": ["data_sheet", "eu_declaration_of_conformity", "declaration_of_performance",
+                                "product_certificate", "other_certificate", "selection_report",
+                                "drinking_water_approval", "manual", "other"]},
+          "covers": {"type": "array", "items": {"type": "string"}},
+          "issuer": {"type": ["string", "null"]},
+          "issue_date": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+          "valid_until": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},
+          "cites": {"type": "array", "items": {"type": "string"}},
+          "listed_as": {"type": ["string", "null"]},
+          "status": {"const": "extracted"},
+          "notes": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "family", "brand", "model", "range", "values"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "family": {"enum": ["pump", "ahu", "outdoor_unit", "dx_kit", "fire_damper", "radiator",
+                              "elastomeric_insulation", "fire_detection_panel", "visual_alarm_device",
+                              "voice_alarm_control", "voice_alarm_loudspeaker", "fire_alarm_power_supply", "cable"]},
+          "brand": {"type": ["string", "null"]},
+          "model": {"type": ["string", "null"]},
+          "range": {"type": ["string", "null"]},
+          "values": {"type": "object", "additionalProperties": {"$ref": "#/$defs/value"}}
+        }
+      }
+    },
+    "notes_for_reviewer": {"type": "array", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "value": {
+      "type": "object",
+      "required": ["value", "unit", "source", "page", "quote", "status", "checked_by", "note"],
+      "additionalProperties": false,
+      "properties": {
+        "value": {"type": ["string", "number", "boolean", "null"]},
+        "unit": {"type": ["string", "null"]},
+        "source": {"type": ["string", "null"]},
+        "page": {"type": ["integer", "null"], "minimum": 1},
+        "quote": {"type": ["string", "null"]},
+        "status": {"enum": ["extracted", "unclear"]},
+        "checked_by": {"type": "null"},
+        "note": {"type": ["string", "null"]}
+      }
+    }
+  }
+}
