@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Version 2026-11-26.** This policy explains how RightFit online handles personal data, as Articles 13 and 14 of Regulation (EU) 2016/679 (the **GDPR**) require. It is written to be read in full; the tables summarise it.
+**Version 2026-11-26, updated 2026-12-01** (the photo you may add to your account). This policy explains how RightFit online handles personal data, as Articles 13 and 14 of Regulation (EU) 2016/679 (the **GDPR**) require. It is written to be read in full; the tables summarise it.
 
 ## 1. Who is responsible
 
@@ -18,7 +18,7 @@
 
 | Category | What it contains | Where it comes from |
 |---|---|---|
-| Account data | your name, your email address, whether the address was verified by Google, your profile picture if you sign in with Google, your password as a salted hash (never the password itself), the dates the account was created and changed | you; Google, if you choose to sign in with it |
+| Account data | your name, your email address, whether the address was verified by Google, your profile picture if you sign in with Google, or the photo you add yourself (cut to a small square in your browser before it is sent, and deleted when you take it off or delete your account), your password as a salted hash (never the password itself), the dates the account was created and changed | you; Google, if you choose to sign in with it |
 | Sign-in data | session identifiers, their expiry, and the IP address and browser description (user agent) of each session | your device, when you sign in |
 | Project data about you | the projects you are in, your role and company in each, who invited you and when you joined | you, and the Member who invited you |
 | Invitation data | the email address, role and company of an invited person, who invited them, when, and whether they accepted | the Member who sends the invitation |
