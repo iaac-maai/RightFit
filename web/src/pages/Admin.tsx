@@ -25,6 +25,8 @@ const ACTION: Record<string, (d: Record<string, unknown>) => string> = {
   "invitation.declined": () => "declined an invitation",
   "member.joined": (d) => `joined as ${lower(d.role)}`,
   "member.removed": (d) => `took out ${a(d.role)}`,
+  "member.edited": (d) => d.from === d.to ? "edited a member's company" : `edited a member: ${lower(d.from)} to ${lower(d.to)}`,
+  "account.photo": (d) => (d.set ? "added a photo" : "took their photo off"),
   "admin.role_changed": (d) => `changed a role from ${lower(d.from)} to ${lower(d.to)}`,
   "admin.member_removed": (d) => `took out ${a(d.role)}`,
   "admin.member_edited": (d) => d.from === d.to ? "edited a member's company" : `edited a member: ${lower(d.from)} to ${lower(d.to)}`,

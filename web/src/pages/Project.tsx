@@ -1,7 +1,7 @@
 // One project: the team drawn as the chain of who brought in whom, and inviting the next people
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ProjectMap } from "./FloorPlan";
-import { REVIEWERS, ROLE_LABEL, ROLE_NOTE, mayUseProducts, type Role } from "../../worker/roles";
+import { REVIEWERS, ROLES, ROLE_LABEL, ROLE_NOTE, mayUseProducts, type Role } from "../../worker/roles";
 import { ApiError, api, go, post } from "../api";
 import { aRole, country, day, daysLeft, plural } from "../format";
 import { Icon, Modal, Monogram, PLUS } from "../ui";
@@ -46,6 +46,7 @@ export function Project({ id, view, code, step, onLoaded }: {
   const [error, setError] = useState("");
   const [inviting, setInviting] = useState<Preset | null>(null);
   const [removing, setRemoving] = useState<TeamPerson | null>(null);
+  const [editing, setEditing] = useState<TeamPerson | null>(null);
   const [locked, setLocked] = useState<string | null>(null); // the project's name, while it waits for the team password
 
   const load = useCallback(() => api<ProjectData>(`/api/projects/${id}`).then(
@@ -80,7 +81,7 @@ export function Project({ id, view, code, step, onLoaded }: {
     <ul>
       {nodes.map((node) => (
         <li key={node.person.id}>
-          <PersonRow person={node.person} me={me.id} mayRemove={mayRemove} onRemove={setRemoving} />
+          <PersonRow person={node.person} me={me.id} mayRemove={mayRemove} onRemove={setRemoving} onEdit={setEditing} />
           {(node.children.length > 0 || node.invites.length > 0) && tree(node.children, node.invites)}
         </li>
       ))}
@@ -161,12 +162,13 @@ export function Project({ id, view, code, step, onLoaded }: {
       </div>}
 
       <InviteDialog project={project} me={me} mayInvite={mayInvite} preset={inviting} onClose={() => setInviting(null)} onCreated={() => void load()} />
+      <EditDialog project={project} person={editing} mine={editing?.id === me.id} consultant={mayRemove} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />
       <RemoveDialog project={project} person={removing} onClose={() => setRemoving(null)} onRemoved={() => { setRemoving(null); void load(); }} />
     </div>
   );
 }
 
-function PersonRow({ person, me, mayRemove, onRemove }: { person: TeamPerson; me: string; mayRemove: boolean; onRemove: (p: TeamPerson) => void }) {
+function PersonRow({ person, me, mayRemove, onRemove, onEdit }: { person: TeamPerson; me: string; mayRemove: boolean; onRemove: (p: TeamPerson) => void; onEdit: (p: TeamPerson) => void }) {
   return (
     <div className="who">
       <Monogram name={person.name} image={person.image} />
@@ -182,6 +184,9 @@ function PersonRow({ person, me, mayRemove, onRemove }: { person: TeamPerson; me
           <span>since {day(person.joinedAt)}</span>
         </div>
       </div>
+      {(mayRemove || person.id === me) && (
+        <button type="button" className="link quiet" onClick={() => onEdit(person)}>Edit</button>
+      )}
       {mayRemove && person.id !== me && (
         <button type="button" className="link quiet" onClick={() => onRemove(person)}>Remove</button>
       )}
@@ -349,4 +354,83 @@ function RemoveDialog({ project, person, onClose, onRemoved }: {
       </div>
     </Modal>
   );
+}
+
+// Edit someone in the project: a consultant changes anyone's company and role; each person their own company and photo
+function EditDialog({ project, person, mine, consultant, onClose, onSaved }: {
+  project: ProjectData["project"]; person: TeamPerson | null; mine: boolean; consultant: boolean; onClose: () => void; onSaved: () => void;
+}) {
+  const [company, setCompany] = useState("");
+  const [role, setRole] = useState<Role>("designer");
+  const [photo, setPhoto] = useState<Blob | null | undefined>(undefined); // undefined: unchanged, null: take it off
+  const [preview, setPreview] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!person) return;
+    setCompany(person.company); setRole(person.role); setPhoto(undefined); setPreview(person.image); setError(""); setBusy(false);
+  }, [person]);
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    try { const small = await shrink(file); setPhoto(small); setPreview(URL.createObjectURL(small)); }
+    catch { setError("That file is not a photo this browser can read."); }
+  };
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!person) return;
+    setBusy(true); setError("");
+    try {
+      await post(`/api/projects/${project.id}/members/${person.id}/edit`, consultant ? { company, role } : { company });
+      if (mine && photo) {
+        const r = await fetch("/api/account/photo", { method: "POST", body: photo, credentials: "same-origin", headers: { "Content-Type": photo.type } });
+        if (!r.ok) throw new Error(String(((await r.json().catch(() => ({}))) as { error?: string }).error ?? "The photo was not saved."));
+      }
+      if (mine && photo === null) await post("/api/account/photo/remove");
+      onSaved();
+      if (mine && photo !== undefined) window.location.reload(); // the photo beside "Signed in" too
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal open={person !== null} onClose={onClose} title={person ? `Edit ${person.name}` : ""}>
+      <form className="stack" onSubmit={(e) => void save(e)}>
+        {mine && (
+          <div className="photo-pick">
+            <Monogram name={person?.name ?? ""} image={preview} />
+            <label className="btn small">Choose a photo<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => void pick(e.target.files?.[0])} /></label>
+            {preview && <button type="button" className="link quiet" onClick={() => { setPhoto(null); setPreview(null); }}>Take it off</button>}
+          </div>
+        )}
+        <label className="field">
+          <span className="lab">Company</span>
+          <input type="text" value={company} maxLength={120} onChange={(e) => setCompany(e.target.value)} autoComplete="organization" />
+        </label>
+        {consultant && (
+          <label className="field">
+            <span className="lab">Role</span>
+            <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+              {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+            </select>
+          </label>
+        )}
+        {error && <p className="err" role="alert">{error}</p>}
+        <div className="actions">
+          <button type="submit" className="btn p" disabled={busy}>Save</button>
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// A photo cut to a 256 px square JPEG in the browser, so only a small file leaves it
+async function shrink(file: File): Promise<Blob> {
+  const img = await createImageBitmap(file);
+  const side = Math.min(img.width, img.height), S = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = S; canvas.height = S;
+  canvas.getContext("2d")!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S);
+  return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("no photo"))), "image/jpeg", 0.85));
 }

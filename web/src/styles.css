@@ -1063,3 +1063,4 @@ main { min-width: 0; }
 .sh-val { font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: #18231e; } .sh-val.bad { fill: #c2402f; } .sh-val.inv { fill: #fff; }
 .sh-what { font: 700 9.5px system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; fill: #66736c; }
 .sh-sankey svg { width: 100%; height: auto; display: block; padding: 8px 14px 14px; box-sizing: border-box; }
+.photo-pick { display: flex; gap: 12px; align-items: center; } .photo-pick .mono { width: 56px; height: 56px; font-size: 18px; }

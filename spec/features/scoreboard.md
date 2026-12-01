@@ -26,3 +26,6 @@ A Scoreboard page in each project, for the people who see the whole project (the
 
 ## 4. Management
 An admin edits a member of a project in one place: their company and role (Edit on the project's team in Management, `admin.member_edited` in the log). A project keeps at least one consultant. The person's name is their account's and is not edited there.
+
+## 5. The team page (Luca, 1 Dec 2026)
+On the project's team, Edit opens the person: a consultant changes anyone's company and role (a project keeps at least one consultant); everyone changes their own company and adds or takes off their own photo. The browser cuts the photo to a 256 px square JPEG before it is sent; the Worker keeps PNG or JPEG only, checked by their first bytes, up to 512 KB, in the private bucket (`photos/<user>`), and deletes it with the account. Logged as `member.edited` and `account.photo`. The privacy policy (`web/legal/`) should name the photo among the data kept: that change waits for Luca's word.

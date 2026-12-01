@@ -85,5 +85,6 @@ export async function deleteAccount(env: Env, userId: string, by: string, action
     env.DB.prepare('DELETE FROM "user" WHERE id = ?').bind(userId),
     logged(env, by, action, null, { user: userId, projectsDeleted: alone.length }),
   ]);
+  await env.BUCKET.delete(`photos/${userId}`); // the photo they added, if any
   return null;
 }
