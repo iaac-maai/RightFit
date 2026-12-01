@@ -24,6 +24,19 @@ def _n(v, unit=u"", digits=0):
     return txt + (u" " + unit if unit else u"")
 
 
+def _one_pump(o):
+    """What one pump gives at the building's flow, read on the data sheet's curve (S5)."""
+    if not o:
+        return NOT_GIVEN
+    q, need = _n(o.get("q")), _n(o.get("h_need"), u"m")
+    if o.get("reaches") and o.get("h") is not None:
+        return u"{} at {} m3/h (the building needs {})".format(_n(o.get("h"), u"m", 1), q, need)
+    if o.get("max_q") is not None:
+        return u"<b style='color:#c62828'>reaches at most {} m3/h</b> (the building needs {} m3/h at {})".format(
+            _n(o.get("max_q"), u"", 1), q, need)
+    return u"<b style='color:#c62828'>cannot give {} m3/h at {} alone</b>".format(q, need)
+
+
 def _yes_no(v, yes=u"yes", no=u"no"):
     if v is None or v == u"":
         return NOT_GIVEN
@@ -138,8 +151,7 @@ def pump_rows(s, catalogue=None):
         [u"Weight", _n(s.get("kg"), u"kg", 1)],
         [u"Number of pumps", _n(s.get("pumps"))],
         [u"Motor power, each pump", _n(s.get("p2_each"), u"kW", 2)],
-        [u"Power the duty needs", _n(s.get("p2_needed"), u"kW", 3)],
-        [u"One pump carries the duty alone (standby)", _yes_no(s.get("standby"))],
+        [u"One pump at the building's flow", _one_pump(s.get("one_pump"))],
         [u"Inlet / outlet pipe size", u"DN {} / DN {}".format(_n(s.get("dn_in")), _n(s.get("dn_out")))],
         [u"Drinking-water approval in the package", _yes_no(s.get("dw_approval"))],
         [u"Data from", s.get("source") or u"the model"],

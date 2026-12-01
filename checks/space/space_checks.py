@@ -215,16 +215,30 @@ def s4_through_a_door(size, room, status):
 
 
 def s5_standby(s, status):
-    """S5: one pump alone carries the duty, from the standby test (MAF-19) as stored with the set."""
-    if s.get("standby") == "pass":
-        return result("S5", "pass", u"one pump carries the duty: it needs {} kW, each motor gives {} kW".format(
-            s.get("p2_needed"), s.get("p2_each")), [status], ["RO-I9-6-56"])
-    if s.get("standby") == "fail":
-        return result("S5", "flag", u"one pump needs {} kW at the duty but each motor gives {} kW: both must run, "
-                      u"so there is no real standby".format(s.get("p2_needed"), s.get("p2_each")), [status],
-                      ["RO-I9-6-56"], True)
-    return result("S5", "unclear", u"no power at the duty point for one pump: read it on the curve", [],
-                  ["RO-I9-6-56"])
+    """S5: the set caters for the building: one pump alone gives the building's flow at its head, the other on
+    standby (BOQ: 1 active + 1 standby pump, each Q and H; I9-2022 art. 6.56). Read on the data sheet's curve with one
+    pump running and stored with the set as one_pump: {q, h_need, h, max_q, reaches, page}."""
+    o = s.get("one_pump") or {}
+    q, need = o.get("q"), o.get("h_need")
+    if o.get("reaches") is True and o.get("h") is not None and need is not None and o["h"] >= need:
+        return result("S5", "pass", u"caters for the building: one pump gives {} m at {} m³/h, the building needs {} m"
+                      .format(_num(o["h"]), _num(q), _num(need)), [status], ["RO-I9-6-56"])
+    if o.get("reaches") is False or (o.get("h") is not None and need is not None and o["h"] < need):
+        if o.get("h") is not None:
+            short = u"one pump gives {} m at {} m³/h".format(_num(o["h"]), _num(q))
+        elif o.get("max_q") is not None:
+            short = u"one pump reaches at most {} m³/h".format(_num(o["max_q"]))
+        else:
+            short = u"one pump alone cannot give the duty: the data sheet needs {} pumps for it".format(o.get("pumps_for_duty") or "all")
+        return result("S5", "flag", u"does not cater for the building: {}, the building needs {} m³/h at {} m with one "
+                      u"pump while the other stands by".format(short, _num(q), _num(need)), [status], ["RO-I9-6-56"], True)
+    return result("S5", "unclear", u"not known whether one pump gives the building's flow at its head: read it on the "
+                  u"curve", [], ["RO-I9-6-56"])
+
+
+def _num(v):
+    """A number as people write it: 15, 51.5."""
+    return (u"%g" % round(float(v), 1)) if v is not None else u"?"
 
 
 def s6_drinking_water(s, status):
@@ -401,7 +415,7 @@ def _fits(res):
 def _summary(res, room):
     """One set as the drawings want it: its data, its box and service space, its verdict and its problems."""
     s = res["set"]
-    keep = ("id", "maker", "model", "submitted", "L", "W", "H", "kg", "pumps", "p2_each", "p2_needed", "standby", "status")
+    keep = ("id", "maker", "model", "submitted", "L", "W", "H", "kg", "pumps", "p2_each", "one_pump", "status")
     env = _envelope(res)
     return {
         "set": dict((k, s.get(k)) for k in keep if s.get(k) is not None),
@@ -415,6 +429,8 @@ def _summary(res, room):
         "confirmed": res["verdict"]["confirmed"],
         "served": _served(res),
         "fits": _fits(res),
+        # what S5 says, also when it passes: the page shows the head one pump gives at the building's flow
+        "s5": next((r["reason"] for r in res["results"] if r["check"] == "S5"), None),
         "problems": [{"check": r["check"], "result": r["result"], "would_be": r["would_be"], "reason": r["reason"],
                       "blocking": r["blocking"], "boxes": r["boxes"]}
                      for r in res["results"] if r["would_be"] != "pass"],
@@ -425,8 +441,8 @@ def _why_not(res):
     """Why a candidate was not chosen, in a few words."""
     if not _served(res):
         s5 = [r for r in res["results"] if r["check"] == "S5"][0]
-        return u"does not serve the building: " + s5["reason"] if s5["would_be"] == "flag" else \
-            u"not known whether one pump carries the duty"
+        return s5["reason"] if s5["would_be"] == "flag" else \
+            u"not known whether one pump gives the building's flow at its head"
     bad = [r for r in res["results"] if r["check"] in FITS and r["would_be"] != "pass"]
     return u"; ".join(r["reason"] for r in bad)
 
