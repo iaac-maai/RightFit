@@ -20,7 +20,7 @@
           "method": {"enum": ["text", "page image"]},
           "doc_type": {"enum": ["data_sheet", "eu_declaration_of_conformity", "declaration_of_performance",
                                 "product_certificate", "other_certificate", "selection_report",
-                                "drinking_water_approval", "manual", "other"]},
+                                "drinking_water_approval", "manual", "epd", "other"]},
           "covers": {"type": "array", "items": {"type": "string"}},
           "issuer": {"type": ["string", "null"]},
           "issue_date": {"type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$"},

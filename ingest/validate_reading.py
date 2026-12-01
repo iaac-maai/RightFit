@@ -13,7 +13,7 @@ import re
 import unicodedata
 
 DOC_TYPES = {"data_sheet", "eu_declaration_of_conformity", "declaration_of_performance", "product_certificate",
-             "other_certificate", "selection_report", "drinking_water_approval", "manual", "other"}
+             "other_certificate", "selection_report", "drinking_water_approval", "manual", "epd", "other"}
 FAMILIES = {"pump", "ahu", "outdoor_unit", "dx_kit", "fire_damper", "radiator", "elastomeric_insulation",
             "fire_detection_panel", "visual_alarm_device", "voice_alarm_control", "voice_alarm_loudspeaker",
             "fire_alarm_power_supply", "cable"}
