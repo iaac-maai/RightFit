@@ -18,6 +18,49 @@ const clean = (t = "") => t.replace(/\bRFT\s+/g, "").replace(/\s*\((Mechanical E
 const colour = (s: RFSet) => (!s.fits ? COL.FAIL : !s.served ? COL.flag : COL.pass);
 
 type Ask = (setId: string, label: string) => void;
+
+// Does the set cater for the building? S5: one pump alone gives the building's duty (its flow at its pressure), read on
+// the pump curve by the standby test and verified with the set. A set can fit the room and still not cater for it.
+export function building(s: RFSet): { mark: "ok" | "no" | "q"; text: string } {
+  const p = s.problems.find((q) => q.check === "S5");
+  if (s.served) return { mark: "ok", text: "Caters for the building: one pump alone carries the duty, its flow at its pressure" };
+  if (p && p.would_be === "unclear") return { mark: "q", text: "Not known whether it caters for the building: the pump curve at the duty is not read yet" };
+  return { mark: "no", text: `Doesn't cater for the building: ${p ? p.reason.replace(/^one pump/, "one pump") : "one pump alone cannot give the duty"}` };
+}
+const fitsText = (s: RFSet, room: string) => s.fits ? `Fits room ${room} with its service space` : `Doesn't fit room ${room}: ${s.problems.filter((q) => /^S[1-4]$/.test(q.check) && q.would_be !== "pass").map((q) => clean(q.reason)).slice(0, 2).join("; ") || "see the drawings"}`;
+
+function headline(rf: RF) {
+  const cur = rf.current;
+  const who = rf.previewing ? "This option" : "The set in the model";
+  if (cur.fits && !cur.served) return `${who} fits the room, but doesn't cater for the building`;
+  if (rf.suggested && rf.current_ok) {
+    const saved = rf.effect.given_back_m2;
+    return `${who} fits and caters for the building; a smaller set does the same${saved != null && saved > 0 ? ` and saves ${saved.toFixed(2)} m²` : ""}`;
+  }
+  if (rf.suggested) return "RightFit suggests a set that fits and caters for the building";
+  if (rf.current_ok) return `${who} fits and caters for the building`;
+  return "No candidate fits this room and caters for the building";
+}
+
+// The two answers a reviewer looks for, for the set in the model and the suggestion: does it fit, does it serve
+function Verdicts({ rf }: { rf: RF }) {
+  const rows = [{ title: rf.previewing ? "Previewed" : "In the model", s: rf.current }, ...(rf.suggested ? [{ title: "RightFit suggests", s: rf.suggested }] : [])];
+  const room = rf.room.name ?? "";
+  return (
+    <div className="rf-verdicts">
+      {rows.map(({ title, s }) => {
+        const b = building(s);
+        return (
+          <div key={title} className="rf-verdict">
+            <span className="rf-eyebrow">{title} · {short(s.label)}</span>
+            <p><span className={`rf-mark ${s.fits ? "ok" : "no"}`} aria-hidden="true">{s.fits ? "✓" : "✕"}</span>{fitsText(s, room)}</p>
+            <p><span className={`rf-mark ${b.mark}`} aria-hidden="true">{b.mark === "ok" ? "✓" : b.mark === "no" ? "✕" : "?"}</span>{b.text}</p>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 interface RevitState { label: string; text: string; final: boolean }
 
 export function RightFitPanel({ projectId, runId, onPreview, onPlace, revit, onRevitOk }: {
@@ -46,7 +89,7 @@ export function RightFitView({ rf, at, onPreview, onPlace, revit, onRevitOk }: {
       <header className="rf-head">
         <div>
           <span className="rf-eyebrow">Right fit · room {rf.room.name ?? ""}</span>
-          <h2>{sug ? (rf.current_ok ? "A smaller set also fits" : "RightFit suggests a set that fits") : rf.current_ok ? (rf.previewing ? "This option fits" : "The set in the model fits") : "No candidate fits this room"}</h2>
+          <h2>{headline(rf)}</h2>
         </div>
         <ul className="rf-legend" aria-label="Legend">
           <li><i className="lg-set" />pump set</li>
@@ -57,6 +100,8 @@ export function RightFitView({ rf, at, onPreview, onPlace, revit, onRevitOk }: {
         </ul>
       </header>
 
+      <Verdicts rf={rf} />
+
       <div className="rf-duo">
         <PlanCard title={rf.previewing ? "Previewed in Revit" : "In the model"} no="RF-01" s={cur} rf={rf} bounds={bounds} mark={cur.fits && cur.served ? "ok" : "no"} date={date} />
         <div className="rf-arrow" aria-hidden="true">
@@ -66,7 +111,7 @@ export function RightFitView({ rf, at, onPreview, onPlace, revit, onRevitOk }: {
         {sug ? <PlanCard title="RightFit suggests" no="RF-02" s={sug} rf={rf} bounds={bounds} mark="ok" ghost={cur} date={date} />
           : rf.current_ok
             ? <div className="rf-card rf-none ok"><span className="rf-mark ok big">✓</span><p><b>It fits and serves the building.</b><br />No smaller candidate does both.</p></div>
-            : <div className="rf-card rf-none"><span className="rf-mark no big">✕</span><p>No candidate both carries the duty with one pump and fits this room with its service space.</p></div>}
+            : <div className="rf-card rf-none"><span className="rf-mark no big">✕</span><p>No candidate both caters for the building (one pump carries the duty) and fits this room with its service space.</p></div>}
       </div>
 
       <article className="rf-card">
