@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, post } from "../api";
 import { day, plural } from "../format";
 import { Modal } from "../ui";
+import { FloorPlanCard } from "./FloorPlan";
 import { RightFitPanel } from "./RightFit";
 
 interface FitSet {
@@ -86,6 +87,7 @@ export function FitCheck({ projectId }: { projectId: string }) {
           onPreview={links.length ? (id, label) => void askRevit(id, label) : undefined}
           onPlace={links.length ? (id, label) => void askRevit(id, label, "swap") : undefined} />
       )}
+      <FloorPlanCard projectId={projectId} runId={lastCheck?.id} />
       <section className="sheet" aria-labelledby="fit-chosen">
         <div className="sheet-head"><span className="lab" id="fit-chosen">The set the reviewers chose</span></div>
         {data.chosen ? (

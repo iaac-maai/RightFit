@@ -8,6 +8,7 @@ import { editRoute } from "./review_edit";
 import { revitOpenRoute, revitSessionRoute } from "./revit";
 import { surveyOpenRoute, surveyRoute } from "./survey";
 import { uploadRoute } from "./upload";
+import { planRoute } from "./plan";
 import { googleOn, makeAuth } from "./auth";
 import {
   DPA_VERSION, deleteAccount, json, logged, membership, newId, now, readBody, sha256, text, type Env, type MemberRow, type User,
@@ -102,6 +103,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (linked) return linked;
   const edit = await editRoute(request, env, user, path, method);
   if (edit) return edit;
+  const plan = await planRoute(request, env, user, path, method);
+  if (plan) return plan;
   const upload = await uploadRoute(request, env, user, path, method);
   if (upload) return upload;
   const data = await dataRoute(request, env, user, path, method);

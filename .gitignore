@@ -241,3 +241,8 @@ brag-output*/
 
 # The design tool's own records: kept on the laptop, not in the repository
 .impeccable/
+
+# The client's drawings and the plans read from them never go into Git (spec/features/floor_plan.md)
+*.dwg
+*.dxf
+plan.json
