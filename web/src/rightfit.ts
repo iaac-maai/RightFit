@@ -181,3 +181,45 @@ export function floorZones(rf: RightFit, s: RFSet) {
   const total = Object.values(n).reduce((a, b) => a + b, 0);
   return (Object.keys(n) as (keyof typeof n)[]).map((k) => ({ key: k, m2: n[k] * cell, share: total ? n[k] / total : 0 }));
 }
+
+// ---------------------------------------------------------------- why a candidate fails (the options board, RF-09)
+// Read back from the check's own words (checks/space/space_checks.py, S1 to S5), so runs already online explain
+// themselves too. Nothing is worked out here that the check did not say: only its numbers, put on a drawing.
+
+const NUM = "(\\d+(?:\\.\\d+)?)";
+const n = (v: string | undefined) => (v === undefined ? undefined : Number(v));
+
+// S5: the building's flow and head against what one pump gives (or the most flow it reaches)
+export interface Duty { q: number; need: number; h?: number; maxQ?: number; ok: boolean }
+export function dutyOf(text = ""): Duty | null {
+  let m = text.match(new RegExp(`one pump gives ${NUM} m at ${NUM} m³/h, the building needs ${NUM} m(?!³)`));
+  if (m) return { h: n(m[1]), q: n(m[2])!, need: n(m[3])!, ok: n(m[1])! >= n(m[3])! };
+  m = text.match(new RegExp(`one pump gives ${NUM} m at ${NUM} m³/h, the building needs ${NUM} m³/h at ${NUM} m`));
+  if (m) return { h: n(m[1]), q: n(m[3])!, need: n(m[4])!, ok: false };
+  m = text.match(new RegExp(`one pump reaches at most ${NUM} m³/h, the building needs ${NUM} m³/h at ${NUM} m`));
+  if (m) return { maxQ: n(m[1]), q: n(m[2])!, need: n(m[3])!, ok: false };
+  m = text.match(new RegExp(`the building needs ${NUM} m³/h at ${NUM} m`));
+  return m ? { q: n(m[1])!, need: n(m[2])!, ok: false } : null;
+}
+
+// S4: the set's narrow side and height against the widest door
+export function doorOf(text = "") {
+  const m = text.match(new RegExp(`too big for every door: ${NUM} mm wide and ${NUM} mm high, the widest door is ${NUM} x ${NUM} mm`));
+  return m ? { setW: n(m[1])!, setH: n(m[2])!, doorW: n(m[3])!, doorH: n(m[4])! } : null;
+}
+
+// S1 or S3: how many mm the set, or the space kept above its motors, goes past the ceiling
+export function tallerBy(text = "") {
+  const m = text.match(new RegExp(`(?:the set is ${NUM} mm taller than the room|the ceiling cuts the space above the motors by ${NUM} mm)`));
+  return m ? n(m[1] ?? m[2])! : null;
+}
+
+// How far a clash goes in: the smaller side of the overlap in plan, in mm (what the set would have to give up)
+export const clashDepth = (b: Box) => Math.round(Math.min(b[2] - b[0], b[3] - b[1]));
+
+// How far the set runs past each wall of the room's rectangle, in mm (S1 "runs past the room's walls")
+export function pastWalls(body: Box, outline: Pt[]) {
+  const e = extents(outline);
+  const out = { west: e.x0 - body[0], east: body[2] - e.x1, south: e.y0 - body[1], north: body[3] - e.y1 };
+  return (Object.entries(out) as [keyof typeof out, number][]).filter(([, v]) => v >= 1).map(([side, v]) => ({ side, mm: Math.round(v) }));
+}

@@ -1,7 +1,7 @@
 // The right fit's drawings (spec/features/right_fit.md §6): the scale, the door and the pumps
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chain, doorDrawing, floorZones, iso, isoBox, planBounds, pumpsInPlan, schedule, setParts, short, toPlan, type RFSet, type RightFit } from "./rightfit.ts";
+import { chain, clashDepth, doorOf, dutyOf, pastWalls, tallerBy, doorDrawing, floorZones, iso, isoBox, planBounds, pumpsInPlan, schedule, setParts, short, toPlan, type RFSet, type RightFit } from "./rightfit.ts";
 
 const set = (body: number[], envelope: number[]): RFSet => ({
   set: { L: body[2] - body[0], W: body[3] - body[1], pumps: 2 }, label: "Maker Set", body, zones: [], envelope,
@@ -74,4 +74,18 @@ test("the floor split: every 50 mm square counted once, the shares add up to the
   assert.ok(Math.abs(sum - 1) < 1e-9);
   assert.equal(Math.round(z.find((k) => k.key === "set")!.m2 * 100) / 100, 0.54); // 900 x 600
   assert.equal(Math.round(z.find((k) => k.key === "fixed")!.m2 * 100) / 100, 0.75);
+});
+
+test("why a candidate fails is read back from the check's own words", () => {
+  assert.deepEqual(dutyOf("does not cater for the building: one pump gives 38 m at 12 m³/h, the building needs 12 m³/h at 51.5 m with one pump while the other stands by"),
+    { h: 38, q: 12, need: 51.5, ok: false });
+  assert.deepEqual(dutyOf("does not cater for the building: one pump reaches at most 8 m³/h, the building needs 12 m³/h at 50 m with one pump"),
+    { maxQ: 8, q: 12, need: 50, ok: false });
+  assert.deepEqual(dutyOf("caters for the building: one pump gives 55 m at 12 m³/h, the building needs 50 m"), { h: 55, q: 12, need: 50, ok: true });
+  assert.equal(dutyOf("not known whether one pump gives the building's flow at its head"), null);
+  assert.deepEqual(doorOf("too big for every door: 900 mm wide and 1400 mm high, the widest door is 800 x 2100 mm"), { setW: 900, setH: 1400, doorW: 800, doorH: 2100 });
+  assert.equal(tallerBy("the set is 120 mm taller than the room (2800 mm)"), 120);
+  assert.equal(tallerBy("the ceiling cuts the space above the motors by 100 mm; too big for every door"), 100);
+  assert.equal(clashDepth([0, 0, 450, 120]), 120);
+  assert.deepEqual(pastWalls([-100, 0, 500, 300], [[0, 0], [1000, 0], [1000, 1000], [0, 1000]]), [{ side: "west", mm: 100 }]);
 });
