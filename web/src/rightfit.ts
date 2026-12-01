@@ -6,7 +6,7 @@ export type Box = number[]; // [x0, y0, x1, y1] in plan, or [x0, y0, x1, y1, z0,
 export type Pt = [number, number];
 
 export interface RFSet {
-  set: { id?: string; maker?: string; model?: string; L?: number; W?: number; H?: number; kg?: number; pumps?: number; p2_each?: number; p2_needed?: number; standby?: string; status?: string; submitted?: boolean };
+  set: { id?: string; maker?: string; model?: string; L?: number; W?: number; H?: number; kg?: number; pumps?: number; p2_each?: number; one_pump?: { q?: number; h_need?: number; h?: number | null; max_q?: number | null; reaches?: boolean | null; page?: number }; status?: string; submitted?: boolean };
   label: string;
   body: Box;
   zones: [string, Box][];
@@ -17,6 +17,7 @@ export interface RFSet {
   confirmed: boolean;
   served: boolean;
   fits: boolean;
+  s5?: string | null; // what S5 says about the set, pass or not
   problems: { check: string; result: string; would_be: string; reason: string; blocking: boolean; boxes: Box[] }[];
 }
 export interface RFRoom {

@@ -16,9 +16,14 @@ ROOM = {
 SERVICE = {"front": 800, "sides": 600, "top": 500}
 
 
+# one pump's reading on the data sheet's curve at the building's flow (S5): gives it, cannot reach it, not read
+GIVES = {"q": 15, "h_need": 50, "h": 51.5, "reaches": True, "page": 3}
+SHORT = {"q": 15, "h_need": 50, "h": None, "max_q": 10.2, "reaches": False, "page": 3}
+
+
 def pump_set(**kw):
     s = {"maker": "Maker", "model": "Set A", "L": 1200, "W": 700, "H": 900, "kg": 150, "pumps": 2,
-         "p2_each": 4.0, "p2_needed": 3.2, "standby": "pass", "dn_in": 65, "dn_out": 50, "dw_approval": True,
+         "p2_each": 4.0, "one_pump": GIVES, "dn_in": 65, "dn_out": 50, "dw_approval": True,
          "status": "verified"}
     s.update(kw)
     return s
@@ -84,10 +89,15 @@ def test_the_set_goes_through_the_door_on_its_narrow_side_or_fails_s4():
     assert by_check(sc.fit(pump_set(), dict(ROOM, doors=[]), {}))["S4"]["result"] == "unclear"
 
 
-def test_no_real_standby_fails_and_an_unknown_one_is_unclear():
-    no = by_check(sc.fit(pump_set(standby="fail", p2_needed=3.24, p2_each=2.2), ROOM, {}))["S5"]
-    assert no["blocking"] and "3.24 kW" in no["reason"] and "2.2 kW" in no["reason"]
-    assert by_check(sc.fit(pump_set(standby=None), ROOM, {}))["S5"]["result"] == "unclear"
+def test_s5_reads_head_and_flow_of_one_pump_not_motor_power():
+    ok = by_check(sc.fit(pump_set(), ROOM, {}))["S5"]
+    assert ok["result"] == "pass" and "51.5 m at 15 m³/h" in ok["reason"] and "needs 50 m" in ok["reason"]
+    assert "kW" not in ok["reason"]
+    no = by_check(sc.fit(pump_set(one_pump=SHORT), ROOM, {}))["S5"]
+    assert no["blocking"] and "at most 10.2 m³/h" in no["reason"] and no["reason"].startswith("does not cater for the building")
+    low = by_check(sc.fit(pump_set(one_pump=dict(GIVES, h=44)), ROOM, {}))["S5"]
+    assert low["would_be"] == "flag" and "44 m at 15 m³/h" in low["reason"]
+    assert by_check(sc.fit(pump_set(one_pump=None), ROOM, {}))["S5"]["result"] == "unclear"
 
 
 def test_drinking_water_approval_missing_is_a_flag_not_a_block():
@@ -133,7 +143,7 @@ def test_weight_change_is_reported_but_stays_unclear_for_the_structural_engineer
 
 
 def test_table_lists_every_candidate_with_its_verdict():
-    rows = sc.table([pump_set(submitted=True), pump_set(model="Set C", standby="fail")], ROOM, SERVICE, 100)
+    rows = sc.table([pump_set(submitted=True), pump_set(model="Set C", one_pump=SHORT)], ROOM, SERVICE, 100)
     assert rows[0][1] == "pass" and rows[0][2].endswith("(submitted)")
     assert rows[1][1] == "FAIL" and rows[1][4] == 1
 
@@ -159,22 +169,22 @@ def test_the_right_fit_is_the_smallest_set_that_serves_the_building_and_fits():
     big = pump_set(id="big", model="Big", L=4400, W=1300)            # runs past the walls
     small = pump_set(id="small", model="Small", L=900, W=600, kg=90)
     mid = pump_set(id="mid", model="Mid", L=1100, W=650)
-    weak = pump_set(id="weak", model="Weak", L=600, W=500, standby="fail", p2_each=2.2)  # smallest, but no standby
+    weak = pump_set(id="weak", model="Weak", L=600, W=500, one_pump=SHORT)  # smallest, but one pump can't give the duty
     out = sc.right_fit([big, mid, weak, small], ROOM, SERVICE, big, base_z=100)
     assert out["current"]["verdict"] == "FAIL" and not out["current_ok"]
     assert out["suggested"]["set"]["id"] == "small"
     why = dict((o["id"], o["why"]) for o in out["others"])
     assert why["mid"] == "also fits, but larger"
-    assert why["weak"].startswith("does not serve the building")
+    assert why["weak"].startswith("does not cater for the building")
     assert "big" not in why  # the set in the model is not a candidate for itself
 
 
 def test_no_right_fit_when_no_candidate_both_serves_the_building_and_fits():
     big = pump_set(id="big", L=4400)
-    unknown = pump_set(id="unknown", standby=None)
+    unknown = pump_set(id="unknown", one_pump=None)
     out = sc.right_fit([big, unknown], ROOM, SERVICE, big, base_z=100)
     assert out["suggested"] is None and "given_back_m2" not in out["effect"]
-    assert out["others"][0]["why"] == "not known whether one pump carries the duty"
+    assert out["others"][0]["why"] == "not known whether one pump gives the building's flow at its head"
 
 
 def test_the_floor_given_back_is_the_difference_of_set_plus_service_space():

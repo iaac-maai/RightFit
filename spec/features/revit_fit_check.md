@@ -32,7 +32,7 @@ What is new: the Revit model is a source. A value read from the model (the room 
 ### From the project folder (`data/projects/<project>/revit/`, git-ignored)
 | File | What it holds |
 |---|---|
-| `candidates.json` | the submitted set and its alternatives: maker, model, size (L × W × H mm), weight, number of pumps, motor power each, power one pump needs at the duty, standby verdict, suction and discharge DN, drinking water approval, each with its source and status |
+| `candidates.json` | the submitted set and its alternatives: maker, model, size (L × W × H mm), weight, number of pumps, motor power each, what one pump gives at the building's flow (one_pump), suction and discharge DN, drinking water approval, each with its source and status |
 | `project.json` | the service space the consultant asks for, and anything the model doesn't hold yet: the circuit when the model has none, the room for a test build |
 | `families/` | the makers' models, one per candidate: a Revit family (.rfa) from the makers' BIM pages, or a 3D DWG where the maker offers no family (Grundfos); `families.json` maps names, types, up axis and notes, and Prepare Models saves each family's shape (`.shape.json`) so previews never load the family |
 
@@ -47,7 +47,7 @@ Each returns results in the same form as `checks/maf/`: check, result (pass, fla
 | S2 | Does the set hit anything in the model? | I9-2022 art. 19.2 | to confirm |
 | S3 | Is the service space around it free (front, sides, back, above)? | the consultant's service space (there is no legal figure; Luca, 12 Nov: "good manner positioning") | consultant's preference |
 | S4 | Can it be brought in and taken out through a door of the room? | I9-2022 art. 17.11 | to confirm |
-| S5 | Can one pump alone carry the duty? | I9-2022 art. 6.56; the standby test (MAF-19) | verified (Luca) |
+| S5 | Does the set cater for the building: does one pump alone give the building's flow at its head, the other on standby? Read on the data sheet's curve with one pump running (`one_pump`: q, h_need, h, max_q, reaches, page); motor power is not the test | I9-2022 art. 6.56; BOQ (1 active + 1 standby, each Q and H) | verified (Luca); readings of 1 Dec 2026 confirmed by Jeff |
 | S6 | Is there an approval for contact with drinking water? | Order 275/2012 (`RO-OMS275-DW`), as H1 | verified_official |
 
 The swap adds the knock-on checks, comparing the new set with the one in the model:

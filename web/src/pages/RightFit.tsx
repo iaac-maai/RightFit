@@ -19,13 +19,14 @@ const colour = (s: RFSet) => (!s.fits ? COL.FAIL : !s.served ? COL.flag : COL.pa
 
 type Ask = (setId: string, label: string) => void;
 
-// Does the set cater for the building? S5: one pump alone gives the building's duty (its flow at its pressure), read on
-// the pump curve by the standby test and verified with the set. A set can fit the room and still not cater for it.
+// Does the set cater for the building? S5: one pump alone gives the building's flow at its head (BOQ: 1 active + 1
+// standby), read on the data sheet's curve with one pump running. A set can fit the room and still not cater for it.
 export function building(s: RFSet): { mark: "ok" | "no" | "q"; text: string } {
   const p = s.problems.find((q) => q.check === "S5");
-  if (s.served) return { mark: "ok", text: "Caters for the building: one pump alone carries the duty, its flow at its pressure" };
-  if (p && p.would_be === "unclear") return { mark: "q", text: "Not known whether it caters for the building: the pump curve at the duty is not read yet" };
-  return { mark: "no", text: `Doesn't cater for the building: ${p ? p.reason.replace(/^one pump/, "one pump") : "one pump alone cannot give the duty"}` };
+  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  if (s.served) return { mark: "ok", text: s.s5 ? cap(s.s5) : "Caters for the building: one pump alone gives the building's flow at its head" };
+  if (p && p.would_be === "unclear") return { mark: "q", text: "Not known whether it caters for the building: one pump's head at the building's flow is not read yet" };
+  return { mark: "no", text: p ? cap(p.reason) : "Does not cater for the building" };
 }
 const fitsText = (s: RFSet, room: string) => s.fits ? `Fits room ${room} with its service space` : `Doesn't fit room ${room}: ${s.problems.filter((q) => /^S[1-4]$/.test(q.check) && q.would_be !== "pass").map((q) => clean(q.reason)).slice(0, 2).join("; ") || "see the drawings"}`;
 
@@ -211,7 +212,7 @@ export function RightFitView({ rf, at, onPreview, onPlace, revit, onRevitOk }: {
 
 // A few words on why a candidate was not chosen; the full reason is in the chip's hover
 const whyShort = (o: RF["others"][number]) =>
-  o.served && o.fits ? "fits, larger" : !o.served ? (o.why.startsWith("not known") ? "standby unknown" : "no standby") : "doesn't fit";
+  o.served && o.fits ? "fits, larger" : !o.served ? (o.why.startsWith("not known") ? "building need unknown" : "doesn't cater for the building") : "doesn't fit";
 
 // ---------------------------------------------------------------- plans
 

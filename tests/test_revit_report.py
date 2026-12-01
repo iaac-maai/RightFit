@@ -15,7 +15,7 @@ ROOM = {"name": "B-01", "kind": "room", "height": 3000,
         "obstacles": [{"name": "tank (Plumbing Fixtures)", "box": [0, 0, 1000, 500, 0, 1500]}],
         "pipes": []}
 SET = {"id": "a", "maker": "Maker", "model": "Booster XB", "submitted": True, "L": 1000.4, "W": 600, "H": 800,
-       "kg": 120, "pumps": 2, "p2_each": None, "standby": "fail", "source": "sheet.pdf p.2", "status": "extracted"}
+       "kg": 120, "pumps": 2, "p2_each": None, "one_pump": {"q": 15, "h_need": 50, "max_q": 10.2, "reaches": False}, "source": "sheet.pdf p.2", "status": "extracted"}
 
 
 def text(rows):
@@ -41,7 +41,7 @@ def test_room_table_gives_every_dimension_and_what_is_in_it():
 def test_pump_table_gives_every_value_and_never_fills_a_missing_one():
     t = text(rf_report.pump_rows(SET, dict(SET, L=1210)))
     for part in ["Booster XB", "the submitted set", "1 000 x 600 x 800 mm", "Size on the data sheet: 1 210",
-                 "120.0 kg", "Number of pumps: 2", "no (fail)", "sheet.pdf p.2", "extracted"]:
+                 "120.0 kg", "Number of pumps: 2", "reaches at most 10.2 m3/h", "sheet.pdf p.2", "extracted"]:
         assert part in t
     assert "Motor power, each pump: <span style='color:#888'>not given" in t
 

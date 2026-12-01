@@ -87,7 +87,7 @@ def cache_dir(online_id, base=None):
 # Sizes, weight and power are decimals in candidates.json (1210.0). The site's JSON writes a whole decimal without its
 # ".0" (1210), and Revit's Python 2.7 refuses to print a whole number with decimals ("{:.0f}"), so they are made
 # decimals again when the site's copy is kept.
-DECIMALS = ("L", "W", "H", "kg", "p2_each", "p2_needed")
+DECIMALS = ("L", "W", "H", "kg", "p2_each")
 
 
 def as_decimals(candidates):
@@ -129,7 +129,7 @@ def run_payload(action, room, res, rules, model_file=u"", ran_at=None, candidate
     The drawing boxes stay in Revit. room is g["room"], res what rf_app.preview or swap returned, rules load_rules()."""
     s = res["set"]
     length, width, area = rf_report.floor_size(room.get("outline"))
-    keep = ("id", "maker", "model", "submitted", "L", "W", "H", "kg", "pumps", "p2_each", "p2_needed", "standby",
+    keep = ("id", "maker", "model", "submitted", "L", "W", "H", "kg", "pumps", "p2_each", "one_pump",
             "dn_in", "dn_out", "dw_approval", "source", "status", "shape")
     out = {
         "action": action,
