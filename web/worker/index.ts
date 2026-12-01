@@ -4,6 +4,7 @@
 // or the project, so nobody reads a project they are not in. Management lives in admin.ts.
 import { adminRoute } from "./admin";
 import { access, dataRoute } from "./project_data";
+import { scoresRoute } from "./scores";
 import { editRoute } from "./review_edit";
 import { revitOpenRoute, revitSessionRoute } from "./revit";
 import { surveyOpenRoute, surveyRoute } from "./survey";
@@ -101,6 +102,8 @@ async function route(request: Request, env: Env): Promise<Response> {
 
   const linked = await revitSessionRoute(request, env, user, path, method);
   if (linked) return linked;
+  const scored = await scoresRoute(request, env, user, path, method);
+  if (scored) return scored;
   const edit = await editRoute(request, env, user, path, method);
   if (edit) return edit;
   const plan = await planRoute(request, env, user, path, method);

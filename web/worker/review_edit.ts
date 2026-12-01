@@ -5,6 +5,7 @@
 import { json, logged, now, readBody, type Env, type User } from "./data";
 import { access, keys, rulesView, type Tables } from "./project_data";
 import { mayChangeReview, mayChangeRules } from "./roles";
+import { secondLooks } from "./score_rules";
 
 const PACKAGE_CHANGES = new Set(["confirm", "decide", "decisions", "settings"]);
 const RULE_CHANGES = new Set(["new_rule", "rule_active"]);
@@ -65,6 +66,10 @@ async function changePackage(env: Env, projectId: string, code: string, change: 
     if (!saved) continue; // someone else changed this package meanwhile: start again from their change
     await publish(env, projectId, code, answer.view);
     await logged(env, user.id, EVENT[change.op], projectId, { code, ...detail(change) }).run();
+    if (change.op === "decisions" && change.decisions && typeof change.decisions === "object") {
+      // the change is saved: a failure here only loses the scoreboard's count
+      await secondLook(env, projectId, code, state, change, user).catch(() => undefined);
+    }
     return json({ review: answer.view });
   }
   return json({ error: "Someone else is changing this package right now: try again." }, 409);
@@ -134,4 +139,16 @@ function detail(change: Change): Record<string, unknown> {
   if (change.op === "settings") return { review: change.review ?? null, delivery: change.delivery ?? null };
   if (change.op === "rule_active") return { rule: String(change.rule_id), active: Boolean(change.active) };
   return {};
+}
+
+// The scoreboard's accuracy: a decision on a finding someone else already decided agrees with them or overturns them.
+// The review keeps the first reviewer's name; the log keeps their user id, found among the project's members.
+async function secondLook(env: Env, projectId: string, code: string, state: State, change: Change, user: User) {
+  const looks = secondLooks(state.decisions as Record<string, { decision?: string; decided_by?: string }>,
+    change.decisions as Record<string, { decision?: string } | null>, user.name);
+  for (const [name, n] of Object.entries(looks)) {
+    const of = await env.DB.prepare(`SELECT u.id FROM member m JOIN "user" u ON u.id = m.user_id WHERE m.project_id = ? AND u.name = ?`)
+      .bind(projectId, name).first<{ id: string }>();
+    if (of) await logged(env, user.id, "review.second_look", projectId, { code, of: of.id, ...n }).run();
+  }
 }

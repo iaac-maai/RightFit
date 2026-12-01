@@ -27,10 +27,10 @@ type Route =
 
 function parse(path: string): Route {
   const clean = path.replace(/\/+$/, "") || "/";
-  const project = clean.match(/^\/p\/([\w-]+)(?:\/(packages|boq|rules|booster|products|fitcheck))?(?:\/(P\d+)(?:\/(problems|readings|answer))?)?$/);
+  const project = clean.match(/^\/p\/([\w-]+)(?:\/(packages|boq|rules|booster|products|fitcheck|scores))?(?:\/(P\d+)(?:\/(problems|readings|answer))?)?$/);
   if (project) {
     const [, id, part, code, step] = project;
-    return { page: "project", id, view: code ? "package" : ((part as "packages" | "boq" | "rules" | "booster" | "products" | "fitcheck" | undefined) ?? "team"), code, step: step as Step | undefined };
+    return { page: "project", id, view: code ? "package" : ((part as "packages" | "boq" | "rules" | "booster" | "products" | "fitcheck" | "scores" | undefined) ?? "team"), code, step: step as Step | undefined };
   }
   if (clean === "/survey") return { page: "survey" };
   if (clean === "/survey/results") return { page: "survey-results" };

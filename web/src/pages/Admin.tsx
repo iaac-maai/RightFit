@@ -27,6 +27,8 @@ const ACTION: Record<string, (d: Record<string, unknown>) => string> = {
   "member.removed": (d) => `took out ${a(d.role)}`,
   "admin.role_changed": (d) => `changed a role from ${lower(d.from)} to ${lower(d.to)}`,
   "admin.member_removed": (d) => `took out ${a(d.role)}`,
+  "admin.member_edited": (d) => d.from === d.to ? "edited a member's company" : `edited a member: ${lower(d.from)} to ${lower(d.to)}`,
+  "review.second_look": () => "took a second look at a review",
   "admin.project_deleted": (d) => `deleted the project ${String(d.name ?? "")}`,
   "admin.invitation_withdrawn": () => "withdrew an invitation",
   "admin.signed_out": () => "signed someone out everywhere",
@@ -210,6 +212,7 @@ export function AdminProject({ id, onLoaded }: { id: string; onLoaded: (p: { id:
   const { data, error, load, setError } = useLoad<AdminProjectData>(`/api/admin/projects/${id}`);
   const [removing, setRemoving] = useState<AdminMember | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [editing, setEditing] = useState<AdminMember | null>(null);
   useEffect(() => { if (data) onLoaded({ id: data.project.id, name: data.project.name }); }, [data, onLoaded]);
 
   if (!data) return <div className="screen">{error ? <p className="err" role="alert">{error}</p> : <span className="spinner" aria-label="Loading" />}</div>;
@@ -254,7 +257,10 @@ export function AdminProject({ id, onLoaded }: { id: string; onLoaded: (p: { id:
                   </td>
                   <td>{m.invitedBy ? byId.get(m.invitedBy) ?? "someone no longer here" : "opened the project"}</td>
                   <td>{day(m.joinedAt)}</td>
-                  <td><button type="button" className="link quiet" onClick={() => setRemoving(m)}>Take out</button></td>
+                  <td>
+                    <button type="button" className="link quiet" onClick={() => setEditing(m)}>Edit</button>{" · "}
+                    <button type="button" className="link quiet" onClick={() => setRemoving(m)}>Take out</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -288,6 +294,7 @@ export function AdminProject({ id, onLoaded }: { id: string; onLoaded: (p: { id:
         <button type="button" className="btn danger" onClick={() => setDeleting(true)}>Delete the project</button>
       </section>
 
+      <EditMember projectId={id} member={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />
       <Confirm
         open={removing !== null}
         title={removing ? `Take ${removing.name} out of ${project.name}?` : ""}
@@ -345,6 +352,44 @@ function DeleteProject({ open, name, onClose, onConfirm }: { open: boolean; name
         {error && <p className="err" role="alert">{error}</p>}
         <div className="actions">
           <button className="btn danger" disabled={typed !== name}>Delete the project</button>
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+// Edit one member of a project: their company and role in it (their name is their account's, and the reviews keep it)
+function EditMember({ projectId, member, onClose, onSaved }: { projectId: string; member: AdminMember | null; onClose: () => void; onSaved: () => void }) {
+  const [company, setCompany] = useState("");
+  const [role, setRole] = useState<Role>("designer");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (member) { setCompany(member.company); setRole(member.role); setError(""); } }, [member]);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!member) return;
+    setBusy(true); setError("");
+    try { await post(`/api/admin/projects/${projectId}/members/${member.id}/edit`, { company, role }); onSaved(); }
+    catch (err) { setError((err as Error).message); }
+    setBusy(false);
+  };
+  return (
+    <Modal open={member !== null} onClose={onClose} title={`Edit ${member?.name ?? ""}`}>
+      <form className="stack" onSubmit={(e) => void submit(e)}>
+        <label className="field">
+          <span className="lab">Company</span>
+          <input type="text" value={company} maxLength={120} onChange={(e) => setCompany(e.target.value)} autoComplete="off" />
+        </label>
+        <label className="field">
+          <span className="lab">Role</span>
+          <select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+          </select>
+        </label>
+        {error && <p className="err" role="alert">{error}</p>}
+        <div className="actions">
+          <button type="submit" className="btn p" disabled={busy}>Save</button>
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
         </div>
       </form>

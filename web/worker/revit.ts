@@ -166,6 +166,16 @@ async function sendRun(request: Request, env: Env, projectId: string, member: Me
   const id = newId();
   const at = now();
   const keys = fitKeys(projectId, id);
+  const floor = floorOf(body);
+  // the scoreboard's floor freed: a swap to a set that fits and serves the building, against the floor of the check
+  // before it in this project
+  let freed: number | null = null;
+  if (summary.action === "swap" && floor?.ok) {
+    const prev = await env.DB.prepare("SELECT detail FROM event WHERE project_id = ? AND action = 'fitcheck.run' ORDER BY id DESC LIMIT 1")
+      .bind(projectId).first<{ detail: string }>();
+    const was = Number((JSON.parse(prev?.detail || "{}") as { floor_m2?: unknown }).floor_m2);
+    if (Number.isFinite(was) && was > floor.m2) freed = Math.round((was - floor.m2) * 100) / 100;
+  }
   await env.BUCKET.put(keys.run, check, { httpMetadata: { contentType: "application/json" } });
   if (image) await env.BUCKET.put(keys.png, image, { httpMetadata: { contentType: "image/png" } });
   await env.DB.batch([
@@ -174,7 +184,9 @@ async function sendRun(request: Request, env: Env, projectId: string, member: Me
                             ran_at, counts, computer, has_image) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(id, projectId, userId, at, summary.action, summary.setId, summary.setLabel, summary.submitted ? 1 : 0, summary.verdict,
       summary.confirmed ? 1 : 0, summary.room, summary.model, summary.ranAt, JSON.stringify(summary.counts), row.computer, image ? 1 : 0),
-    logged(env, userId, "fitcheck.run", projectId, { run: id, action: summary.action, verdict: summary.verdict }),
+    logged(env, userId, "fitcheck.run", projectId, {
+      run: id, action: summary.action, verdict: summary.verdict, ...(floor ? { floor_m2: floor.m2 } : {}), ...(freed ? { freed_m2: freed } : {}),
+    }),
   ]);
   return json({ id, at, chosen: await chosen(env, projectId) }, 201);
 }
@@ -383,4 +395,12 @@ async function answerCommand(request: Request, env: Env, userId: string, row: To
   ).bind(body.ok === true ? "done" : "failed", text(body.message, 300), now(), id, userId, row.id).run();
   if (!done.meta.changes) return json({ error: "No such message taken by this computer." }, 404);
   return json({ ok: true });
+}
+
+// The floor the set in the model takes with its service space, and whether it fits and serves the building, from the
+// right fit Check Pump sends with the check
+export function floorOf(body: Record<string, unknown>): { m2: number; ok: boolean } | null {
+  const rf = body.rightfit as { current?: { envelope_m2?: unknown }; current_ok?: unknown } | undefined;
+  const m2 = Number(rf?.current?.envelope_m2);
+  return rf && Number.isFinite(m2) && m2 > 0 ? { m2, ok: rf.current_ok === true } : null;
 }

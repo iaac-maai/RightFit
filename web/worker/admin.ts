@@ -13,6 +13,8 @@ export async function adminRoute(request: Request, env: Env, admin: User, path: 
   if (path === "/api/admin/projects" && method === "GET") return projects(env);
   let m = path.match(/^\/api\/admin\/projects\/([\w-]+)$/);
   if (m && method === "GET") return project(env, m[1]);
+  m = path.match(/^\/api\/admin\/projects\/([\w-]+)\/members\/([\w-]+)\/edit$/);
+  if (m && method === "POST") return editMember(request, env, admin, m[1], m[2]);
   m = path.match(/^\/api\/admin\/projects\/([\w-]+)\/members\/([\w-]+)\/(role|remove)$/);
   if (m && method === "POST") return m[3] === "role" ? changeRole(request, env, admin, m[1], m[2]) : removeMember(env, admin, m[1], m[2]);
   m = path.match(/^\/api\/admin\/projects\/([\w-]+)\/delete$/);
@@ -116,6 +118,26 @@ async function changeRole(request: Request, env: Env, admin: User, projectId: st
   await env.DB.batch([
     env.DB.prepare("UPDATE member SET role = ? WHERE id = ?").bind(role, memberId),
     logged(env, admin.id, "admin.role_changed", projectId, { member: memberId, from: ROLE_LABEL[target.role], to: ROLE_LABEL[role] }),
+  ]);
+  return json({ ok: true });
+}
+
+// POST .../members/<member>/edit {company, role}: put right a member's company and role in one go
+async function editMember(request: Request, env: Env, admin: User, projectId: string, memberId: string) {
+  const body = await readBody(request);
+  const company = typeof body.company === "string" ? body.company.trim().slice(0, 120) : null;
+  if (company === null || !isRole(body.role)) return json({ error: "Give a company (it may be empty) and a role." }, 400);
+  const target = await env.DB.prepare("SELECT id, role, company FROM member WHERE id = ? AND project_id = ?").bind(memberId, projectId)
+    .first<{ id: string; role: Role; company: string }>();
+  if (!target) return json({ error: "No such person in this project." }, 404);
+  if (target.role === "consultant" && body.role !== "consultant" && (await consultantsLeft(env, projectId)) <= 1) {
+    return json({ error: "A project keeps at least one consultant: make someone else consultant first." }, 409);
+  }
+  await env.DB.batch([
+    env.DB.prepare("UPDATE member SET company = ?, role = ? WHERE id = ?").bind(company, body.role, memberId),
+    logged(env, admin.id, "admin.member_edited", projectId, {
+      member: memberId, from: ROLE_LABEL[target.role], to: ROLE_LABEL[body.role], company: company !== target.company,
+    }),
   ]);
   return json({ ok: true });
 }
