@@ -12,6 +12,7 @@ Each check returns result dicts:
 import re
 from datetime import date
 
+from checks.maf.refrigerants import SOURCE_LABEL, gwp as table_gwp
 from checks.maf.rules import CHAINS, active_ids, documents_for, for_family, library, load, rules_for, tables
 
 DECL = "eu_declaration_of_conformity"
@@ -33,15 +34,16 @@ DOC_LABELS = {
 
 
 def context(location, review_date, delivery_date, requirements=None, data=None, lib=None, consultant=None,
-            sustainability=None):
+            sustainability=None, refrigerant_gwp=None):
     """Everything a check needs besides the package. data = (rules, family_docs, checklist), lib and consultant
-    (the consultant's rules) for tests; sustainability: the rows of sustainability.csv when they come from elsewhere."""
+    (the consultant's rules) for tests; sustainability and refrigerant_gwp: the rows of those tables when they come
+    from elsewhere."""
     rules, family_docs, checklist = data or tables()
     return {"location": location, "review_date": review_date, "delivery_date": delivery_date,
             "requirements": requirements or {}, "rules": rules, "family_docs": family_docs,
             "checklist": checklist, "library": lib if lib is not None else library(),
             "consultant": consultant if consultant is not None else load("consultant_rules.csv"),
-            "sustainability": sustainability}
+            "sustainability": sustainability, "refrigerant_gwp": refrigerant_gwp}
 
 
 def result(check, verdict, reason, inputs=(), item=None, doc=None, rules=(), code=None, params=None,
@@ -689,9 +691,32 @@ def _sus2(item, pkg, ctx):
     return ("met" if number(odp) == 0 else "not met"), f"{ref['value']}: ODP {odp['value']}", [ref, odp]
 
 
+def num_text(x):
+    return f"{x:g}"
+
+
+def looked_up_gwp(name, ctx):
+    """(counted, would_be): the table's GWP for a refrigerant the package names, counted only once Luca verified
+    the rows behind it (issue #35); would_be is shown alongside until then. (None, None) without the table."""
+    rows = ctx.get("refrigerant_gwp")
+    if rows is None:
+        try:
+            rows = load("refrigerant_gwp.csv")
+        except OSError:
+            return None, None   # online, a project imported before the table existed
+    return table_gwp(name, rows)[0], table_gwp(name, rows, verified_only=False)[0]
+
+
 def _sus3(item, pkg, ctx):
     ref, gwp, _, _ = refrigerant_values(item)
     if not has(gwp):
+        counted, would_be = looked_up_gwp(ref["value"], ctx)
+        if counted is not None:
+            return ("met" if counted <= 10 else "not met"), \
+                f"{ref['value']}: GWP {num_text(counted)} {SOURCE_LABEL}", [ref]
+        if would_be is not None:
+            return "missing", f"{ref['value']}: GWP not stated; the regulation table gives {num_text(would_be)} " \
+                              f"once Luca confirms the table", [ref, gwp]
         return "missing", f"{ref['value']}: GWP not stated", [ref, gwp]
     g = number(gwp)
     if g is None:
