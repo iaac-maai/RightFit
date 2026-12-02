@@ -1,0 +1,63 @@
+/* The app look (2 Dec 2026), from the mockups: a white top bar with pill tabs instead of the green side rail,
+   a light grey ground, rounded white sheets with air between them. Only looks: no page changes what it shows.
+   Scoped to .app, the signed-in pages, so the sign-in gate and the legal pages keep their own look. */
+.app {
+  --ground: #F5F5F7;
+  --band: #ECECF0;
+  --line: #E2E2E7;
+  --line-soft: #EDEDF1;
+  --rule: #D9D9DF;
+  --pale: #F8F8FA;
+  background: var(--ground);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+
+/* the rail becomes a frosted white bar across the top */
+.app .rail {
+  position: sticky; top: 0; z-index: 20; height: auto;
+  flex-direction: row; align-items: center; gap: 22px; padding: 10px 28px;
+  background: rgba(255, 255, 255, .82); -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
+  border-bottom: 1px solid var(--line); color: var(--ink);
+}
+.app .rail .brand { padding: 0; color: var(--ink); font-size: 18px; }
+.app .rail .brand-tag { color: var(--label); }
+.app .rail :focus-visible { outline-color: var(--carbon); }
+
+/* the links as pills on a grey track; the open page is a white pill */
+.app .rail-links { flex-direction: row; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--band); min-width: 0; }
+.app .rail-links a { color: var(--ink-2); padding: 6px 16px; border-radius: 999px; font-size: 13.5px; font-weight: 500; }
+.app .rail-links a:hover { background: rgba(255, 255, 255, .7); color: var(--ink); }
+.app .rail-links a[aria-current="page"], .app .rail-links a[aria-current="page"]:hover { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+.app .rail-links .rail-project { padding-left: 16px; max-width: 240px; }
+.app .rail-links .rail-sep { display: none; }
+
+/* who is signed in, on the right */
+.app .rail-person { margin: 0 0 0 auto; padding: 0; display: flex; align-items: center; gap: 14px; }
+.app .rail-person .rail-sep, .app .rail-mail, .app .rail-note { display: none; }
+.app .rail-name { font-size: 13px; font-weight: 600; color: var(--ink); }
+.app .rail-actions { display: flex; margin: 0; gap: 12px; }
+.app .rail-actions button { font-size: 12.5px; color: var(--label); text-decoration: none; }
+.app .rail-actions button:hover { color: var(--ink); text-decoration: underline; }
+
+/* calmer pages: wider margins, more air, softer sheets */
+.app .screen { padding: 36px 48px 72px; gap: 24px; max-width: 1360px; width: 100%; margin: 0 auto; }
+.app .screen.narrow { max-width: 680px; }
+.app .screen-head h1 { font-size: 30px; font-weight: 700; letter-spacing: -.025em; }
+.app .sheet { border-color: var(--line); border-radius: 14px; box-shadow: 0 1px 2px rgba(0, 0, 0, .04); }
+.app .sheet > :first-child { border-top-left-radius: 13px; border-top-right-radius: 13px; }
+.app .sheet > :last-child { border-bottom-left-radius: 13px; border-bottom-right-radius: 13px; }
+.app .btn { border-radius: 999px; }
+
+/* the tabs inside a project or Management: a segmented control */
+.app .tabs { gap: 2px; border-bottom: 0; padding: 3px; background: var(--band); border-radius: 999px; width: max-content; max-width: 100%; overflow-x: auto; }
+.app .tabs a, .app .tabs button { padding: 7px 18px; border-radius: 999px; border-bottom: 0; margin: 0; font-weight: 500; white-space: nowrap; color: var(--ink-2); }
+.app .tabs a:hover:not([aria-current="page"]) { background: rgba(255, 255, 255, .7); color: var(--ink); }
+.app .tabs a[aria-current="page"] { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+
+@media (max-width: 900px) {
+  .app .rail { flex-wrap: wrap; padding: 10px 16px; gap: 10px; }
+  .app .rail-links { overflow-x: auto; max-width: 100%; }
+  .app .rail-person { margin-left: 0; }
+  .app .screen { padding: 22px 16px 56px; }
+}
