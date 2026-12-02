@@ -176,7 +176,8 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
       </nav>
       {problem && <p className="err" role="alert">{problem}</p>}
 
-      <div className="review-work">
+      <div className="review-work rv3">
+        {open && <DocList docs={v.documents} open={open.file} onOpen={(file) => setPlace({ file, page: 1 })} />}
         <div className="review-list">
           {step === "problems" && <Problems v={v} />}
           {step === "readings" && <Readings v={v} projectId={projectId} code={code} />}
@@ -689,6 +690,20 @@ function Document({ v, step, place, url, extra, image, onPlace }: {
           : <p className="empty">This file is not a PDF, so it opens in a new tab.</p>}
       </div>
     </aside>
+  );
+}
+
+// The package's documents beside the page, as a list to open them (the mockup of 1 Dec 2026)
+function DocList({ docs, open, onOpen }: { docs: ReviewDoc[]; open: string; onOpen: (file: string) => void }) {
+  return (
+    <nav className="doc-list" aria-label="The package's documents">
+      <span className="lab">{plural(docs.length, "file", "files")} · {plural(docs.reduce((n, d) => n + d.pages, 0), "page", "pages")}</span>
+      {docs.map((d) => (
+        <button key={d.file} type="button" aria-current={d.file === open ? "true" : undefined} onClick={() => onOpen(d.file)} title={d.file}>
+          <span>{d.type || d.file}</span><small>{d.pages ? `${d.pages} p` : /\.([a-z]+)$/i.exec(d.file)?.[1] ?? ""}</small>
+        </button>
+      ))}
+    </nav>
   );
 }
 

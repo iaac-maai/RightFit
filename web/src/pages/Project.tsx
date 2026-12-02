@@ -1,6 +1,6 @@
 // One project: the team drawn as the chain of who brought in whom, and inviting the next people
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ProjectMap } from "./FloorPlan";
+import { OverviewTop } from "./Overview";
 import { REVIEWERS, ROLES, ROLE_LABEL, ROLE_NOTE, mayUseProducts, type Role } from "../../worker/roles";
 import { ApiError, api, go, post } from "../api";
 import { aRole, country, day, daysLeft, plural } from "../format";
@@ -126,7 +126,7 @@ export function Project({ id, view, code, step, onLoaded }: {
       {view === "fitcheck" && <FitCheck projectId={id} />}
       {view === "scores" && <Scores projectId={id} />}
 
-      {view === "team" && seesAll && <ProjectMap projectId={id} />}
+      {view === "team" && <OverviewTop projectId={id} boqLines={project.boqLines} seesAll={seesAll} />}
       {view === "team" && <div className="project-grid">
         <section className="sheet team" aria-label="The team">
           <div className="sheet-head">
