@@ -1,5 +1,5 @@
 // RightFit online: who is signed in, which page is open, and the rail around the pages
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { ApiError, api, go, signOut } from "./api";
 import { Admin, AdminProject } from "./pages/Admin";
 import { Home } from "./pages/Home";
@@ -13,6 +13,8 @@ import { SignIn, TermsGate } from "./pages/SignIn";
 import { DeleteAccount } from "./ui";
 import type { Session } from "./types";
 
+const ArView = lazy(() => import("./pages/ArView").then((m) => ({ default: m.ArView }))); // the AR page loads only when opened
+
 type AdminTab = "overview" | "people" | "projects" | "activity" | "inside";
 type Route =
   | { page: "home" }
@@ -20,6 +22,7 @@ type Route =
   | { page: "join"; token: string }
   | { page: "revit"; code: string }
   | { page: "survey" }
+  | { page: "ar" }
   | { page: "survey-results" }
   | { page: "admin"; tab: AdminTab }
   | { page: "admin-project"; id: string }
@@ -33,6 +36,7 @@ function parse(path: string): Route {
     return { page: "project", id, view: code ? "package" : ((part as "packages" | "boq" | "rules" | "booster" | "products" | "fitcheck" | "scores" | undefined) ?? "team"), code, step: step as Step | undefined };
   }
   if (clean === "/survey") return { page: "survey" };
+  if (clean === "/ar") return { page: "ar" };
   if (clean === "/survey/results") return { page: "survey-results" };
   if (clean === "/revit") return { page: "revit", code: new URLSearchParams(window.location.search).get("code") ?? "" };
   const join = clean.match(/^\/join\/([\w-]+)$/);
@@ -76,6 +80,7 @@ export function App() {
 
   if (route.page === "legal") return <Legal doc={route.doc} signedIn={Boolean(session)} />;
   if (route.page === "survey") return <Survey />; // public: no account needed
+  if (route.page === "ar") return <Suspense fallback={null}><ArView /></Suspense>; // public: the link holds all it shows
   if (session === undefined) return <Splash />;
   if (session === null) return <SignIn google={google} joinToken={route.page === "join" ? route.token : undefined} onSignedIn={load} />;
   if (!session.termsAccepted) return <TermsGate session={session} onAccepted={load} />;
