@@ -241,24 +241,17 @@
 .app .steps a { padding: 7px 18px; border-radius: 13px; border-bottom: 0; margin: 0; }
 .app .steps a:hover { color: var(--ink); background: rgba(255, 255, 255, .6); }
 .app .steps a[aria-current="page"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
-/* files · the page · the findings, side by side when they fit */
-.doc-list { display: none; }
+/* the page and the work side by side when they fit, the page the larger; the review takes the whole window's width */
 @media (min-width: 1180px) {
-  .app .review-work.rv3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .app .screen:has(.review-work) { max-width: none; padding-inline: 24px; }
+  .app .review-work.rv3 { grid-template-columns: minmax(0, 1.25fr) minmax(420px, 1fr); }
+  .app .review-work.rv3 .review-list { order: 2; }
+  .app .review-work.rv3 .doc-pane { order: 1; }
   .app .doc-pane { border-radius: 14px; overflow: hidden; top: 76px; height: calc(100dvh - 92px); }
 }
-@media (min-width: 1440px) {
-  .app .review-work.rv3 { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); }
-  .app .review-work.rv3 .doc-list { display: grid; align-content: start; gap: 2px; position: sticky; top: 76px; padding: 12px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
-  .app .review-work.rv3 .review-list { order: 3; }
-  .app .review-work.rv3 .doc-pane { order: 2; top: 76px; height: calc(100dvh - 92px); }
-}
-.doc-list .lab { margin: 0 6px 6px; }
-.doc-list button { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 0; border-radius: 9px; background: none; text-align: left; font-size: 13px; cursor: pointer; }
-.doc-list button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.doc-list button small { color: var(--label); flex: none; }
-.doc-list button:hover { background: var(--pale); }
-.doc-list button[aria-current="true"] { background: var(--band); font-weight: 600; }
+/* the page over the whole window (Full screen in its head) */
+.app .doc-pane.max { display: flex; flex-direction: column; position: fixed; inset: 12px; top: 12px; height: auto; z-index: 60; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.app .doc-pane.max .page:not(.big) { width: min(100%, 1100px); }
 
 /* ------------------------------------------------------------------ the 3D simulator (Simulator.tsx) */
 .sim { position: relative; }

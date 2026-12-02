@@ -19,10 +19,13 @@ export interface RFSet {
   fits: boolean;
   s5?: string | null; // what S5 says about the set, pass or not
   problems: { check: string; result: string; would_be: string; reason: string; blocking: boolean; boxes: Box[] }[];
+  checks?: RFCheck[]; // every S check as it ran, passes too (runs from 2 Dec 2026 on)
 }
+// One S check as it ran: result is what counts now, would_be what it says once every input is confirmed
+export interface RFCheck { check: string; result: string; would_be: string; reason: string; rules: string[] }
 export interface RFRoom {
   name?: string; outline: Pt[]; height?: number; area_m2: number;
-  doors: { name?: string; width?: number; swing?: Box }[];
+  doors: { name?: string; width?: number; height?: number; swing?: Box }[];
   things: { name?: string; box: Box }[];
 }
 export interface SmallestRoom { outline: Pt[]; moved: Record<"west" | "east" | "south" | "north", number>; area_m2: number; was_m2: number; saved_m2: number; length: number; width: number; doors: { name?: string; width?: number; swing?: Box }[] }
@@ -30,9 +33,10 @@ export interface RightFit {
   current: RFSet; suggested: RFSet | null; current_ok: boolean; room: RFRoom;
   previewing?: boolean; // Check Pump on an option shown with Next Option: not in the model
   others: { label: string; id?: string; verdict: string; served: boolean; fits: boolean; why: string; L?: number; W?: number; H?: number;
-    body?: Box; envelope?: Box; zones?: [string, Box][]; clashes?: Box[] }[];
+    body?: Box; envelope?: Box; zones?: [string, Box][]; clashes?: Box[]; set?: RFSet["set"]; checks?: RFCheck[] }[];
   effect: { current_m2: number; suggested_m2?: number; given_back_m2?: number; smallest_room?: SmallestRoom | null };
   rules: string[];
+  service?: { front?: number; back?: number; sides?: number; top?: number }; // the consultant's, mm
 }
 
 // The plan's frame: everything that must show, with a margin, so both plans share one scale
@@ -222,4 +226,56 @@ export function pastWalls(body: Box, outline: Pt[]) {
   const e = extents(outline);
   const out = { west: e.x0 - body[0], east: body[2] - e.x1, south: e.y0 - body[1], north: body[3] - e.y1 };
   return (Object.entries(out) as [keyof typeof out, number][]).filter(([, v]) => v >= 1).map(([side, v]) => ({ side, mm: Math.round(v) }));
+}
+
+// ---------------------------------------------------------------- where each answer comes from (the options board)
+// What each S check asks, the rule it rests on, and the inputs it read, said from the run itself: the room and the
+// doors as Revit sent them, the set's sizes and its curve page, the consultant's service space, the BOQ's duty.
+
+export const CHECK_NAMES: Record<string, string> = {
+  S1: "Inside the room", S2: "Hits nothing in the room", S3: "Service space free", S4: "Goes through a door",
+  S5: "One pump serves the building", S6: "Approved for drinking water",
+};
+// the rule ids as data/space/rules.csv and data/maf/rules.csv name them, said as a reader looks them up
+export const RULE_NAMES: Record<string, string> = {
+  "RO-I9-19-2": "I9-2022 art. 19.2", "RO-I9-17-11": "I9-2022 art. 17.11", "RO-I9-6-56": "I9-2022 art. 6.56",
+  "ANY-SPACE-SERVICE": "consultant's practice", "RO-OMS275-DW": "Ord. MS 275/2012",
+};
+
+type SetData = RFSet["set"];
+const size = (s: SetData) => (s.L && s.W && s.H ? `${mm(s.L)} × ${mm(s.W)} × ${mm(s.H)} mm` : "size not given");
+const confirmed = (s: SetData) => (s.status === "verified" ? "confirmed" : "as read, not confirmed");
+
+export function sourceOf(check: string, rf: RightFit, s: SetData): string {
+  const room = `room ${rf.room.name ?? ""}`.trim();
+  const set = `the set ${size(s)} (data sheet, ${confirmed(s)})`;
+  if (check === "S1") return `Revit model: ${room}, ${rf.room.area_m2.toFixed(1)} m²${rf.room.height ? `, ${mm(rf.room.height)} mm high` : ""}; ${set}`;
+  if (check === "S2") {
+    const things = [...rf.room.things.map((t) => t.name).filter(Boolean), ...rf.room.doors.map((d) => `${d.name ?? "door"} swing`)];
+    return `Revit model: what stands in ${room}${things.length ? ` (${things.join(", ")})` : ""}; ${set}`;
+  }
+  if (check === "S3") {
+    const v = rf.service;
+    const parts = v ? (["front", "back", "sides", "top"] as const).filter((k) => v[k]).map((k) => `${k === "top" ? "above" : k} ${mm(v[k])}`) : [];
+    return parts.length ? `The consultant's service space for this project: ${parts.join(", ")} mm` : "The consultant's service space for this project";
+  }
+  if (check === "S4") {
+    const doors = rf.room.doors.map((d) => `${d.name ?? "door"}${d.width ? ` ${mm(d.width)}${d.height ? ` × ${mm(d.height)}` : ""} mm` : ""}`);
+    return `Revit model: the doors of ${room}${doors.length ? ` (${doors.join("; ")})` : ""}; ${set}`;
+  }
+  if (check === "S5") {
+    const o = s.one_pump ?? {};
+    const need = o.q != null && o.h_need != null ? `The building's duty from the BOQ: ${o.q} m³/h at ${o.h_need} m. ` : "The building's duty from the BOQ. ";
+    return `${need}One pump read on the data sheet's curve${o.page ? `, page ${o.page}` : ""} (${confirmed(s)})`;
+  }
+  if (check === "S6") return "The package: an approval for contact with drinking water";
+  return "";
+}
+
+// A short reason for a card, in the check's own words: S5 when the set does not serve the building, else the first
+// check that does not pass
+export function firstProblem(checks: RFCheck[] | undefined, served = true): string | null {
+  const bad = (checks ?? []).filter((c) => c.would_be !== "pass" && c.would_be !== "info");
+  const one = (!served && bad.find((c) => c.check === "S5")) || bad[0];
+  return one ? `${one.check}: ${one.reason}` : null;
 }

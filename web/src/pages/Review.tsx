@@ -4,6 +4,7 @@
 // suggestions here; each change goes to the engine, which runs the checks again (spec/features/rightfit_online.md, 11).
 import { AskedOffered, IdCards } from "./Sheets";
 import { createContext, useContext, useEffect, useId, useState, type MouseEvent, type SyntheticEvent } from "react";
+import { createPortal } from "react-dom";
 import { api, go, post } from "../api";
 import { day, plural } from "../format";
 import {
@@ -177,7 +178,6 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
       {problem && <p className="err" role="alert">{problem}</p>}
 
       <div className="review-work rv3">
-        {open && <DocList docs={v.documents} open={open.file} onOpen={(file) => setPlace({ file, page: 1 })} />}
         <div className="review-list">
           {step === "problems" && <Problems v={v} />}
           {step === "readings" && <Readings v={v} projectId={projectId} code={code} />}
@@ -647,6 +647,13 @@ function Document({ v, step, place, url, extra, image, onPlace }: {
 }) {
   const [missing, setMissing] = useState<string | null>(null); // the image that did not load
   const [big, setBig] = useState(false);
+  const [max, setMax] = useState(false); // the page over the whole window, Esc to come back
+  useEffect(() => {
+    if (!max) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMax(false); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [max]);
   const doc = v.documents.find((d) => d.file === place.file);
   const pdf = /\.pdf$/i.test(place.file);
   const src = doc && pdf ? image(doc.no, place.page) : null;
@@ -658,11 +665,11 @@ function Document({ v, step, place, url, extra, image, onPlace }: {
   const onPage = extra?.marks[place.file]?.[String(place.page)] ?? {};
   const unmarked = wanted.filter((w) => !(onPage[w.quote] ?? []).length);
   const go = (page: number) => onPlace({ file: place.file, page, quotes: place.quotes });
-  return (
-    <aside className="doc-pane sheet" aria-label="The document">
+  const pane = (
+    <aside className={`doc-pane sheet${max ? " max" : ""}`} aria-label="The document">
       <div className="sheet-head doc-head">
         <select aria-label="Document" value={place.file} onChange={(e) => onPlace({ file: e.target.value, page: 1 })}>
-          {v.documents.map((d) => <option key={d.file} value={d.file}>{pad(d.no)} · {d.type} · {d.file}</option>)}
+          {v.documents.map((d) => <option key={d.file} value={d.file}>{pad(d.no)} · {d.file} ({d.type}{d.pages ? `, ${d.pages} p` : ""})</option>)}
         </select>
         {pdf && doc && (
           <span className="pg">
@@ -672,6 +679,7 @@ function Document({ v, step, place, url, extra, image, onPlace }: {
             <button type="button" className="mini" aria-pressed={big} aria-label="Zoom the page" onClick={() => setBig(!big)}>{big ? "−" : "+"}</button>
           </span>
         )}
+        <button type="button" className="mini" aria-pressed={max} title={max ? "Back beside the work (Esc)" : "The page over the whole window"} onClick={() => setMax(!max)}>{max ? "Close ✕" : "Full screen"}</button>
         <a className="meta" href={url(place.file, place.page)} target="_blank" rel="noreferrer">Open the PDF</a>
       </div>
       {place.own === false && <p className="sheet-note band">No page in this package shows this, so the product's data sheet is open.</p>}
@@ -691,20 +699,8 @@ function Document({ v, step, place, url, extra, image, onPlace }: {
       </div>
     </aside>
   );
-}
-
-// The package's documents beside the page, as a list to open them (the mockup of 1 Dec 2026)
-function DocList({ docs, open, onOpen }: { docs: ReviewDoc[]; open: string; onOpen: (file: string) => void }) {
-  return (
-    <nav className="doc-list" aria-label="The package's documents">
-      <span className="lab">{plural(docs.length, "file", "files")} · {plural(docs.reduce((n, d) => n + d.pages, 0), "page", "pages")}</span>
-      {docs.map((d) => (
-        <button key={d.file} type="button" aria-current={d.file === open ? "true" : undefined} onClick={() => onOpen(d.file)} title={d.file}>
-          <span>{d.type || d.file}</span><small>{d.pages ? `${d.pages} p` : /\.([a-z]+)$/i.exec(d.file)?.[1] ?? ""}</small>
-        </button>
-      ))}
-    </nav>
-  );
+  // full screen leaves the page's animated sheets, which would hold a fixed box inside them
+  return max ? createPortal(pane, document.querySelector(".app") ?? document.body) : pane;
 }
 
 function Files({ projectId, code, files, docs }: { projectId: string; code: string; files: PackageFile[]; docs: ReviewDoc[] }) {

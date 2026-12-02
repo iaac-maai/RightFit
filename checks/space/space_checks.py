@@ -412,13 +412,22 @@ def _fits(res):
     return all(r["would_be"] == "pass" for r in res["results"] if r["check"] in FITS)
 
 
+KEEP = ("id", "maker", "model", "submitted", "L", "W", "H", "kg", "pumps", "p2_each", "one_pump", "status")
+
+
+def _checks(res):
+    """Every S check as it ran, passes too, with its words and rules: the options board shows where each answer
+    comes from (spec/features/right_fit.md section 5)."""
+    return [{"check": r["check"], "result": r["result"], "would_be": r["would_be"], "reason": r["reason"],
+             "rules": r["rules"]} for r in res["results"]]
+
+
 def _summary(res, room):
     """One set as the drawings want it: its data, its box and service space, its verdict and its problems."""
     s = res["set"]
-    keep = ("id", "maker", "model", "submitted", "L", "W", "H", "kg", "pumps", "p2_each", "one_pump", "status")
     env = _envelope(res)
     return {
-        "set": dict((k, s.get(k)) for k in keep if s.get(k) is not None),
+        "set": dict((k, s.get(k)) for k in KEEP if s.get(k) is not None),
         "label": _name(s),
         "body": res["body"],
         "zones": [[w, z] for w, z in res["zones"]],
@@ -434,6 +443,7 @@ def _summary(res, room):
         "problems": [{"check": r["check"], "result": r["result"], "would_be": r["would_be"], "reason": r["reason"],
                       "blocking": r["blocking"], "boxes": r["boxes"]}
                      for r in res["results"] if r["would_be"] != "pass"],
+        "checks": _checks(res),
     }
 
 
@@ -581,7 +591,8 @@ def right_fit(sets, room, service, current, base_z=0.0):
                # enough to draw it in the room too (the options board, spec/features/right_fit.md section 5)
                "body": r["body"], "envelope": _envelope(r),
                "zones": [[w, z] for w, z in r["zones"] if w != "above the motors"],
-               "clashes": [b for q in r["results"] if q["would_be"] != "pass" and q["check"] in FITS for b in q["boxes"]]}
+               "clashes": [b for q in r["results"] if q["would_be"] != "pass" and q["check"] in FITS for b in q["boxes"]],
+               "set": dict((k, r["set"].get(k)) for k in KEEP if r["set"].get(k) is not None), "checks": _checks(r)}
               for r in tried if r is not best]
     cur = _summary(now, room)
     sug = _summary(best, room) if best else None
@@ -597,7 +608,9 @@ def right_fit(sets, room, service, current, base_z=0.0):
         "current_ok": keep,
         "room": {"name": room.get("name"), "outline": room["outline"], "height": room.get("height"),
                  "area_m2": _m2(_area(room["outline"])),
-                 "doors": [{"name": d.get("name"), "width": d.get("width"), "swing": d.get("swing")} for d in room.get("doors", [])],
+                 "doors": [{"name": d.get("name"), "width": d.get("width"), "height": d.get("height"), "swing": d.get("swing")}
+                           for d in room.get("doors", [])],
                  "things": [{"name": o.get("name"), "box": o.get("box")} for o in room.get("obstacles", [])]},
         "rules": ["RO-I9-19-2", "RO-I9-17-11", "RO-I9-6-56", "ANY-SPACE-SERVICE"],
+        "service": dict(service),  # the consultant's service space, mm, as the checks used it
     }

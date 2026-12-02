@@ -116,7 +116,7 @@ Luca wanted the project's data in the online app as in the review app on the lap
 | the rules the checks used for the project's country: the law's, the reviewers' checklist, the consultant's own | R2, `rules.json` | |
 | the BOQ lines: chapter (the sheet), row, number, text, unit, quantity, producer, standards | D1, table `boq_line` | the prices, and the BOQ file itself, which stay on the laptop |
 
-A package opens in the laptop's three steps (problems, readings, answer), with the document beside them on a wide screen, and the project has a Rules tab. The letter is called RightFit's draft, not an answer.
+A package opens in the laptop's three steps (problems, readings, answer), with the document beside them on a wide screen, and the project has a Rules tab. On a wide screen the review takes the whole width of the window and the page is the larger column, drawn as wide as its column; **Full screen** in the page's head puts it over the whole window (Esc brings it back) (Luca, 2 Dec 2026). The letter is called RightFit's draft, not an answer.
 
 **Editing online (Luca, 21 Nov 2026).** The reviewers (consultant, designer, site supervisor, client) tick readings, one or a whole page at a time, keep a finding in the answer or mark it as not a problem with the reason, and decide on the AI's suggestions; the consultant alone switches the consultant's rules on or off and writes new ones by hand. The contractor and the subcontractors read the review. Each change goes to the engine, which applies it with the laptop's own code and runs the checks again; the Worker keeps the result:
 

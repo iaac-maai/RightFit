@@ -1,7 +1,8 @@
 // The right fit's drawings (spec/features/right_fit.md §6): the scale, the door and the pumps
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chain, clashDepth, doorOf, dutyOf, pastWalls, tallerBy, doorDrawing, floorZones, iso, isoBox, planBounds, pumpsInPlan, schedule, setParts, short, toPlan, type RFSet, type RightFit } from "./rightfit.ts";
+import { readFileSync } from "node:fs";
+import { CHECK_NAMES, RULE_NAMES, firstProblem, sourceOf, chain, clashDepth, doorOf, dutyOf, pastWalls, tallerBy, doorDrawing, floorZones, iso, isoBox, planBounds, pumpsInPlan, schedule, setParts, short, toPlan, type RFSet, type RightFit } from "./rightfit.ts";
 
 const set = (body: number[], envelope: number[]): RFSet => ({
   set: { L: body[2] - body[0], W: body[3] - body[1], pumps: 2 }, label: "Maker Set", body, zones: [], envelope,
@@ -88,4 +89,31 @@ test("why a candidate fails is read back from the check's own words", () => {
   assert.equal(tallerBy("the ceiling cuts the space above the motors by 100 mm; too big for every door"), 100);
   assert.equal(clashDepth([0, 0, 450, 120]), 120);
   assert.deepEqual(pastWalls([-100, 0, 500, 300], [[0, 0], [1000, 0], [1000, 1000], [0, 1000]]), [{ side: "west", mm: 100 }]);
+});
+
+// The options board says where each answer comes from (spec/features/right_fit.md §5)
+test("each check names what it read: the room, the doors, the service space, the curve page and the BOQ duty", () => {
+  const r: RightFit = { ...rf, room: { ...rf.room, name: "B.01", height: 2800, doors: [{ name: "door 1", width: 900, height: 2100 }], things: [{ name: "tank", box: [0, 0, 1, 1] }] },
+    service: { front: 800, sides: 600, top: 500 } };
+  const s = { L: 1200, W: 700, H: 900, status: "extracted", one_pump: { q: 15, h_need: 50, page: 3 } };
+  assert.match(sourceOf("S1", r, s), /room B\.01, 20\.0 m², 2,800 mm high; the set 1,200 × 700 × 900 mm \(data sheet, as read, not confirmed\)/);
+  assert.match(sourceOf("S2", r, s), /\(tank, door 1 swing\)/);
+  assert.equal(sourceOf("S3", r, s), "The consultant's service space for this project: front 800, sides 600, above 500 mm");
+  assert.match(sourceOf("S4", r, s), /door 1 900 × 2,100 mm/);
+  assert.equal(sourceOf("S5", r, s), "The building's duty from the BOQ: 15 m³/h at 50 m. One pump read on the data sheet's curve, page 3 (as read, not confirmed)");
+});
+
+test("a card's reason is S5 when the set does not serve the building, else the first check that fails", () => {
+  const k = (check: string, would_be: string) => ({ check, result: would_be, would_be, reason: `${check} words`, rules: [] });
+  const checks = [k("S1", "pass"), k("S3", "flag"), k("S5", "flag")];
+  assert.equal(firstProblem(checks, false), "S5: S5 words");
+  assert.equal(firstProblem(checks, true), "S3: S3 words");
+  assert.equal(firstProblem([k("S1", "pass"), k("S3", "info")]), null);
+  assert.equal(firstProblem(undefined), null);
+});
+
+test("every rule the board names is in the rules tables, and every S check has a name", () => {
+  const tables = ["../data/space/rules.csv", "../data/maf/rules.csv"].map((f) => readFileSync(new URL(f, new URL("../", import.meta.url)), "utf8")).join("\n");
+  for (const id of Object.keys(RULE_NAMES)) assert.match(tables, new RegExp(`^${id},`, "m"), id);
+  assert.deepEqual(Object.keys(CHECK_NAMES), ["S1", "S2", "S3", "S4", "S5", "S6"]);
 });

@@ -179,6 +179,19 @@ def test_the_right_fit_is_the_smallest_set_that_serves_the_building_and_fits():
     assert "big" not in why  # the set in the model is not a candidate for itself
 
 
+def test_every_candidate_carries_each_check_with_its_words_and_rules_for_the_options_board():
+    big = pump_set(id="big", model="Big", L=4400, W=1300)
+    weak = pump_set(id="weak", model="Weak", L=600, W=500, one_pump=SHORT)
+    out = sc.right_fit([big, weak], ROOM, SERVICE, big, base_z=100)
+    other = out["others"][0]
+    assert [c["check"] for c in other["checks"]] == ["S1", "S2", "S3", "S4", "S5", "S6"]
+    s5 = [c for c in other["checks"] if c["check"] == "S5"][0]
+    assert s5["would_be"] == "flag" and s5["rules"] == ["RO-I9-6-56"] and "10.2" in s5["reason"]
+    assert other["set"]["one_pump"]["page"] == 3       # the data sheet page the curve was read on
+    assert [c["check"] for c in out["current"]["checks"]][0] == "S1"
+    assert out["service"] == SERVICE
+
+
 def test_no_right_fit_when_no_candidate_both_serves_the_building_and_fits():
     big = pump_set(id="big", L=4400)
     unknown = pump_set(id="unknown", one_pump=None)

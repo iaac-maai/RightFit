@@ -1,7 +1,10 @@
 // More views of the right fit (spec/features/right_fit.md §5): the room as a clash model in 3D, the options board,
 // a before/after slider on the plan, and the floor split into what takes it. Drawn from the same check Revit sends.
 import { useRef, useState, type PointerEvent, type ReactElement } from "react";
-import { clashDepth, doorOf, dutyOf, extents, floorZones, iso, pastWalls, short, tallerBy, toPlan, type Box, type Duty, type Pt, type RFSet, type RightFit as RF } from "../rightfit";
+import {
+  CHECK_NAMES, RULE_NAMES, clashDepth, doorOf, dutyOf, extents, firstProblem, floorZones, iso, mm, pastWalls, short, sourceOf, tallerBy, toPlan,
+  type Box, type Duty, type Pt, type RFCheck, type RFSet, type RightFit as RF,
+} from "../rightfit";
 
 const GREEN = "#2f7d4f", RED = "#c2402f", AMBER = "#c98a12", GREY = "#7a857f";
 const colourOf = (fits: boolean, served: boolean) => (!fits ? RED : !served ? AMBER : GREEN);
@@ -88,17 +91,21 @@ const clean = (t = "") => t.replace(/\bRFT\s+/g, "").replace(/\s*\([A-Za-z ]+\)/
 
 // ---------------------------------------------------------------- 5: the options board
 
-interface Card { label: string; fits: boolean; served: boolean; body: Box; zones: [string, Box][]; clashes: Box[]; why: string; s5: string; fitWhy: string; tag: string }
+interface Card {
+  label: string; fits: boolean; served: boolean; body: Box; zones: [string, Box][]; clashes: Box[]; why: string; s5: string; fitWhy: string; tag: string;
+  set: RFSet["set"]; checks?: RFCheck[];
+}
 
 export function OptionsBoard({ rf }: { rf: RF }) {
   const e = extents(rf.room.outline);
   const bounds: Box = [e.x0 - 250, e.y0 - 250, e.x1 + 250, e.y1 + 250];
   const reasons = (s: RFSet) => s.problems.filter((q) => /^S[1-4]$/.test(q.check)).map((q) => q.reason).join("; ");
   const cards: Card[] = [
-    { label: rf.current.label, fits: rf.current.fits, served: rf.current.served, body: rf.current.body, zones: rf.current.zones.filter(([w]) => w !== "above the motors"), clashes: rf.current.problems.flatMap((q) => q.boxes), why: "in the model", s5: rf.current.s5 ?? "", fitWhy: reasons(rf.current), tag: "model" },
-    ...(rf.suggested ? [{ label: rf.suggested.label, fits: true, served: true, body: rf.suggested.body, zones: rf.suggested.zones.filter(([w]) => w !== "above the motors"), clashes: [] as Box[], why: "the right fit", s5: rf.suggested.s5 ?? "", fitWhy: "", tag: "fit" }] : []),
+    { label: rf.current.label, fits: rf.current.fits, served: rf.current.served, body: rf.current.body, zones: rf.current.zones.filter(([w]) => w !== "above the motors"), clashes: rf.current.problems.flatMap((q) => q.boxes), why: "in the model", s5: rf.current.s5 ?? "", fitWhy: reasons(rf.current), tag: "model", set: rf.current.set, checks: rf.current.checks },
+    ...(rf.suggested ? [{ label: rf.suggested.label, fits: true, served: true, body: rf.suggested.body, zones: rf.suggested.zones.filter(([w]) => w !== "above the motors"), clashes: [] as Box[], why: "the right fit", s5: rf.suggested.s5 ?? "", fitWhy: "", tag: "fit", set: rf.suggested.set, checks: rf.suggested.checks }] : []),
     // a candidate left out says one reason: S5 when it does not serve the building, else what stops it fitting
-    ...rf.others.filter((x) => x.body).map((x) => ({ label: x.label, fits: x.fits, served: x.served, body: x.body!, zones: x.zones ?? [], clashes: x.clashes ?? [], why: x.why, s5: x.served ? "" : x.why, fitWhy: x.served ? x.why : "", tag: "" })),
+    ...rf.others.filter((x) => x.body).map((x) => ({ label: x.label, fits: x.fits, served: x.served, body: x.body!, zones: x.zones ?? [], clashes: x.clashes ?? [], why: x.why, s5: x.served ? "" : x.why, fitWhy: x.served ? x.why : "", tag: "",
+      set: x.set ?? { L: x.L, W: x.W, H: x.H }, checks: x.checks })),
   ];
   const [pinned, setPinned] = useState<number | null>(null);
   const [peek, setPeek] = useState<number | null>(null);
@@ -123,7 +130,10 @@ export function OptionsBoard({ rf }: { rf: RF }) {
               <figcaption>
                 <span className="o-no">{String(i + 1).padStart(2, "0")}</span>
                 <b>{short(c.label)}</b>
+                <span className="o-size">{c.set.L && c.set.W && c.set.H ? `${mm(c.set.L)} × ${mm(c.set.W)} × ${mm(c.set.H)} mm` : "size not given"}</span>
                 <span className="o-why" style={{ color: col }}>{c.tag === "model" ? (c.fits && c.served ? "in the model · fits" : "in the model") : c.tag === "fit" ? "right fit" : !c.served ? (c.why.startsWith("not known") ? "building need unknown" : "✕ building not served") : !c.fits ? "doesn't fit" : "fits, larger"}</span>
+                {c.tag !== "fit" && (firstProblem(c.checks, c.served) ?? (c.tag === "" && c.why !== "also fits, but larger" ? c.why : null)) &&
+                  <span className="o-first">{firstProblem(c.checks, c.served) ?? c.why}</span>}
               </figcaption>
             </figure>
           );
@@ -161,7 +171,39 @@ function Why({ rf, c, no }: { rf: RF; c: Card; no: number }) {
           <p className="why-key">One pump works, the other waits as standby.</p>
         </div>
       </div>
+      <Checks rf={rf} c={c} />
     </section>
+  );
+}
+
+// Every check as it ran for this candidate: what it found, in its own words, what it read it from, the rule it rests on
+function Checks({ rf, c }: { rf: RF; c: Card }) {
+  if (!c.checks) {
+    return <p className="why-note">This check was sent before RightFit kept every check per candidate: run Check Pump again in Revit to see each one with where it comes from.</p>;
+  }
+  return (
+    <div className="why-checks">
+      <h5>Check by check, and where each answer comes from</h5>
+      {c.checks.some((k) => k.result !== k.would_be) && <p className="why-note">Some inputs are as read, not confirmed: those answers are marked "would be" until a person confirms them.</p>}
+      <table>
+        <thead><tr><th aria-label="Result" /><th>Check</th><th>What RightFit found</th><th>From</th><th>Rule</th></tr></thead>
+        <tbody>
+          {c.checks.map((k) => {
+            const ok = k.would_be === "pass" ? true : k.would_be === "unclear" || k.would_be === "info" ? null : false;
+            const pending = k.result !== k.would_be; // the inputs are not confirmed yet: what it would be
+            return (
+              <tr key={k.check} className={ok === false ? "bad" : ""}>
+                <td><Mark ok={ok} /></td>
+                <td><b>{k.check}</b> {CHECK_NAMES[k.check] ?? ""}</td>
+                <td>{k.reason.charAt(0).toUpperCase() + k.reason.slice(1)}{pending && <em> · would be</em>}</td>
+                <td className="from">{sourceOf(k.check, rf, c.set)}</td>
+                <td className="rule">{k.rules.map((r) => RULE_NAMES[r] ?? r).join("; ")}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
