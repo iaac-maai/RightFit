@@ -107,7 +107,7 @@ export function RightFitView({ rf, at, onPreview, onPlace, revit, onRevitOk }: {
         <PlanCard title={rf.previewing ? "Previewed in Revit" : "In the model"} no="RF-01" s={cur} rf={rf} bounds={bounds} mark={cur.fits && cur.served ? "ok" : "no"} date={date} />
         <div className="rf-arrow" aria-hidden="true">
           <svg viewBox="0 0 60 24"><path d="M2 12h50M44 4l10 8-10 8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          {rf.effect.given_back_m2 != null && <b>{rf.effect.given_back_m2 >= 0 ? "−" : "+"}{Math.abs(rf.effect.given_back_m2).toFixed(2)} m²</b>}
+          {rf.effect.given_back_m2 != null && <b>{rf.effect.given_back_m2 >= 0 ? "−" : "+"}<span data-count={Math.abs(rf.effect.given_back_m2)}>{Math.abs(rf.effect.given_back_m2).toFixed(2)}</span> m²</b>}
         </div>
         {sug ? <PlanCard title="RightFit suggests" no="RF-02" s={sug} rf={rf} bounds={bounds} mark="ok" ghost={cur} date={date} />
           : rf.current_ok
@@ -155,7 +155,7 @@ export function RightFitView({ rf, at, onPreview, onPlace, revit, onRevitOk }: {
           <article className="rf-card">
             <div className="rf-card-head"><span className="rf-tag">The room</span><b>{room && room.saved_m2 > 0 ? `${room.area_m2.toFixed(1)} m² instead of ${room.was_m2.toFixed(1)}` : "No wall can move"}</b></div>
             {room ? <RoomPlan rf={rf} room={room} s={stand} /> : <p className="meta">The room is not a rectangle: the smallest room is not drawn.</p>}
-            {room && room.saved_m2 > 0 && <p className="rf-big"><span>−{room.saved_m2.toFixed(2)}</span> m² of room</p>}
+            {room && room.saved_m2 > 0 && <p className="rf-big"><span>−<span data-count={room.saved_m2}>{room.saved_m2.toFixed(2)}</span></span> m² of room</p>}
             <TitleBlock no="RF-04" name="Smallest room that works" room={rf.room.name} date={date} />
           </article>
           <article className="rf-card">
