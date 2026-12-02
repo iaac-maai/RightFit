@@ -259,3 +259,81 @@
 .doc-list button small { color: var(--label); flex: none; }
 .doc-list button:hover { background: var(--pale); }
 .doc-list button[aria-current="true"] { background: var(--band); font-weight: 600; }
+
+/* ------------------------------------------------------------------ the 3D simulator (Simulator.tsx) */
+.sim { position: relative; }
+.sim-view { width: 100%; border-radius: 10px; overflow: hidden; background: linear-gradient(180deg, #fafafb, #eef0f2); touch-action: none; }
+.sim-view canvas { display: block; }
+.sim-hud { display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; margin-top: 10px; padding: 12px 14px; background: var(--pale); border-radius: 12px; font-size: 13px; }
+.sim-hud b, .sim-hud small { grid-column: 1 / -1; }
+.sim-hud ul { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.sim-btns { align-self: start; }
+.sim-hud ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sim-hud li { display: flex; align-items: center; gap: 8px; }
+.sim-hud li .rf-mark { width: 18px; height: 18px; }
+.sim-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.sim-hud small { color: var(--label); font-size: 11.5px; line-height: 1.4; }
+@media (max-width: 700px) { .sim-hud { grid-template-columns: 1fr; } }
+.fw-grid.wide { grid-template-columns: 200px minmax(0, 1fr) 260px; }
+.fw-seg { flex-wrap: wrap; }
+.fw-seg button { white-space: nowrap; }
+
+/* ------------------------------------------------------------------ building supply (SupplySim.tsx) */
+.sup { display: grid; gap: 10px; }
+.sup-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.sup-bar select { padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; max-width: 100%; }
+.sup-svg { width: 100%; height: auto; display: block; background: linear-gradient(180deg, #f7f9fb, #fff); border-radius: 10px; }
+.sup-earth { fill: #ece7df; }
+.sup-ground { stroke: #8a7f70; stroke-width: 2; }
+.sup-plant { fill: #fff; stroke: #b9b2a6; }
+.sup-cap { font-size: 10px; fill: var(--label); letter-spacing: .04em; }
+.sup-pump circle { fill: #fff; stroke: #2a6fb0; stroke-width: 2; }
+.sup-pump path { stroke: #2a6fb0; stroke-width: 2; stroke-linecap: round; fill: none; }
+.sup-pump.off circle { stroke: #b3b3b3; fill: #f3f3f3; }
+.sup-pump.off path { stroke: #9a9a9a; }
+.sup-shell { fill: none; stroke: #5b6168; stroke-width: 1.5; }
+.sup-slab { stroke: #9aa1a8; stroke-width: 1; }
+.sup-lvl { font-size: 10px; fill: var(--label); }
+.sup-pipe { fill: none; stroke: #d5d8dc; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.sup-water { fill: none; stroke: #2f8fe0; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 9 7; }
+.sup-pipe.thin, .sup-water.thin { stroke-width: 2; }
+.sup-flat { stroke-width: 1; transition: fill .5s ease, stroke .5s ease; }
+.sup-flat.ok { fill: #d4e9fb; stroke: #7cb6e8; }
+.sup-flat.low { fill: #f3f3f3; stroke: #d0d0d0; }
+.sup-flat.unknown { fill: #fff; stroke: #c9c9c9; stroke-dasharray: 3 3; }
+.sup-p { font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.sup-p.ok { fill: #2a6fb0; }
+.sup-p.low { fill: #c2402f; font-weight: 600; }
+.sup-p.unknown { fill: var(--label); }
+.sup-read { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--pale); font-size: 13px; }
+.sup-read b { display: block; font-size: 14px; }
+.sup-note { font-size: 11.5px; color: var(--label); line-height: 1.45; }
+@media (prefers-reduced-motion: no-preference) {
+  .sup-water { animation: sup-flow 0.9s linear infinite; }
+  .sup-pump.on .spin { animation: sup-spin 1s linear infinite; }
+}
+@keyframes sup-flow { to { stroke-dashoffset: -16; } }
+@keyframes sup-spin { to { transform: rotate(360deg); } }
+
+.sup-reach line { stroke: #c2402f; stroke-width: 1.5; stroke-dasharray: 6 4; }
+.sup-reach text { fill: #c2402f; font-size: 11px; font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  /* on every change of set or case, the water climbs again floor by floor and stops where it stops */
+  .sup-run .sup-flat.ok { animation: sup-fill .45s ease both; animation-delay: var(--d); }
+  .sup-run .sup-water.thin { animation: sup-flow .9s linear infinite, sup-show .3s ease both; animation-delay: 0s, var(--d); }
+  .sup-run .sup-p { animation: sup-show .3s ease both; animation-delay: var(--d); }
+  .sup-riser { animation: sup-flow .9s linear infinite, sup-climb 1.4s cubic-bezier(.3,.6,.3,1) both; }
+  .sup-reach { animation: sup-show .4s ease both; }
+}
+@keyframes sup-fill { from { fill: #f3f3f3; stroke: #d0d0d0; } }
+@keyframes sup-show { from { opacity: 0; } }
+@keyframes sup-climb { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+/* the Fit check's two parts, and the simulators side by side */
+.fc-parts { justify-self: start; }
+.sim-sec { display: grid; gap: 14px; --rf-ink: #18231e; --rf-mute: #66736c; --rf-line: #d7dfda; --rf-green: #2f7d4f; --rf-red: #c2402f; }
+.sim-grid { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.sim-grid .fw-stage-bar b { font-size: 14px; }
+.sup-name { font-size: 14px; }
+@media (max-width: 1200px) { .sim-grid { grid-template-columns: 220px minmax(0, 1fr); } .sim-grid > :last-child { grid-column: 1 / -1; } }
+@media (max-width: 800px) { .sim-grid { grid-template-columns: 1fr; } }

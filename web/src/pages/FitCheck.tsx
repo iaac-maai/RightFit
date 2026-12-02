@@ -7,6 +7,7 @@ import { day, plural } from "../format";
 import { Modal } from "../ui";
 import { FloorPlanCard } from "./FloorPlan";
 import { RightFitPanel } from "./RightFit";
+import { SimSection } from "./SimSection";
 
 interface FitSet {
   id: string; maker: string; model: string; submitted: boolean; status: string; verifiedBy: string; verifiedOn: string;
@@ -32,6 +33,7 @@ export function FitCheck({ projectId }: { projectId: string }) {
   const [data, setData] = useState<FitData | null>(null);
   const [links, setLinks] = useState<LinkRow[]>([]);
   const [error, setError] = useState("");
+  const [part, setPart] = useState<"checks" | "sim">("checks"); // the Fit check's two parts: the checks from Revit, the simulators
   const [open, setOpen] = useState<FitRun | null>(null);
   // a Preview in Revit message and where it stands (spec/features/revit_link.md §9)
   const [revit, setRevit] = useState<{ label: string; text: string; final: boolean } | null>(null);
@@ -79,8 +81,17 @@ export function FitCheck({ projectId }: { projectId: string }) {
 
   const lastCheck = data.runs.find((r) => r.action === "check" || r.action === "swap"); // the right fit comes with Check Pump and Swap
 
+  const parts = (
+    <span className="fw-seg fc-parts" role="tablist" aria-label="Fit check">
+      <button type="button" role="tab" aria-selected={part === "checks"} onClick={() => setPart("checks")}>Fit check</button>
+      <button type="button" role="tab" aria-selected={part === "sim"} onClick={() => setPart("sim")}>Simulators</button>
+    </span>
+  );
+  if (part === "sim") return <>{parts}<SimSection projectId={projectId} runId={lastCheck?.id} /></>;
+
   return (
     <>
+      {parts}
       {error && <p className="err" role="alert">{error}</p>}
       {lastCheck && (
         <RightFitPanel projectId={projectId} runId={lastCheck.id} revit={revit} onRevitOk={() => setRevit(null)}
