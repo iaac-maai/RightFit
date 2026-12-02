@@ -355,3 +355,5 @@
 .ar-wait { position: absolute; }
 .ar-area { font-size: 14px; color: var(--ink-2); margin-top: 4px; }
 .ar-area b { color: #14432a; font-size: 16px; }
+.ar-modes { justify-self: start; background: rgba(118, 118, 128, .12); }
+.ar-modes button { padding: 9px 16px; font-size: 14px; }

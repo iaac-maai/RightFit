@@ -52,7 +52,9 @@ export function pumpSet(L: number, W: number, H: number, pumps: number) {
     // the pump head and the coupling guard
     add(cyl(rp * 1.25, couplingH * 0.35), cast, x, y + couplingH * 0.175, zPump); y += couplingH * 0.35;
     add(new THREE.CylinderGeometry(rp * 0.85, rp * 1.05, couplingH * 0.65, 24), motor, x, y + couplingH * 0.325, zPump); y += couplingH * 0.65;
-    // the motor: a ribbed body, the fan cover on top, the terminal box on its side
+    // the motor: a ribbed body, the fan cover on top, the terminal box on its side; kept as one group, "motor-<i>",
+    // so a page can lift it out the way a technician would
+    const before = g.children.length;
     add(cyl(rm, motorH * 0.8, 40), motor, x, y + motorH * 0.4, zPump);
     for (let k = 0; k < 16; k++) {
       const a = (k / 16) * Math.PI * 2;
@@ -60,6 +62,11 @@ export function pumpSet(L: number, W: number, H: number, pumps: number) {
     }
     add(new THREE.CylinderGeometry(rm * 0.95, rm * 1.02, motorH * 0.2, 40), fan, x, y + motorH * 0.9, zPump);
     add(new THREE.BoxGeometry(rm * 0.8, motorH * 0.28, rm * 0.5), fan, x, y + motorH * 0.45, zPump + rm * 1.15);
+    const motorGroup = new THREE.Group();
+    motorGroup.name = `motor-${i}`;
+    motorGroup.userData = { x, z: zPump, base: y, height: motorH, r: rm };
+    for (const part of g.children.slice(before)) motorGroup.add(part);
+    g.add(motorGroup);
     // the discharge valve on this pump, its red lever towards the front
     const zValve = zPump + Math.abs(zFront - zPump) * 0.6;
     add(new THREE.BoxGeometry(rp * 1.1, rp * 1.1, rp * 0.9), cast, x, yPort, zValve);
