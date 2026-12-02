@@ -123,8 +123,16 @@ export function setsView(candidates: { sets?: unknown[] } | null) {
   return ((candidates?.sets ?? []) as Record<string, unknown>[]).map((s) => ({
     id: str(s.id, 200), maker: str(s.maker, 80), model: str(s.model, 200), submitted: s.submitted === true,
     status: str(s.status, 20) || "extracted", verifiedBy: str(s.verified_by, 80), verifiedOn: str(s.verified_on, 20),
-    L: num(s.L), W: num(s.W), H: num(s.H), kg: num(s.kg), pumps: num(s.pumps),
+    L: num(s.L), W: num(s.W), H: num(s.H), kg: num(s.kg), pumps: num(s.pumps), one_pump: onePump(s.one_pump),
   }));
+}
+
+// What one pump gives at the building's flow, as read on the set's data sheet (S5); only numbers and yes/no pass
+function onePump(v: unknown) {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  return { q: num(o.q), h_need: num(o.h_need), h: num(o.h), max_q: num(o.max_q), reaches: typeof o.reaches === "boolean" ? o.reaches : null,
+    pumps_for_duty: num(o.pumps_for_duty), page: num(o.page) };
 }
 
 // ---- From the site to Revit (spec/features/revit_link.md §9) ----------------------------------------------------------

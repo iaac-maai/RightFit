@@ -6,7 +6,7 @@ import { building, PlanDrawing } from "./RightFit";
 import { planBounds, short, type Box, type RFSet, type RightFit as RF } from "../rightfit";
 
 type Ask = (setId: string, label: string) => void;
-type Pick = { key: string; s: RFSet; tag: string; sub: string; drawn: boolean; why?: string };
+export type Pick = { key: string; s: RFSet; tag: string; sub: string; drawn: boolean; why?: string };
 
 const GREEN = "#2f7d4f", AMBER = "#c98a12", RED = "#c2402f", GREY = "#7a857f";
 const dot = (s: RFSet) => (!s.fits ? RED : !s.served ? AMBER : GREEN);
@@ -24,7 +24,7 @@ function asSet(o: RF["others"][number]): RFSet | null {
   };
 }
 
-function picks(rf: RF): Pick[] {
+export function picks(rf: RF): Pick[] {
   const list: Pick[] = [];
   const sug = rf.suggested, cur = rf.current, back = rf.effect.given_back_m2;
   if (sug) list.push({ key: "sug", s: sug, tag: "right fit", sub: `right fit${back != null && back > 0 ? ` · ${back.toFixed(2)} m² back` : ""}`, drawn: true });
@@ -59,15 +59,7 @@ export function FitWorkspace({ rf, onPreview, onPlace, busy }: { rf: RF; onPrevi
         <span>{rf.room.area_m2.toFixed(2)} m²{duty?.q != null && duty?.h_need != null ? ` · needs ${duty.q} m³/h at ${duty.h_need} m with one pump` : ""}</span>
       </header>
       <div className="fw-grid">
-        <nav className="fw-list" aria-label="Candidates">
-          <span className="fw-cap">{list.length} candidates · best first</span>
-          {list.map((p) => (
-            <button key={p.key} type="button" className="fw-item" aria-pressed={p.key === on.key} onClick={() => setKey(p.key)}>
-              <i style={{ background: dot(p.s) }} />
-              <span><b>{short(p.s.label)}</b><small>{p.sub}</small></span>
-            </button>
-          ))}
-        </nav>
+        <CandidateList list={list} on={on.key} onPick={setKey} />
 
         <div className="fw-stage">
           <div className="fw-stage-bar">
@@ -155,5 +147,19 @@ function HeadChart({ list, on, onPick }: { list: Pick[]; on: string; onPick: (k:
         );
       })}
     </div>
+  );
+}
+
+export function CandidateList({ list, on, onPick }: { list: Pick[]; on: string; onPick: (key: string) => void }) {
+  return (
+    <nav className="fw-list" aria-label="Candidates">
+      <span className="fw-cap">{list.length} candidates · best first</span>
+      {list.map((p) => (
+        <button key={p.key} type="button" className="fw-item" aria-pressed={p.key === on} onClick={() => onPick(p.key)}>
+          <i style={{ background: dot(p.s) }} />
+          <span><b>{short(p.s.label)}</b><small>{p.sub}</small></span>
+        </button>
+      ))}
+    </nav>
   );
 }
