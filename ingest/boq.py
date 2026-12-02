@@ -7,7 +7,10 @@ import re
 from pathlib import Path
 
 HEADS = {"nr": r"^nr\b", "text": r"denumire|descriere|description", "unit": r"^u\.?\s?m\.?|^unit|^um\b",
-         "qty": r"cant|qty|quantity", "producer": r"producator|supplier|manufacturer", "standards": r"standard"}
+         "producer": r"producator|supplier|manufacturer", "standards": r"standard"}
+QTY = r"cant|qty|quantity"
+PLACE = r"parter|etaj|subsol|chirias|floor"   # a quantity per floor or per tenant, not the line's total
+PRICE = r"pret|price"
 FLOW_TO_M3H = {"mc/h": 1.0, "m3/h": 1.0, "m³/h": 1.0, "l/s": 3.6}
 DUTY = re.compile(r"Q\s*=\s*([\d.,]+)\s*(mc/h|m3/h|m³/h|l/s)[^H]{0,40}?H\s*=\s*([\d.,]+)", re.I)
 
@@ -23,36 +26,118 @@ def _rows(path):
     return [(ws.title, [list(r) for r in ws.iter_rows(values_only=True)]) for ws in book.worksheets]
 
 
+def _flat(cell):
+    return " ".join(str(cell or "").split())
+
+
+def _qty_column(row):
+    """The column of the quantity the contractor builds. Several BOQs give the tender quantity (PTH) and the execution
+    quantity (DE) side by side: DE wins, named or, when two quantity columns share one heading before the prices,
+    the second (the PTH then DE order of the consultant's template). Quantities per floor or tenant are left out."""
+    found = []
+    for i, cell in enumerate(row):
+        head = _flat(cell)
+        if re.search(PRICE, head, re.I) and found:
+            break
+        if re.search(QTY, head, re.I) and not re.search(PLACE, head, re.I):
+            found.append((i, head))
+    named = [i for i, head in found if re.search(r"\bDE\b", head) or re.search(r"execu", head, re.I)]
+    if named:
+        return named[0]
+    if len(found) >= 2 and found[0][1].lower() == found[1][1].lower():
+        return found[1][0]
+    return found[0][0] if found else None
+
+
 def _header(rows):
     """Row number and column of each heading, from the first row in the top 40 that names a description and a unit."""
     for n, row in enumerate(rows[:40]):
         cols = {}
         for i, cell in enumerate(row):
             for key, pattern in HEADS.items():
-                if key not in cols and re.search(pattern, " ".join(str(cell or "").split()), re.I):
+                if key not in cols and re.search(pattern, _flat(cell), re.I):
                     cols[key] = i
                     break
+        qty = _qty_column(row)
+        if qty is not None:
+            cols["qty"] = qty
         if "text" in cols and ("unit" in cols or "qty" in cols):
+            # every quantity column, per floor too: a row with a number in any of them is a line, not a heading
+            cols["qtys"] = [i for i, cell in enumerate(row) if re.search(QTY, _flat(cell), re.I)]
             return n, cols
     return None, {}
 
 
+# Rows that are not lines: notes, the "material / manopera" sub-heading, totals and the signatures under the table
+NOT_A_LINE = r"(?i)(nota|note|obs|atentie|attention)\b.*|material|manopera|total\b.*|(proiectant|contractor|intocmit|verificat|sef proiect)\b.*"
+# What a line repeating the one above ("IDEM, Ø125") changes: diameters, sizes like 600x400 mm, powers, volumes
+NUM = r"\d+(?:[.,]\d+)?(?:\s*\d*/\d+)?\s*[\"”″]?"   # 25, 2,5, 1 1/4", 3/4”
+SIZES = [   # each group is one kind of size; Ø, Φ and DN name the same diameter
+    [rf"[ØøΦφ]\s*{NUM}(?:\s*x\s*{NUM})?\s*(?:mm)?", r"\bDN\s*\d+"],
+    [r"\b\d{2,4}\s*x\s*\d{2,4}(?:\s*x\s*\d{2,4})?\s*(?:mm|cm|m)?\b"],
+    [r"\b\d+(?:[.,]\d+)?\s*k?W\b"], [r"\b\d+(?:[.,]\d+)?\s*(?:l|litri)\b"]]
+
+
+def _idem(text, base):
+    """A line written "IDEM" plus what changes, as a whole line: the line it repeats, without the sizes the IDEM line
+    gives anew, then the new sizes. "IDEM / Dimensiuni: Φ 25x3,5mm" under a PP-R pipe of Φ 20 reads as a PP-R pipe of Φ 25."""
+    change = re.sub(r"(?i)^idem\b[\s,.:;/-]*", "", text).strip()
+    if not base:
+        return text
+    kept = base
+    for group in SIZES:
+        if any(re.search(rx, change, re.I) for rx in group):
+            for rx in group:
+                kept = re.sub(rx, " ", kept, flags=re.I)
+    kept = re.sub(r"\(\s*\)", " ", kept)
+    kept = " ".join(kept.split()).rstrip(" ,.;:/-")
+    label = re.match(r"([^\W\d]+(?: [^\W\d]+)?)\s*:", change)   # "Dimensiuni:" given again by the IDEM line
+    if label and kept.lower().endswith(label.group(1).lower()):
+        kept = kept[:-len(label.group(1))].rstrip(" ,.;:/-")
+    return f"{kept} / {change}" if change else kept
+
+
+def _nr(value):
+    """The line's number as written: 7 rather than 7.0, None when empty."""
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    if isinstance(value, str):
+        return value.strip() or None
+    return value
+
+
 def read_boq(path):
-    """Every line with a description: file, sheet, row (as in Excel), text, unit, quantity, producer, standards."""
+    """Every line of work: file, sheet, row (as in Excel), its number, text, unit, quantity, producer, standards and the
+    section heading it sits under. A row with neither unit nor quantity is a heading, not a line; a line written
+    "IDEM" is read whole, with the words of the line it repeats."""
     out = []
     for sheet, rows in _rows(path):
         start, cols = _header(rows)
         if start is None:
             continue
         get = lambda row, key: row[cols[key]] if key in cols and cols[key] < len(row) else None  # noqa: E731
+        section, base, last = None, None, None
         for n, row in enumerate(rows[start + 1:], start + 2):
             text = " / ".join(" ".join(part.split()) for part in str(get(row, "text") or "").splitlines() if part.strip())
-            # Sub-headings such as "material", column numbers and totals are not lines.
-            if len(text) < 6 or re.fullmatch(r"(?i)material|manopera|total.*", text):
+            nr = _nr(get(row, "nr"))
+            # Column numbers (1 2 3 ...), notes, totals and signatures are not lines
+            if len(text) < 6 or re.fullmatch(NOT_A_LINE, text) or re.fullmatch(NOT_A_LINE, str(nr or "")):
                 continue
-            out.append({"file": Path(path).name, "sheet": sheet, "row": n, "nr": get(row, "nr"), "text": text,
-                        "unit": get(row, "unit"),
-                        "qty": get(row, "qty"), "producer": get(row, "producer"), "standards": get(row, "standards")})
+            unit, qty = get(row, "unit"), get(row, "qty")
+            idem = re.match(r"(?i)idem\b", text)
+            # No unit and no quantity: a heading, unless an IDEM line or numbered as a sibling of the line above
+            # (D1.3.86 after D1.3.60 is a line this phase does not quantify; D.S.2 after D.S.1.8 is a heading)
+            sibling = "." in str(nr or "") and str(nr).rpartition(".")[0] == str(last or "").rpartition(".")[0]
+            if not idem and not sibling and _flat(unit) == "" and all(_flat(row[i]) == "" for i in cols["qtys"] if i < len(row)):
+                section, base = " ".join(x for x in (str(nr or ""), text) if x), None
+                continue
+            last = nr
+            if idem:
+                text = _idem(text, base)
+            else:
+                base = text
+            out.append({"file": Path(path).name, "sheet": sheet, "row": n, "nr": nr, "text": text, "unit": unit,
+                        "qty": qty, "producer": get(row, "producer"), "standards": get(row, "standards"), "section": section})
     return out
 
 
@@ -80,6 +165,11 @@ def positions(lines, boq_ref):
     `IS01 ... pozitiile 08-11` (sheet code, then numbers or ranges)."""
     ref = boq_ref or ""
     named = [(s, sec, int(n)) for s, sec, n in re.findall(r"\b([A-Z]{1,2}\d{2})\.([A-Z]{2,4}\d{2})\.(\d{1,3})\b", ref)]
+    # a number written whole, like D.S.2.3: the line that carries exactly that number
+    whole = [ln for ln in lines if re.search(r"\.", str(ln["nr"] or "")) and re.search(r"[A-Z]", str(ln["nr"]))
+             and re.search(rf"(?<![\w.]){re.escape(str(ln['nr']))}(?![\w.])", ref)]
+    if not named and whole:
+        return whole
     if not named:
         code = re.match(r"\s*([A-Za-z]{1,2}\d{2})", ref)
         if not code:

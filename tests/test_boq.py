@@ -60,3 +60,55 @@ def test_finds_the_line_by_position_then_text_then_duty(tmp_path):
     # nothing else: the closest text, marked as such; with no words at all, no line
     assert find_line(lines, "IS06", item("Grup de pompare apa potabila"))["how"] == "text"
     assert find_line(lines, "IS06", item()) is None
+
+
+def make_de(path):
+    """The layout of the consultant's DE lists: quantities per floor, then tender (PTH) and execution (DE) quantities,
+    numbered headings, IDEM lines, notes under the table."""
+    book = openpyxl.Workbook()
+    ws = book.active
+    ws.title = "4.2 Apa Potabila"
+    ws.append(["Nr.crt.", "DENUMIRE MATERIAL", "U.M.", "Cantitate parter", "Cant. PTH", "Cant. DE", "Producator", "Pret unitar"])
+    ws.append([None, "I. INSTALATII SANITARE", None, None, None, None, None, None])
+    ws.append(["D.S.1", "Alimentare cu apa potabila", None, None, None, None, None, 9999])
+    ws.append(["D.S.1.1", "Teava PP-R pentru apa rece, PN10 / Dimensiuni: Φ 20x2,8mm (DN15)", "m", 40, 120, 125, "X", 9999])
+    ws.append(["D.S.1.2", "IDEM / Dimensiuni: Φ 25x3,5mm (DN20)", "m", 35, 90, 0, None, 9999])
+    ws.append(["D.S.1.3", "idem, Ø 1 1/4\"", None, None, None, None, None, None])
+    ws.append(["D.S.1.4", "Suport pentru conducte, fara cantitate in aceasta faza", None, None, None, None, None, None])
+    ws.append(["D.S.2", "Canalizare menajera", None, None, None, None, None, None])
+    ws.append(["D.S.2.1", "Robinet de trecere cu sfera, Pn16, DN25", "buc", 1, 3, 4, None, 9999])
+    ws.append(["Nota 1", "Cantitatile nu includ pierderile tehnologice.", None, None, None, None, None, None])
+    ws.append([None, "Totalizator energie termica, M-Bus", "buc", None, 1, 1, None, 9999])
+    other = book.create_sheet("HVAC")
+    other.append(["Nr.crt.", "Denumire", "U.M.", "Cant. Qty", "Cant. Qty", "Pret unitar", "Cantitate"])
+    other.append([1, "Convector electric de perete, 1000 W", "buc", 11, 12, 9999, 77])
+    other.append([2, "idem 500 W", "buc", 3, 4, 9999, 77])
+    book.save(path)
+
+
+def test_reads_the_execution_quantity_headings_and_idem_lines(tmp_path):
+    make_de(tmp_path / "de.xlsx")
+    lines = read_boq(tmp_path / "de.xlsx")
+    rows = {ln["row"]: ln for ln in lines if ln["sheet"] == "4.2 Apa Potabila"}
+    # headings and notes are not lines; a numbered sibling without quantity is
+    assert sorted(rows) == [4, 5, 6, 7, 9, 11]
+    # the DE quantity, not the floor's nor the tender's
+    assert (rows[4]["qty"], rows[5]["qty"], rows[9]["qty"]) == (125, 0, 4)
+    # each line knows its section
+    assert (rows[4]["section"], rows[9]["section"]) == ("D.S.1 Alimentare cu apa potabila", "D.S.2 Canalizare menajera")
+    # IDEM reads as the line it repeats, with the new size only
+    assert rows[5]["text"] == "Teava PP-R pentru apa rece, PN10 / Dimensiuni: Φ 25x3,5mm (DN20)"
+    assert rows[6]["text"] == "Teava PP-R pentru apa rece, PN10 / Dimensiuni / Ø 1 1/4\""
+    assert rows[11]["text"].startswith("Totalizator")   # a word starting with "total" is not a total
+    hvac = [ln for ln in lines if ln["sheet"] == "HVAC"]
+    # two quantity columns with one heading before the prices: PTH then DE, so the second; the offers after it never
+    assert [(ln["nr"], ln["qty"]) for ln in hvac] == [(1, 12), (2, 4)]
+    assert hvac[1]["text"] == "Convector electric de perete / 500 W"
+    assert "9999" not in str(lines)
+
+
+def test_finds_a_line_by_its_whole_number(tmp_path):
+    make_de(tmp_path / "de.xlsx")
+    lines = read_boq(tmp_path / "de.xlsx")
+    assert [ln["row"] for ln in positions(lines, "Lista HVAC, poz. D.S.2.1")] == [9]
+    assert positions(lines, "D.S.2.11") == []

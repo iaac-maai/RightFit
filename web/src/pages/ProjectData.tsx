@@ -1,12 +1,13 @@
 // A project's own data: its MAF packages and the BOQ lines (a package's review is in Review.tsx, the rules in Rules.tsx).
 // Imported from the laptop (web/scripts/import_project.py); a locked project opens with the team password.
 import { Timeline } from "./Sheets";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, go, navigate, post } from "../api";
 import { AddPackage } from "./AddPackage";
 import { plural } from "../format";
 import type { BoqLine, PackageRow } from "../types";
 import { key, type Entry, type Status } from "../../worker/register";
+import { NO_FILTERS, fromQuery, haystack, isZero, marked, parseSearch, shows as lineShows, toQuery, type Filters } from "../boq";
 
 export const fileUrl = (projectId: string, code: string, name: string, page?: number) =>
   `/api/projects/${projectId}/files/${code}/${encodeURIComponent(name)}${page ? `#page=${page}` : ""}`;
@@ -178,29 +179,42 @@ const STATUS: [Status, string, string][] = [
 
 export function Boq({ projectId }: { projectId: string }) {
   const { data, error } = useData<{ lines: BoqLine[]; note?: string; register?: Record<string, Entry>; graph?: boolean; earlier?: boolean }>(`/api/projects/${projectId}/boq`);
-  const [sheet, setSheet] = useState("");
-  const [find, setFind] = useState("");
-  const [only, setOnly] = useState<Status | "">("");
+  const [f, setF] = useState<Filters>(() => fromQuery(window.location.search));
+  const set = (change: Partial<Filters>) => setF((old) => ({ ...old, ...change }));
+  useEffect(() => {   // the filters stay in the address: a reload keeps them and a link sends them
+    window.history.replaceState(window.history.state, "", window.location.pathname + toQuery(f));
+  }, [f]);
   const lines = data?.lines ?? [];
-  const sheets = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const l of lines) counts.set(l.sheet, (counts.get(l.sheet) ?? 0) + 1);
-    return [...counts.entries()];
-  }, [lines]);
+  const entry = (l: BoqLine): Entry => data?.register?.[key(l)] ?? { status: "unread", forms: [] };
+  const hay = useMemo(() => new Map(lines.map((l) => [l, haystack(l, data?.register?.[key(l)] ?? { status: "unread", forms: [] })])), [data]);
+  const words = useMemo(() => parseSearch(f.q), [f.q]);
   if (error) return <p className="err" role="alert">{error}</p>;
   if (!data) return <span className="spinner" aria-label="Loading" />;
   if (data.note) return <p className="sheet-note">{data.note}</p>;
-  const entry = (l: BoqLine): Entry => data.register?.[key(l)] ?? { status: "unread", forms: [] };
-  const inSheet = lines.filter((l) => (!sheet || l.sheet === sheet) && (!find || `${l.nr ?? ""} ${l.text} ${l.producer ?? ""}`.toLowerCase().includes(find.toLowerCase())));
+  // Each choice lists only what the choices before it leave: file, then chapter, then section
+  const tally = (pick: (l: BoqLine) => string, pool: BoqLine[]) => {
+    const n = new Map<string, number>();
+    for (const l of pool) n.set(pick(l), (n.get(pick(l)) ?? 0) + 1);
+    return [...n.entries()].filter(([k]) => k);
+  };
+  const files = tally((l) => l.file, lines);
+  const inFile = lines.filter((l) => !f.file || l.file === f.file);
+  const sheets = tally((l) => l.sheet, inFile);
+  const sections = f.sheet ? tally((l) => l.section ?? "", inFile.filter((l) => l.sheet === f.sheet)) : [];
+  // the status counts follow every filter but the status itself, so a click shows what it will give
+  const beforeStatus = lines.filter((l) => lineShows(l, entry(l), { ...f, status: "" }, words, hay.get(l)));
   const counts = new Map<Status, number>();
-  for (const l of inSheet) counts.set(entry(l).status, (counts.get(entry(l).status) ?? 0) + 1);
-  const shown = inSheet.filter((l) => !only || entry(l).status === only);
+  for (const l of beforeStatus) counts.set(entry(l).status, (counts.get(entry(l).status) ?? 0) + 1);
+  const shown = beforeStatus.filter((l) => !f.status || entry(l).status === f.status);
+  const zeros = lines.filter(isZero).length;
+  const filtered = toQuery({ ...f, zero: false }) !== "";
   const statuses = STATUS.filter(([s]) => s !== "approved_before" || data.earlier);
+  const mark = (text: string) => marked(text, words.all).map((m, i) => m.hit ? <mark key={i}>{m.part}</mark> : m.part);
   return (
     <section className="sheet" aria-label="The BOQ">
       <div className="sheet-head">
         <span className="lab">The bill of quantities</span>
-        <span className="count">{plural(lines.length, "line", "lines")} in {plural(sheets.length, "chapter", "chapters")}; prices stay on the laptop</span>
+        <span className="count">{plural(lines.length, "line", "lines")} in {plural(tally((l) => `${l.file}|${l.sheet}`, lines).length, "chapter", "chapters")}; prices stay on the laptop</span>
       </div>
       <p className="sheet-note band">
         Each line shows whether a form covers it, and the answer that form got. RightFit finds the forms with fixed rules, no AI:
@@ -208,58 +222,82 @@ export function Boq({ projectId }: { projectId: string }) {
         A reviewer records a form's answer on its package; until then the line shows as submitted.
         {!data.graph && " This project's product lines come with the next import from the laptop."}
       </p>
-      <div className="chapters" role="group" aria-label="Chapters">
-        <button type="button" className={`chapter${sheet ? "" : " on"}`} onClick={() => setSheet("")}>All</button>
-        {sheets.map(([s, n]) => (
-          <button key={s} type="button" className={`chapter${sheet === s ? " on" : ""}`} onClick={() => setSheet(s)}>{s} <span>{n}</span></button>
-        ))}
+      <div className="filters boq-filters">
+        <input type="search" aria-label="Find a line" placeholder='Find: robinet dn50, "apa rece", -pvc' value={f.q} onChange={(e) => set({ q: e.target.value })} />
+        {files.length > 1 && (
+          <select aria-label="File" value={f.file} onChange={(e) => set({ file: e.target.value, sheet: "", section: "" })}>
+            <option value="">Every file</option>
+            {files.map(([k, n]) => <option key={k} value={k}>{k.replace(/\.xlsx?$/i, "")} ({n})</option>)}
+          </select>
+        )}
+        <select aria-label="Chapter" value={f.sheet} onChange={(e) => set({ sheet: e.target.value, section: "" })}>
+          <option value="">Every chapter</option>
+          {sheets.map(([k, n]) => <option key={k} value={k}>{k} ({n})</option>)}
+        </select>
+        {sections.length > 1 && (
+          <select aria-label="Section" value={f.section} onChange={(e) => set({ section: e.target.value })}>
+            <option value="">Every section</option>
+            {sections.map(([k, n]) => <option key={k} value={k}>{k} ({n})</option>)}
+          </select>
+        )}
+        {zeros > 0 && (
+          <label className="check" title="Lines with a quantity of 0: the execution design dropped them">
+            <input type="checkbox" checked={f.zero} onChange={(e) => set({ zero: e.target.checked })} /> Show lines with quantity 0 ({zeros})
+          </label>
+        )}
       </div>
       <div className="chapters reg-filters" role="group" aria-label="Where the lines stand">
-        <button type="button" className={`chapter${only ? "" : " on"}`} onClick={() => setOnly("")}>Every line<span>{inSheet.length}</span></button>
+        <button type="button" className={`chapter${f.status ? "" : " on"}`} onClick={() => set({ status: "" })}>Every line<span>{beforeStatus.length}</span></button>
         {statuses.map(([s, label, hint]) => (
-          <button key={s} type="button" className={`chapter reg-${s}${only === s ? " on" : ""}`} title={hint} aria-pressed={only === s}
-            onClick={() => setOnly(only === s ? "" : s)}><i className="reg-dot" aria-hidden="true" />{label}<span>{counts.get(s) ?? 0}</span></button>
+          <button key={s} type="button" className={`chapter reg-${s}${f.status === s ? " on" : ""}`} title={hint} aria-pressed={f.status === s}
+            onClick={() => set({ status: f.status === s ? "" : s })}><i className="reg-dot" aria-hidden="true" />{label}<span>{counts.get(s) ?? 0}</span></button>
         ))}
       </div>
-      <div className="filters">
-        <input type="search" aria-label="Find a line" placeholder="Find a line, a product or a code" value={find} onChange={(e) => setFind(e.target.value)} />
-      </div>
+      <p className="boq-shown" aria-live="polite">
+        {shown.length === lines.length ? `All ${lines.length} lines` : `${shown.length} of ${lines.length} lines`}
+        {(filtered || f.zero) && <button type="button" className="link" onClick={() => setF(NO_FILTERS)}>Clear the filters</button>}
+      </p>
       <div className="table-wrap">
         <table className="table reg-table">
           <thead><tr><th>Where it stands</th><th>Chapter</th><th>Row</th><th>No.</th><th>What the line asks</th><th>Unit</th><th>Quantity</th><th>Producer</th><th>Forms</th></tr></thead>
           <tbody>
-            {shown.map((l) => {
+            {shown.map((l, i) => {
               const e = entry(l);
               const [, label, hint] = STATUS.find(([s]) => s === e.status)!;
+              const prev = shown[i - 1];
+              const heading = l.section && (!prev || prev.section !== l.section || prev.sheet !== l.sheet || prev.file !== l.file);
               return (
-                <tr key={`${l.file}-${l.sheet}-${l.row}`} className={`reg-${e.status}`}>
-                  <td className="nowrap"><span className="reg-chip" title={hint}><i className="reg-dot" aria-hidden="true" />{label}</span></td>
-                  <td className="nowrap">{l.sheet}</td>
-                  <td>{l.row}</td>
-                  <td className="typed small">{l.nr ?? ""}</td>
-                  <td className="wrap">{l.text}</td>
-                  <td>{l.unit ?? ""}</td>
-                  <td className="typed small">{l.qty ?? ""}</td>
-                  <td>{l.producer ?? ""}</td>
-                  <td className="reg-forms">
-                    {e.forms.map((f) => {
-                      const name = <>{f.form}{f.answer ? <i className={`letter sm ${f.answer}`} aria-label={`answered ${f.answer}`}>{f.answer}</i> : <em> waiting</em>}</>;
-                      const path = f.code ? `/p/${projectId}/packages/${f.code}` : "";
-                      return (
-                        <span key={`${f.form}|${f.how}`} className={`reg-form${f.how === "might" ? " might" : ""}`}
-                          title={f.earlier ? "earlier project" : f.how === "might" ? "might cover it" : f.how === "read" ? "matched on the read package" : "covers it"}>
-                          {path ? <a href={path} onClick={go(path)}>{name}</a> : name}{f.earlier && <em> earlier project</em>}
-                        </span>
-                      );
-                    })}
-                  </td>
-                </tr>
+                <Fragment key={`${l.file}-${l.sheet}-${l.row}`}>
+                  {heading && <tr className="boq-section"><td colSpan={9}>{mark(l.section!)}</td></tr>}
+                  <tr className={`reg-${e.status}`}>
+                    <td className="nowrap"><span className="reg-chip" title={hint}><i className="reg-dot" aria-hidden="true" />{label}</span></td>
+                    <td className="nowrap">{l.sheet}</td>
+                    <td>{l.row}</td>
+                    <td className="typed small">{mark(String(l.nr ?? ""))}</td>
+                    <td className="wrap">{mark(l.text)}</td>
+                    <td>{l.unit ?? ""}</td>
+                    <td className="typed small">{l.qty ?? ""}</td>
+                    <td>{mark(l.producer ?? "")}</td>
+                    <td className="reg-forms">
+                      {e.forms.map((fm) => {
+                        const name = <>{fm.form}{fm.answer ? <i className={`letter sm ${fm.answer}`} aria-label={`answered ${fm.answer}`}>{fm.answer}</i> : <em> waiting</em>}</>;
+                        const path = fm.code ? `/p/${projectId}/packages/${fm.code}` : "";
+                        return (
+                          <span key={`${fm.form}|${fm.how}`} className={`reg-form${fm.how === "might" ? " might" : ""}`}
+                            title={fm.earlier ? "earlier project" : fm.how === "might" ? "might cover it" : fm.how === "read" ? "matched on the read package" : "covers it"}>
+                            {path ? <a href={path} onClick={go(path)}>{name}</a> : name}{fm.earlier && <em> earlier project</em>}
+                          </span>
+                        );
+                      })}
+                    </td>
+                  </tr>
+                </Fragment>
               );
             })}
           </tbody>
         </table>
       </div>
-      {!shown.length && <p className="empty">No line matches.</p>}
+      {!shown.length && <p className="empty">No line matches. {(filtered || f.zero) && <button type="button" className="link" onClick={() => setF(NO_FILTERS)}>Clear the filters</button>}</p>}
     </section>
   );
 }

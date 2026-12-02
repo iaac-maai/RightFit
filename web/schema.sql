@@ -124,6 +124,7 @@ create table if not exists boq_line (
   qty text,
   producer text,
   standards text,
+  section text,                      -- the heading the line sits under (migration 0009)
   primary key (project_id, file, sheet, row)
 );
 create index if not exists boq_line_sheet_idx on boq_line (project_id, sheet);

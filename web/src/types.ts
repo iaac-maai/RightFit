@@ -134,5 +134,5 @@ export interface ProjectRules {
 }
 export interface BoqLine {
   file: string; sheet: string; row: number; nr: string | null; text: string; unit: string | null; qty: string | number | null;
-  producer: string | null; standards: string | null;
+  producer: string | null; standards: string | null; section?: string | null;   // section: the heading the line sits under
 }

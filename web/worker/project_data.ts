@@ -250,7 +250,7 @@ async function pageImage(env: Env, projectId: string, code: string, no: string, 
 async function boq(env: Env, projectId: string, me: MemberRow) {
   if (!seesForms(me)) return json({ lines: [], note: "The BOQ reaches subcontractors once forms have their branch." });
   const { results } = await env.DB.prepare(
-    "SELECT file, sheet, row, nr, text, unit, qty, producer, standards FROM boq_line WHERE project_id = ? ORDER BY file, sheet, row",
+    "SELECT file, sheet, row, nr, text, unit, qty, producer, standards, section FROM boq_line WHERE project_id = ? ORDER BY file, sheet, row",
   ).bind(projectId).all<Line>();
   // The register (MAF-36c): the forms that reach each line and where it stands
   const [stored, answered, read] = await Promise.all([

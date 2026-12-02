@@ -673,6 +673,12 @@ main { min-width: 0; }
 .reg-form em { font-style: normal; color: var(--label); }
 .reg-form.might { opacity: .8; }
 .reg-filters { border-bottom: 0; padding-bottom: 0; }
+.boq-filters select { background: var(--sheet); border: 1.5px solid var(--rule); border-radius: 4px; padding: 6px 8px; max-width: 100%; }
+.boq-filters .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); }
+.boq-shown { display: flex; gap: 14px; align-items: baseline; padding: 8px 14px 10px; margin: 0; font-size: 13px; color: var(--label); }
+.reg-table tr.boq-section td { background: var(--pale); box-shadow: none; font-size: 12.5px; font-weight: 700; color: var(--ink-2); padding-top: 10px; }
+.reg-table mark { background: #FCE38A; color: inherit; border-radius: 2px; padding: 0 1px; }
+.boq-filters input[type="search"] { flex: 2; }
 .answered { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 0 0; margin-top: 10px; border-top: 1px solid var(--line-soft); }
 .answered .lab { flex-basis: 100%; }
 .answered .letter.sm { margin-right: 4px; vertical-align: middle; }

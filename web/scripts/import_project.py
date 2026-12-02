@@ -243,16 +243,16 @@ def main():
                 + ", ".join(sql(v) for v in (pid, p["id"], f.name, f.stat().st_size, page_count(f), fingerprint(f))) + ");")
             uploads.append((f"projects/{pid}/packages/{p['id']}/{f.name}", f))
 
-    # The BOQ lines, never the prices: read_boq takes only the text, unit, quantity, producer and standards
+    # The BOQ lines, never the prices: read_boq takes only the text, unit, quantity, producer, standards and section
     lines = 0
     for boq in boq_files(Path(project["boq"])):
         for ln in read_boq(boq):
             lines += 1
             statements.append(
-                "INSERT OR REPLACE INTO boq_line (project_id, file, sheet, row, nr, text, unit, qty, producer, standards) VALUES ("
+                "INSERT OR REPLACE INTO boq_line (project_id, file, sheet, row, nr, text, unit, qty, producer, standards, section) VALUES ("
                 + ", ".join(sql(v if v is None or isinstance(v, (int, float)) else str(v))
                             for v in (pid, ln["file"], ln["sheet"], ln["row"], ln["nr"], ln["text"], ln["unit"], ln["qty"],
-                                      ln["producer"], ln["standards"])) + ");")
+                                      ln["producer"], ln["standards"], ln["section"])) + ");")
     statements.append(
         f"INSERT INTO event (at, actor, project_id, action, detail) VALUES ({sql(now)}, NULL, {sql(pid)}, 'project.imported', "
         f"{sql(json.dumps({'packages': len(packages), 'files': len(uploads), 'boqLines': lines}))});")
