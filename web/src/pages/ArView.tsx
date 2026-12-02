@@ -140,6 +140,7 @@ export function ArView() {
         await import("@google/model-viewer"); // the viewer loads only on this page
         const scene = new THREE.Scene();
         scene.add(model(a, mode === "service"));
+        scene.updateMatrixWorld(true); // every part's place worked out before export: the iPhone file reads them from here
         const set = scene.children[0] as THREE.Group;
         const glb = (await new GLTFExporter().parseAsync(scene, { binary: true, animations: set.animations })) as ArrayBuffer;
         // iPhone: our own USDZ, with the motor's lift written into it (usdzMotion.ts)
