@@ -82,7 +82,7 @@
   .app .rf-verdict:nth-child(1) p:nth-of-type(2) { animation-delay: .35s; }
   .app .rf-verdict:nth-child(2) p:nth-of-type(1) { animation-delay: .55s; }
   .app .rf-verdict:nth-child(2) p:nth-of-type(2) { animation-delay: .75s; }
-  .app .rf-verdict .rf-mark { display: inline-block; animation: look-pop .45s var(--ease) both; animation-delay: inherit; }
+  .app .rf-verdict .rf-mark { animation: look-pop .45s var(--ease) both; animation-delay: inherit; }
 
   /* 6. a soft shimmer while data loads, instead of a turning ring */
   .app .spinner { display: block; width: 100%; max-width: 100%; height: 140px; border: 0; border-radius: 14px; animation: look-shimmer 1.3s linear infinite;
@@ -101,3 +101,19 @@
 @keyframes look-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 @keyframes look-flash { from { background-color: #e6e6ec; } to { background-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { .app .pill-glide { transition: none; } }
+
+/* ticks and crosses drawn as shapes, so they sit exactly in the middle of their circle or box whatever the font */
+.rf-mark.ok, .rf-mark.no, .mark.y { font-size: 0 !important; color: #fff; grid-template: 100% / 100%; }
+.rf-mark.ok::before, .rf-mark.no::before, .mark.y::before { content: ""; width: 58%; height: 58%; background: currentColor;
+  -webkit-mask: var(--glyph) center / contain no-repeat; mask: var(--glyph) center / contain no-repeat; }
+.rf-mark.ok, .mark.y { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.5 12.5l5 5L19.5 7' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.rf-mark.no { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6l12 12M18 6L6 18' fill='none' stroke='%23000' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.rf-mark.no::before { width: 50%; height: 50%; }
+.rf-mark.q { line-height: 1; }
+
+/* why a candidate was not chosen, as a coloured pill: red for the building not served, amber for not fitting */
+.rf-others li .rf-why { display: inline-flex; align-items: center; margin: 0; padding: 2px 9px; border: 0; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.rf-others li .rf-why.cater { background: #fbe9e6; color: #b3321f; }
+.rf-others li .rf-why.fit { background: #fbf0dc; color: #8a5a07; }
+.rf-others li .rf-why.unknown { background: #ececf0; color: #55605a; }
+.rf-others li .rf-why.larger { background: #e3f1e8; color: #23683f; }
