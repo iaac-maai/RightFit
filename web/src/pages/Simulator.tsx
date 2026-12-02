@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { pumpsInPlan, short, type Box, type Pt, type RFSet, type RightFit as RF } from "../rightfit";
+import { pumpSet } from "../pumpModel";
+import { short, type Box, type Pt, type RFSet, type RightFit as RF } from "../rightfit";
 
 const SNAP = 50; // mm: the set moves in 50 mm steps, as the smallest room's walls do
 const M = 0.001; // mm to metres in the scene
@@ -140,21 +141,23 @@ export default function Simulator({ rf, s }: { rf: RF; s: RFSet }) {
     // the pump set: its body, its pumps as cylinders, its service space as see-through boxes
     const set = new THREE.Group();
     const bodyMat = new THREE.MeshStandardMaterial({ color: GREEN, roughness: .5 });
+    const edgeBody = new THREE.LineBasicMaterial({ color: GREEN });
     const [bx0, by0, bx1, by1, bz0, bz1] = start.shape.body;
+    // the set as one would recognise it (pumpModel.ts), its front towards the room's front (plan y, the scene's -z),
+    // on a floor plate and inside an outline of its box, both in the colour of the quick look
     const bodyGeo = new THREE.BoxGeometry((bx1 - bx0) * M, (bz1 - bz0) * M, (by1 - by0) * M);
-    const body = new THREE.Mesh(bodyGeo, bodyMat);
-    body.position.set((bx0 + bx1) / 2 * M, (bz0 + bz1) / 2 * M, -(by0 + by1) / 2 * M);
-    body.castShadow = true;
-    const bodyEdge = new THREE.LineSegments(new THREE.EdgesGeometry(bodyGeo), new THREE.LineBasicMaterial({ color: 0x14432a }));
-    bodyEdge.position.copy(body.position);
-    set.add(body, bodyEdge);
-    // the pumps' motors, as discs on top of the set, at their places along it
-    const pumpMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .35, metalness: .2 });
-    for (const c of pumpsInPlan([bx0, by0, bx1, by1, bz0, bz1], s.set.pumps)) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(c.r * M, c.r * M, 30 * M, 28), pumpMat);
-      p.position.set(c.cx * M, (bz1 + 15) * M, -c.cy * M);
-      set.add(p);
-    }
+    const centre = new THREE.Vector3((bx0 + bx1) / 2 * M, (bz0 + bz1) / 2 * M, -(by0 + by1) / 2 * M);
+    const real = pumpSet((bx1 - bx0) * M, (by1 - by0) * M, (bz1 - bz0) * M, s.set.pumps ?? 2);
+    real.rotation.y = Math.PI;
+    real.position.set(centre.x, bz0 * M, centre.z);
+    set.add(real);
+    const plate = new THREE.Mesh(new THREE.BoxGeometry((bx1 - bx0) * M, 0.01, (by1 - by0) * M), bodyMat);
+    plate.position.set(centre.x, bz0 * M + 0.005, centre.z);
+    const hit = new THREE.Mesh(bodyGeo, new THREE.MeshBasicMaterial({ visible: false })); // what the mouse grabs
+    hit.position.copy(centre);
+    const bodyEdge = new THREE.LineSegments(new THREE.EdgesGeometry(bodyGeo), edgeBody);
+    bodyEdge.position.copy(centre);
+    set.add(plate, hit, bodyEdge);
     const zoneMat = new THREE.MeshBasicMaterial({ color: ZONE_OK, transparent: true, opacity: .14, depthWrite: false });
     const edgeMat = new THREE.LineBasicMaterial({ color: ZONE_OK });
     for (const [, z] of start.shape.zones) {
@@ -170,6 +173,7 @@ export default function Simulator({ rf, s }: { rf: RF; s: RFSet }) {
       set.position.set(p[0] * M, 0, -p[1] * M);
       set.rotation.y = (turns * Math.PI) / 2;
       bodyMat.color.setHex(good ? GREEN : RED);
+      edgeBody.color.setHex(good ? GREEN : RED);
       zoneMat.color.setHex(good ? ZONE_OK : RED);
       edgeMat.color.setHex(good ? ZONE_OK : RED);
     };
