@@ -3,6 +3,7 @@
 // check that ran in Revit; this page only draws them.
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { FitWorkspace } from "./FitWorkspace";
 import { BeforeAfter, ClashModel, FloorSplit, OptionsBoard } from "./RightFitViews";
 import {
   chain, doorDrawing, extents, iso, isoBounds, isoBox, kw, m2, mm, planBounds, pumpsInPlan, schedule, setParts, short, toPlan,
@@ -100,6 +101,8 @@ export function RightFitView({ rf, at, onPreview, onPlace, revit, onRevitOk }: {
           <li><i className="lg-free" />floor given back</li>
         </ul>
       </header>
+
+      <FitWorkspace rf={rf} onPreview={onPreview} onPlace={onPlace} busy={Boolean(revit && !revit.final)} />
 
       <Verdicts rf={rf} />
 

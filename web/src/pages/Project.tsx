@@ -1,6 +1,6 @@
 // One project: the team drawn as the chain of who brought in whom, and inviting the next people
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ProjectMap } from "./FloorPlan";
+import { OverviewTop } from "./Overview";
 import { REVIEWERS, ROLES, ROLE_LABEL, ROLE_NOTE, mayUseProducts, type Role } from "../../worker/roles";
 import { ApiError, api, go, post } from "../api";
 import { aRole, country, day, daysLeft, plural } from "../format";
@@ -105,13 +105,14 @@ export function Project({ id, view, code, step, onLoaded }: {
 
       {(
         <nav className="tabs" aria-label="The project">
-          {([["team", "Team", `/p/${id}`], ["packages", `Packages (${project.packages})`, `/p/${id}/packages`],
-             ["boq", `BOQ (${project.boqLines} lines)`, `/p/${id}/boq`], ["rules", "Rules", `/p/${id}/rules`],
-             ["booster", "Booster sizing", `/p/${id}/booster`], ["fitcheck", "Fit check", `/p/${id}/fitcheck`],
-             ["products", "Product lines", `/p/${id}/products`], ["scores", "Scoreboard", `/p/${id}/scores`]] as const)
-            .filter(([key]) => (key !== "products" || mayUseProducts(me.role)) && ((key !== "fitcheck" && key !== "scores") || seesAll)).map(([key, label, path]) => (
-            <a key={key} href={path} onClick={go(path)} aria-current={view === key || (key === "packages" && view === "package") ? "page" : undefined}>{label}</a>
+          {/* the four main tabs: what RightFit does (check forms, check fit); the rest is in Library */}
+          {([["team", "Overview", `/p/${id}`], ["packages", `Packages (${project.packages})`, `/p/${id}/packages`],
+             ["fitcheck", "Fit check", `/p/${id}/fitcheck`], ["boq", `BOQ (${project.boqLines} lines)`, `/p/${id}/boq`]] as const)
+            .filter(([key]) => key !== "fitcheck" || seesAll).map(([key, label, path]) => (
+            <a key={key} href={path} onClick={go(path)} aria-current={view === key || (key === "packages" && view === "package") || (key === "team" && view === "scores") ? "page" : undefined}>{label}</a>
           ))}
+          <LibraryMenu items={([["rules", "Rules", `/p/${id}/rules`], ["products", "Product lines", `/p/${id}/products`],
+            ["booster", "Booster sizing", `/p/${id}/booster`]] as const).filter(([key]) => key !== "products" || mayUseProducts(me.role))} view={view} />
           {Boolean(project.locked) && <span className="lock-note">Locked: opened with the team password</span>}
         </nav>
       )}
@@ -125,7 +126,7 @@ export function Project({ id, view, code, step, onLoaded }: {
       {view === "fitcheck" && <FitCheck projectId={id} />}
       {view === "scores" && <Scores projectId={id} />}
 
-      {view === "team" && seesAll && <ProjectMap projectId={id} />}
+      {view === "team" && <OverviewTop projectId={id} boqLines={project.boqLines} seesAll={seesAll} />}
       {view === "team" && <div className="project-grid">
         <section className="sheet team" aria-label="The team">
           <div className="sheet-head">
@@ -160,6 +161,8 @@ export function Project({ id, view, code, step, onLoaded }: {
           </section>
         </aside>
       </div>}
+
+      {view === "team" && seesAll && <Scores projectId={id} />}
 
       <InviteDialog project={project} me={me} mayInvite={mayInvite} preset={inviting} onClose={() => setInviting(null)} onCreated={() => void load()} />
       <EditDialog project={project} person={editing} mine={editing?.id === me.id} consultant={mayRemove} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />
@@ -433,4 +436,32 @@ async function shrink(file: File): Promise<Blob> {
   canvas.width = S; canvas.height = S;
   canvas.getContext("2d")!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, S, S);
   return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("no photo"))), "image/jpeg", 0.85));
+}
+
+// Library: the pages you look things up in, kept out of the main tabs so the work stays clear
+function LibraryMenu({ items, view }: { items: readonly (readonly [string, string, string])[]; view: string }) {
+  const [open, setOpen] = useState(false);
+  const here = items.find(([key]) => key === view);
+  useEffect(() => {
+    if (!open) return;
+    const shut = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest(".tab-library")) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("click", shut); document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("click", shut); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  return (
+    <span className="tab-library">
+      <a href={here ? here[2] : items[0][2]} aria-current={here ? "page" : undefined} aria-expanded={open} aria-haspopup="menu"
+        onClick={(e) => { e.preventDefault(); setOpen((o) => !o); }}>
+        {here ? `Library · ${here[1]}` : "Library"} <span aria-hidden="true">▾</span>
+      </a>
+      {open && (
+        <span className="tab-menu" role="menu">
+          {items.map(([key, label, path]) => (
+            <a key={key} role="menuitem" href={path} aria-checked={key === view} onClick={(e) => { setOpen(false); go(path)(e); }}>{label}</a>
+          ))}
+        </span>
+      )}
+    </span>
+  );
 }

@@ -57,65 +57,111 @@ export function TeamLock({ name, onUnlocked }: { name: string; onUnlocked: () =>
   );
 }
 
+type Show = "all" | "waiting" | "unread" | "answered";
+const SHOW: [Show, string][] = [["all", "All"], ["waiting", "Waiting for an answer"], ["unread", "Not read"], ["answered", "Answered"]];
+const shows = (p: PackageRow, s: Show) => s === "all" || (s === "waiting" ? Boolean(p.letter && !p.answer) : s === "unread" ? !p.letter : Boolean(p.answer));
+
 export function Packages({ projectId }: { projectId: string }) {
   const { data, error } = useData<{ packages: PackageRow[]; note?: string; mayAdd?: boolean }>(`/api/projects/${projectId}/packages`);
   const [adding, setAdding] = useState(false);
   const [discipline, setDiscipline] = useState("");
+  const [show, setShow] = useState<Show>("all");
   const [find, setFind] = useState("");
+  const [picked, setPicked] = useState("");
   const all = data?.packages ?? [];
-  const disciplines = useMemo(() => [...new Set(all.map((p) => p.discipline).filter(Boolean))].sort(), [all]);
-  const shown = all.filter((p) => (!discipline || p.discipline === discipline)
+  const disciplines = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const p of all) if (p.discipline) n.set(p.discipline, (n.get(p.discipline) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  }, [all]);
+  const shown = all.filter((p) => shows(p, show) && (!discipline || p.discipline === discipline)
     && (!find || `${p.formNo} ${p.code} ${p.items.join(" ")}`.toLowerCase().includes(find.toLowerCase())));
   if (error) return <p className="err" role="alert">{error}</p>;
   if (!data) return <span className="spinner" aria-label="Loading" />;
   if (data.note) return <p className="sheet-note">{data.note}</p>;
   const read = all.filter((p) => p.letter);
+  const on = all.find((p) => p.code === picked) ?? shown.find((p) => p.letter) ?? shown[0];
   return (
-    <section className="sheet" aria-label="Packages">
-      <div className="sheet-head">
-        <span className="lab">The project's packages</span>
-        <span className="count">{plural(all.length, "package", "packages")}, {read.length} read by RightFit</span>
-        {data.mayAdd && <button type="button" className="btn p small" onClick={() => setAdding(true)}>Add a package</button>}
+    <>
+      <div className="pk-bar">
+        <span className="pk-seg" role="tablist" aria-label="Which packages">
+          {SHOW.map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={show === k} onClick={() => setShow(k)}>{label} · {all.filter((p) => shows(p, k)).length}</button>
+          ))}
+        </span>
+        <span className="pk-chips" aria-label="Discipline">
+          {disciplines.map(([d, n]) => (
+            <button key={d} type="button" aria-pressed={discipline === d} onClick={() => setDiscipline(discipline === d ? "" : d)}>{d} {n}</button>
+          ))}
+        </span>
+        <input type="search" className="pk-find" aria-label="Find a form or a product" placeholder="Find a form or a product" value={find} onChange={(e) => setFind(e.target.value)} />
+        {data.mayAdd && <button type="button" className="btn p" onClick={() => setAdding(true)}>+ Add a package</button>}
       </div>
-      {all.some((p) => !p.letter) && (
-        <p className="sheet-note band">A package waits to be read until RightFit's reader has been through it: the AI reads every value with its page, then the checks run and the review appears here. For now the reader runs on the team's laptop.</p>
-      )}
       <AddPackage projectId={projectId} open={adding} onClose={() => setAdding(false)}
         onDone={(code) => { setAdding(false); navigate(`/p/${projectId}/packages/${code}`); }} />
+
+      <div className="pk-main">
+        <section className="sheet" aria-label="Packages">
+          <div className="sheet-head">
+            <span className="lab">The project's packages</span>
+            <span className="count">{plural(all.length, "package", "packages")}, {read.length} read by RightFit</span>
+          </div>
+          {all.some((p) => !p.letter) && (
+            <p className="sheet-note band">A package waits to be read until RightFit's reader has been through it: the AI reads every value with its page, then the checks run and the review appears here. For now the reader runs on the team's laptop.</p>
+          )}
+          <div className="table-wrap">
+            <table className="table pk-table">
+              <thead><tr><th>Form</th><th>Rev</th><th>Products</th><th>Discipline</th><th>Pages</th><th>RightFit's draft</th></tr></thead>
+              <tbody>
+                {shown.map((p) => {
+                  const path = `/p/${projectId}/packages/${p.code}`;
+                  return (
+                    <tr key={p.code} aria-selected={on?.code === p.code} onClick={() => setPicked(p.code)}>
+                      <td><a className="typed" href={path} onClick={go(path)}>{p.formNo}</a></td>
+                      <td>{p.revision}</td>
+                      <td className="wrap">{p.items.join(", ")}</td>
+                      <td>{p.discipline || "—"}</td>
+                      <td>{p.pages ?? "—"}</td>
+                      <td>{p.answer ? <span className={`pk-pill ans-${p.answer}`}>Answered {p.answer}</span>
+                        : p.letter ? <span className={`pk-pill draft-${p.letter}`}>Draft {p.letter}</span>
+                        : <span className="pk-pill none">Not read yet</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {!shown.length && <p className="empty">No package matches.</p>}
+        </section>
+        {on && <PackagePanel projectId={projectId} p={on} />}
+      </div>
       <Timeline projectId={projectId} rows={all} />
-      <div className="filters">
-        <select aria-label="Discipline" value={discipline} onChange={(e) => setDiscipline(e.target.value)}>
-          <option value="">All disciplines</option>
-          {disciplines.map((d) => <option key={d} value={d}>{d}</option>)}
-        </select>
-        <input type="search" aria-label="Find a form or a product" placeholder="Find a form or a product" value={find} onChange={(e) => setFind(e.target.value)} />
+    </>
+  );
+}
+
+// The package picked in the table: its size, where it stands, and the way into its review
+function PackagePanel({ projectId, p }: { projectId: string; p: PackageRow }) {
+  const path = `/p/${projectId}/packages/${p.code}`;
+  const steps: [string, boolean][] = [
+    ["Added to the project", true],
+    [p.letter ? `Read by RightFit · draft ${p.letter}${p.label ? `, ${p.label}` : ""}` : "Waiting to be read by RightFit", Boolean(p.letter)],
+    [p.answer ? `Reviewer's answer · ${p.answer}` : "Reviewer's answer · waiting", Boolean(p.answer)],
+  ];
+  return (
+    <aside className="pk-panel" aria-label={`Package ${p.formNo}`}>
+      <header>
+        {p.letter ? <i className={`letter sm ${p.answer ?? p.letter}`}>{p.answer ?? p.letter}</i> : <i className="pk-dash">–</i>}
+        <div><b>{p.formNo}</b> <span>rev {p.revision}{p.discipline ? ` · ${p.discipline}` : ""}</span><p>{p.items.join(", ")}</p></div>
+      </header>
+      <div className="pk-nums">
+        <span><b>{p.pages ?? "—"}</b>pages</span>
+        <span><b>{p.files}</b>files</span>
+        <span><b>{p.letter ? p.problems ?? 0 : "—"}</b>problems</span>
       </div>
-      <div className="table-wrap">
-        <table className="table">
-          <thead><tr><th>Form</th><th>Rev</th><th>Products</th><th>Discipline</th><th>Files</th><th>Pages</th><th>RightFit's draft</th></tr></thead>
-          <tbody>
-            {shown.map((p) => {
-              const path = `/p/${projectId}/packages/${p.code}`;
-              return (
-                <tr key={p.code}>
-                  <td><a className="typed" href={path} onClick={go(path)}>{p.formNo}</a></td>
-                  <td>{p.revision}</td>
-                  <td className="wrap">{p.items.join(", ")}</td>
-                  <td>{p.discipline || "—"}</td>
-                  <td>{p.files}</td>
-                  <td>{p.pages ?? "—"}</td>
-                  <td className="draft">
-                    <Letter letter={p.letter} />
-                    {p.letter && <span className="meta">{p.label}; {plural(p.problems ?? 0, "problem", "problems")}, {plural(p.questions ?? 0, "question", "questions")}</span>}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-      {!shown.length && <p className="empty">No package matches.</p>}
-    </section>
+      <ol className="pk-steps">{steps.map(([t, done]) => <li key={t} className={done ? "done" : ""}>{t}</li>)}</ol>
+      <a className="btn p wide" href={path} onClick={go(path)}>{p.letter ? "Open the review" : "Open the package"}</a>
+    </aside>
   );
 }
 
