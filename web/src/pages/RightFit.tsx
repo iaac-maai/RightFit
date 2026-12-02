@@ -175,7 +175,7 @@ export function RightFitView({ rf, at, onPreview, onPlace, revit, onRevitOk }: {
             <li key={i} title={clean(o.why)}>
               <i style={{ background: o.served && o.fits ? COL.pass : !o.served && o.why.startsWith("not known") ? COL.unclear : !o.served ? COL.FAIL : COL.flag }} />
               {short(o.label)}
-              <span className="rf-why">{whyShort(o)}</span>
+              <span className={`rf-why ${o.served && o.fits ? "larger" : !o.served ? (o.why.startsWith("not known") ? "unknown" : "cater") : "fit"}`}>{whyShort(o)}</span>
             </li>
           ))}
         </ul>
