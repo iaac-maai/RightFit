@@ -1,8 +1,9 @@
 // The project's floor plan (spec/features/floor_plan.md): the whole floor from the project's own drawing, the fit
 // check's room lit up in it, and the set from the latest check drawn in its place. It is drawn on the project page, as a
 // map whose room opens the Fit check; on the Fit check page the consultant or the designer adds or replaces it.
+import { zoomInto } from "../motion";
 import { useEffect, useState, type ChangeEvent } from "react";
-import { api, go } from "../api";
+import { api, navigate } from "../api";
 import { day } from "../format";
 import { short, type Box, type RFSet, type RightFit as RF } from "../rightfit";
 import { planShift, sizeGap, type FloorPlan } from "../../worker/plan_rules";
@@ -120,6 +121,11 @@ export function FloorDrawing({ plan, rf, compact = false, href }: { plan: FloorP
   const tag = { x: X(rX) + (compact ? 2000 : 2600), y: Y(rY) - (compact ? 1400 : 2600) };
   const line2 = s ? `${rf!.room.area_m2.toFixed(2)} m² · ${short(s.label)} · ${verdictOf(s)}` : `${plan.room.use ?? ""}`;
   const pts = room.map(([a, b]) => `${X(a)},${Y(b)}`).join(" ");
+  // the box the plan zooms into when the room is clicked: the room with a margin of half its size
+  const rx = room.map(([a]) => X(a)), ry = room.map(([, b]) => Y(b));
+  const [bx0, bx1, by0, by1] = [Math.min(...rx), Math.max(...rx), Math.min(...ry), Math.max(...ry)];
+  const pad = Math.max(bx1 - bx0, by1 - by0) * 0.5;
+  const roomBox: [number, number, number, number] = [bx0 - pad, by0 - pad, bx1 - bx0 + 2 * pad, by1 - by0 + 2 * pad];
   const roomShape = (
     <>
       <polygon points={pts} className="fl-room" />
@@ -132,7 +138,7 @@ export function FloorDrawing({ plan, rf, compact = false, href }: { plan: FloorP
         <pattern id="rf-room-hatch" width={300} height={300} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="300" stroke="#2a9d9a" strokeWidth={60} opacity=".35" /></pattern>
       </defs>
       <path d={path(plan.door)} className="fl-door" />
-      {href ? <a href={href} onClick={go(href)} className="fl-link"><title>Open the Fit check</title>{roomShape}</a> : roomShape}
+      {href ? <a href={href} onClick={(e) => { if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); zoomInto(e.currentTarget.closest("svg"), roomBox, () => navigate(href)); }} className="fl-link"><title>Open the Fit check</title>{roomShape}</a> : roomShape}
       {s && fits && s.zones.filter(([w]) => w !== "above the motors").map(([w, z], i) => <rect key={i} {...box(z)} className="fl-zone"><title>{w}</title></rect>)}
       {s && fits && <rect {...box(s.body)} fill={colourOf(s)} />}
       <path d={path(plan.wall)} className="fl-wall" />
