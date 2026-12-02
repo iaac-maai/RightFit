@@ -42,3 +42,9 @@ def test_an_answer_with_a_quote_not_on_its_page_is_refused_whole(package):
 def test_the_prompt_gives_every_page_and_marks_a_scan():
     text = rp.prompt_text({"form_no": "IS 001"}, {"a.pdf": ["one", " "]})
     assert "=== FILE: a.pdf (2 pages) ===" in text and "--- page 2 ---\n(no text on this page: a scan)" in text
+
+
+def test_revision_and_date_as_other_forms_write_them():
+    from ingest.maf_form import _date, _revision
+    assert [_revision(t) for t in ("0", "00", "REV00", "REV 02")] == [0, 0, 0, 2]
+    assert _date("20/5/2026") == _date("20.05.2026") == "2026-05-20"

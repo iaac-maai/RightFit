@@ -39,6 +39,19 @@ def _find(sheet, label, col=None):
     raise ValueError(f"label not found on the form: {label}")
 
 
+def _revision(text):
+    """The revision number, written 0, 00 or REV00."""
+    found = re.search(r"\d+", text)
+    if not found:
+        raise ValueError(f"no revision number in {text!r}")
+    return int(found.group())
+
+
+def _date(text):
+    """The form's date, written 16.03.2026 or 20/5/2026."""
+    return datetime.strptime(text.replace("/", "."), "%d.%m.%Y").date().isoformat()
+
+
 def read_form(path):
     sheet = xlrd.open_workbook(path).sheet_by_index(0)
 
@@ -48,8 +61,8 @@ def read_form(path):
 
     form = {
         "form_no": right_of("Formular Nr"),
-        "revision": int(right_of("Revizia Nr")),
-        "date": datetime.strptime(right_of("Data"), "%d.%m.%Y").date().isoformat(),
+        "revision": _revision(right_of("Revizia Nr")),
+        "date": _date(right_of("Data")),
         "discipline": right_of("Disciplina"),
         "works_group": right_of("Grupa Lucrari"),
     }
