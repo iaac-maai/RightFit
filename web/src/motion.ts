@@ -6,7 +6,7 @@ const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 //    Each bar gets one moving pill (.pill-glide); the open link keeps its look until the pill is placed.
 function placePills() {
   document.querySelectorAll<HTMLElement>(".app .tabs, .app .rail-links").forEach((bar) => {
-    const on = bar.querySelector<HTMLElement>('a[aria-current="page"]');
+    const on = bar.querySelector<HTMLElement>('a[aria-current="page"]:not(.tab-menu a)');
     let pill = bar.querySelector<HTMLElement>(":scope > .pill-glide");
     if (!on) { if (pill) pill.style.opacity = "0"; return; }
     if (!pill) {
@@ -16,7 +16,10 @@ function placePills() {
       bar.prepend(pill);
       pill.style.transition = "none";
     }
-    const x = on.offsetLeft, w = on.offsetWidth, h = on.offsetHeight, y = on.offsetTop;
+    // measured against the bar itself, so a tab inside a wrapper (Library) is placed right too
+    const r = on.getBoundingClientRect(), b = bar.getBoundingClientRect();
+    const x = Math.round(r.left - b.left + bar.scrollLeft - bar.clientLeft), y = Math.round(r.top - b.top - bar.clientTop);
+    const w = Math.round(r.width), h = Math.round(r.height);
     if (pill.dataset.x === String(x) && pill.dataset.w === String(w)) return;
     pill.dataset.x = String(x); pill.dataset.w = String(w);
     Object.assign(pill.style, { opacity: "1", width: `${w}px`, height: `${h}px`, transform: `translate(${x}px, ${y}px)` });
