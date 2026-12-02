@@ -32,7 +32,37 @@ function model(a: ArSet) {
   if (a.s) { box(a.s * m, H, W, -L / 2 - a.s * m / 2, H / 2, 0, zone); box(a.s * m, H, W, L / 2 + a.s * m / 2, H / 2, 0, zone); }
   if (a.b) box(L, H, a.b * m, 0, H / 2, -W / 2 - a.b * m / 2, zone);
   if (a.t) box(L, a.t * m, W, 0, H + a.t * m / 2, 0, zone);
+  // the footprint on the floor: a mat under the set and its service space, the set's own footprint darker, and the two
+  // areas written on the floor in front of it
+  const fx = L + 2 * a.s * m, fz = W + (a.f + a.b) * m, cz = ((a.f - a.b) * m) / 2;
+  const flat = (w: number, d: number, x: number, z: number, y: number, mt: THREE.Material) => {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mt); p.rotation.x = -Math.PI / 2; p.position.set(x, y, z); g.add(p); return p;
+  };
+  flat(fx, fz, 0, cz, 0.002, mat(0x2f7d4f, .28));
+  flat(L, W, 0, 0, 0.003, mat(0x2f7d4f, .55));
+  const rim = mat(0x2f7d4f), t = 0.012;
+  box(fx, 0.004, t, 0, 0.004, cz + fz / 2, rim); box(fx, 0.004, t, 0, 0.004, cz - fz / 2, rim);
+  box(t, 0.004, fz, fx / 2, 0.004, cz, rim); box(t, 0.004, fz, -fx / 2, 0.004, cz, rim);
+  const lw = Math.max(0.6, Math.min(fx, 1.4)), lh = lw / 4;
+  const label = new THREE.Mesh(new THREE.PlaneGeometry(lw, lh), new THREE.MeshBasicMaterial({ map: areaLabel(a), transparent: true }));
+  label.rotation.x = -Math.PI / 2; label.position.set(0, 0.004, cz + fz / 2 + 0.04 + lh / 2);
+  g.add(label);
   return g;
+}
+
+// the areas, written on a picture that lies on the floor: with the service space, and the set alone
+export const areas = (a: ArSet) => ({ all: ((a.L + 2 * a.s) * (a.W + a.f + a.b)) / 1e6, set: (a.L * a.W) / 1e6 });
+function areaLabel(a: ArSet) {
+  const c = document.createElement("canvas"); c.width = 1024; c.height = 256;
+  const x = c.getContext("2d")!;
+  x.fillStyle = "rgba(255,255,255,0.92)"; x.beginPath(); x.roundRect(8, 8, 1008, 240, 40); x.fill();
+  x.fillStyle = "#14432a"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.font = "700 92px -apple-system, Helvetica, Arial, sans-serif";
+  x.fillText(`${areas(a).all.toFixed(2)} m²`, 512, 100);
+  x.fillStyle = "#3d4a42"; x.font = "500 46px -apple-system, Helvetica, Arial, sans-serif";
+  x.fillText(`with its service space · the set alone ${areas(a).set.toFixed(2)} m²`, 512, 188);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
 }
 
 export function ArView() {
@@ -69,13 +99,14 @@ export function ArView() {
   return (
     <main className="ar-page">
       <header><span className="brand-tag">RightFit · AR</span><h1>{a.n}</h1>
-        <p>{a.L} × {a.W} × {a.H} mm · {a.p} pumps · service space {a.f} mm in front, {a.s} mm at the sides{a.b ? `, ${a.b} mm behind` : ""}{a.t ? `, ${a.t} mm above` : ""}</p></header>
+        <p>{a.L} × {a.W} × {a.H} mm · {a.p} pumps · service space {a.f} mm in front, {a.s} mm at the sides{a.b ? `, ${a.b} mm behind` : ""}{a.t ? `, ${a.t} mm above` : ""}</p>
+        <p className="ar-area"><b>{areas(a).all.toFixed(2)} m²</b> of floor with its service space · the set alone {areas(a).set.toFixed(2)} m²</p></header>
       <div className="ar-host">
         <div ref={host} className="ar-mount" />
         {state === "making" && <span className="spinner ar-wait" aria-label="Making the model" />}
       </div>
       {state === "failed" && <p className="err">This browser could not make the 3D model.</p>}
-      <p className="ar-note">On a phone, tap <b>See it in your room</b> and point the camera at the floor: the set stands there at its real size, with the space a technician needs around it in see-through blue. Pumps are drawn as a schematic at the set's real size. Whether it fits a room is the Fit check's answer, not this view's.</p>
+      <p className="ar-note">On a phone, tap <b>See it in your room</b> and point the camera at the floor: the set stands there at its real size, with the space a technician needs around it in see-through blue and the floor it takes marked in green. Pumps are drawn as a schematic at the set's real size. Whether it fits a room is the Fit check's answer, not this view's.</p>
     </main>
   );
 }

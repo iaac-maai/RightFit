@@ -353,3 +353,5 @@
 .sim-grid .fw-stage-bar .btn.small { margin-left: auto; }
 .ar-mount { position: absolute; inset: 0; }
 .ar-wait { position: absolute; }
+.ar-area { font-size: 14px; color: var(--ink-2); margin-top: 4px; }
+.ar-area b { color: #14432a; font-size: 16px; }
