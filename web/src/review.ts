@@ -121,3 +121,10 @@ export const confirmedValues = (v: PackageReview) => csv([["item", "value", "rea
   ...v.items.flatMap((i) => i.values.filter((x) => x.status === "verified").map((x) => [`${i.name} (${i.model})`, x.what, x.value, x.unit, x.source, x.page]))]);
 export const notAProblem = (v: PackageReview) => csv([["check", "about", "why"],
   ...v.results.filter((r) => r.dismissed).map((r) => [r.check, r.product || r.doc || "package", r.dismissed])]);
+
+// Whether a row's text has every word typed in a search box, in any order, ignoring case and Romanian accents
+const plainText = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+export function matches(find: string, ...text: (string | undefined | null)[]) {
+  const all = plainText(text.filter(Boolean).join(" "));
+  return plainText(find).split(/\s+/).filter(Boolean).every((w) => all.includes(w));
+}

@@ -1,7 +1,7 @@
 // Tests for how a package's review is arranged on the page. Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { csv, groups, notAProblem, passed, placeOf, readingPages, why } from "./review.ts";
+import { csv, groups, matches, notAProblem, passed, placeOf, readingPages, why } from "./review.ts";
 import type { CheckResult, PackageReview } from "./types.ts";
 
 // A made-up package: one pump, one data sheet, a problem, a question, a finding marked not a problem, a pass
@@ -58,4 +58,13 @@ test("a problem opens the page its reading came from", () => {
 test("the downloads write what a spreadsheet reads back, commas and quotes included", () => {
   assert.equal(csv([["a", "b, c"], ['say "x"', null]]), 'a,"b, c"\n"say ""x""",\n');
   assert.equal(notAProblem(view), "check,about,why\nV1,Pump (X1),agreed on site\n");
+});
+
+test("a search finds a row by every word typed, in any order, without accents", () => {
+  assert.ok(matches("", "anything"));
+  assert.ok(matches("pump 16", "Pumps: the pressure is at least 16 bar"));
+  assert.ok(matches("presiune", "Presiune nominală"));
+  assert.ok(matches("nominala", "Presiune nominală"));
+  assert.ok(!matches("pump 25", "Pumps: the pressure is at least 16 bar"));
+  assert.ok(matches("ecodesign", undefined, "Regulation 547/2012 (ecodesign)"));
 });

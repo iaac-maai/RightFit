@@ -357,3 +357,4 @@
 .ar-area b { color: #14432a; font-size: 16px; }
 .ar-modes { justify-self: start; background: rgba(118, 118, 128, .12); }
 .ar-modes button { padding: 9px 16px; font-size: 14px; }
+.rules-find { display: block; width: 100%; max-width: 520px; margin: 10px 0 14px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: inherit; }
