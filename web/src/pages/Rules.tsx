@@ -5,6 +5,7 @@
 import { useState, type FormEvent } from "react";
 import { post } from "../api";
 import { country } from "../format";
+import { matches } from "../review";
 import type { ConsultantRule, LawRule, ProjectRules } from "../types";
 import { useData } from "./ProjectData";
 
@@ -49,6 +50,7 @@ export function Rules({ projectId }: { projectId: string }) {
   const [edited, setEdited] = useState<ProjectRules | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const [find, setFind] = useState("");
   if (error) return <p className="err" role="alert">{error}</p>;
   if (!data) return <span className="spinner" aria-label="Loading" />;
   const r = edited ?? data;
@@ -69,6 +71,14 @@ export function Rules({ projectId }: { projectId: string }) {
   const tally = new Map<string, number>();
   r.law.forEach((x) => tally.set(x.status, (tally.get(x.status) ?? 0) + 1));
   const blocking = r.checklist.filter((c) => c.blocking === "yes").length;
+  // What the search box keeps: every word typed must be in the rule's text, its source, its id or what it applies to
+  const law = r.law.filter((x) => matches(find, x.rule_id, LAYER[x.jurisdiction], x.requirement, x.code, x.clause, words(x.applies_to), STATUS[x.status]));
+  const mine = r.mine.rules.filter((rule) => {
+    const s = sentence(rule, r.mine);
+    return matches(find, rule.rule_id, rule.source, rule.text, s.who, s.what, s.effect);
+  });
+  const checklist = r.checklist.filter((c) => matches(find, c.id, c.item, c.how_to_check, words(c.family), c.if_missing));
+  const of = (n: number, all: number) => (find.trim() ? `${n} of ${all}` : `${all}`);
   return (
     <>
       <p className="sheet-note">
@@ -77,36 +87,13 @@ export function Rules({ projectId }: { projectId: string }) {
         the answer says "the consultant asks", never that the law asks.
       </p>
 
-      <section className="sheet" aria-label="Rules of the law">
-        <div className="sheet-head">
-          <span className="lab">Rules of the law and practice</span>
-          <span className="count">{[...tally].map(([s, n]) => `${n} ${(STATUS[s] ?? s).toLowerCase()}`).join(" · ")}</span>
-        </div>
-        <div className="table-wrap">
-          <table className="table rules-table">
-            <thead><tr><th>Where</th><th>What it asks</th><th>Source</th><th>Applies to</th><th>Where it stands</th></tr></thead>
-            <tbody>
-              {r.law.map((x) => (
-                <tr key={x.rule_id}>
-                  <td className="nowrap">{LAYER[x.jurisdiction] ?? x.jurisdiction}<span className="sub typed small">{x.rule_id}</span></td>
-                  <td className="wrap">{x.requirement}</td>
-                  <td className="wrap">
-                    {x.source_url ? <a href={x.source_url} target="_blank" rel="noreferrer">{x.code}</a> : x.code}{x.clause ? `, ${x.clause}` : ""}
-                    {when(x) && <span className="sub">Applies {when(x)}</span>}
-                  </td>
-                  <td>{words(x.applies_to)}</td>
-                  <td>{STATUS[x.status] ?? x.status}{x.verified_on && <span className="sub">Read on {dmy(x.verified_on)}</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <input type="search" className="rules-find" aria-label="Find a rule" placeholder="Find a rule: a word, a law, a product or an id"
+        value={find} onChange={(e) => setFind(e.target.value)} />
 
       <section className="sheet" aria-label="The consultant's own rules">
-        <div className="sheet-head"><span className="lab">The consultant's own rules</span><span className="count">{r.mine.rules.length}</span></div>
+        <div className="sheet-head"><span className="lab">The consultant's own rules</span><span className="count">{of(mine.length, r.mine.rules.length)}</span></div>
         <ul className="my-rules">
-          {r.mine.rules.map((rule) => {
+          {mine.map((rule) => {
             const s = sentence(rule, r.mine);
             const on = rule.active === "yes";
             return (
@@ -125,22 +112,50 @@ export function Rules({ projectId }: { projectId: string }) {
             );
           })}
           {!r.mine.rules.length && <li className="empty">No rules of the consultant's own yet.</li>}
+          {!!r.mine.rules.length && !mine.length && <li className="empty">None of the consultant's rules has these words.</li>}
         </ul>
         {said && <p className={said.ok ? "sheet-note band" : "err pad"} role={said.ok ? "status" : "alert"}>{said.text}</p>}
         {r.mayEdit && <NewRule names={r.mine} busy={busy}
           onSave={(rule) => change({ op: "new_rule", rule }, "Saved. It applies to every package from now on.", "The rule was not saved")} />}
       </section>
 
+      <section className="sheet" aria-label="Rules of the law">
+        <div className="sheet-head">
+          <span className="lab">Rules of the law and practice</span>
+          <span className="count">{find.trim() ? `${of(law.length, r.law.length)} rules` : [...tally].map(([s, n]) => `${n} ${(STATUS[s] ?? s).toLowerCase()}`).join(" · ")}</span>
+        </div>
+        <div className="table-wrap">
+          <table className="table rules-table">
+            <thead><tr><th>Where</th><th>What it asks</th><th>Source</th><th>Applies to</th><th>Where it stands</th></tr></thead>
+            <tbody>
+              {law.map((x) => (
+                <tr key={x.rule_id}>
+                  <td className="nowrap">{LAYER[x.jurisdiction] ?? x.jurisdiction}<span className="sub typed small">{x.rule_id}</span></td>
+                  <td className="wrap">{x.requirement}</td>
+                  <td className="wrap">
+                    {x.source_url ? <a href={x.source_url} target="_blank" rel="noreferrer">{x.code}</a> : x.code}{x.clause ? `, ${x.clause}` : ""}
+                    {when(x) && <span className="sub">Applies {when(x)}</span>}
+                  </td>
+                  <td>{words(x.applies_to)}</td>
+                  <td>{STATUS[x.status] ?? x.status}{x.verified_on && <span className="sub">Read on {dmy(x.verified_on)}</span>}</td>
+                </tr>
+              ))}
+              {!law.length && <tr><td colSpan={5} className="empty">No rule of the law has these words.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section className="sheet" aria-label="The reviewers' checklist">
         <div className="sheet-head">
           <span className="lab">The reviewers' checklist, from past reviewers' comments</span>
-          <span className="count">{r.checklist.length} items, {blocking} blocking</span>
+          <span className="count">{find.trim() ? `${of(checklist.length, r.checklist.length)} items` : `${r.checklist.length} items, ${blocking} blocking`}</span>
         </div>
         <div className="table-wrap">
           <table className="table rules-table">
             <thead><tr><th>Item</th><th>What it asks</th><th>How it is checked</th><th>For</th><th>If missing</th></tr></thead>
             <tbody>
-              {r.checklist.map((c) => (
+              {checklist.map((c) => (
                 <tr key={c.id}>
                   <td className="nowrap typed small">{c.id}</td>
                   <td className="wrap">{c.item}</td>
@@ -149,6 +164,7 @@ export function Rules({ projectId }: { projectId: string }) {
                   <td className="nowrap">{c.if_missing}{c.blocking === "yes" ? ", blocking" : ""}</td>
                 </tr>
               ))}
+              {!checklist.length && <tr><td colSpan={5} className="empty">No checklist item has these words.</td></tr>}
             </tbody>
           </table>
         </div>
