@@ -11,6 +11,7 @@ import { revitOpenRoute, revitSessionRoute } from "./revit";
 import { surveyOpenRoute, surveyRoute } from "./survey";
 import { uploadRoute } from "./upload";
 import { planRoute } from "./plan";
+import { handoverRoute } from "./handover";
 import { googleOn, makeAuth } from "./auth";
 import {
   DPA_VERSION, deleteAccount, json, logged, membership, newId, now, readBody, sha256, text, type Env, type MemberRow, type User,
@@ -113,6 +114,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (plan) return plan;
   const upload = await uploadRoute(request, env, user, path, method);
   if (upload) return upload;
+  const handover = await handoverRoute(request, env, user, path, method);
+  if (handover) return handover;
   const data = await dataRoute(request, env, user, path, method);
   if (data) return data;
   return json({ error: "No such endpoint." }, 404);

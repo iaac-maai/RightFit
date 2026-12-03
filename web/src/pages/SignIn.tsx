@@ -2,6 +2,7 @@
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { ROLE_LABEL, type Role } from "../../worker/roles";
 import { ApiError, api, post } from "../api";
+import { returnPath } from "../return_path";
 import { DeleteAccount, GoogleMark, InvitationSheet } from "../ui";
 import type { InvitationPreview, Session } from "../types";
 
@@ -51,7 +52,7 @@ export function SignIn({ google, joinToken, onSignedIn }: { google: boolean; joi
   const withGoogle = async () => {
     setError("");
     try {
-      const { url } = await post<{ url: string }>("/api/auth/sign-in/social", { provider: "google", callbackURL: joinToken ? `/join/${joinToken}` : "/" });
+      const { url } = await post<{ url: string }>("/api/auth/sign-in/social", { provider: "google", callbackURL: joinToken ? `/join/${joinToken}` : returnPath(window.location.pathname) });
       window.location.assign(url);
     } catch (err) {
       setError((err as Error).message);

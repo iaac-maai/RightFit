@@ -91,7 +91,7 @@ async function rules(env: Env, projectId: string, me: MemberRow) {
 }
 
 // Forms belong to a branch only from MAF-32; until then a subcontractor sees none of the imported ones
-const seesForms = (me: MemberRow) => REVIEWERS.includes(me.role) || me.role === "contractor";
+export const seesForms = (me: MemberRow) => REVIEWERS.includes(me.role) || me.role === "contractor";
 
 async function packages(env: Env, projectId: string, me: MemberRow) {
   if (!seesForms(me)) return json({ packages: [], note: "Forms reach subcontractors once each has its branch." });
