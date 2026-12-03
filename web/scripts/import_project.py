@@ -152,7 +152,7 @@ def main():
     # consultant's rules online stay as they are, unless --replace-online-work.
     screen = consultant_screen()
     tables = {"rules": load("rules.csv"), "family_documents": load("family_documents.csv"), "checklist": load("checklist.csv"),
-              "library": library(), "consultant": screen["rules"],
+              "sustainability": load("sustainability.csv"), "library": library(), "consultant": screen["rules"],
               "names": {k: screen[k] for k in ("doc_types", "values", "kinds", "families")}}
     again = bool(args.project_id) and not args.replace_online_work
     before = online(f"projects/{pid}/tables.json", where) if again else None

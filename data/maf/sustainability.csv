@@ -1,0 +1,6 @@
+id,family,item,scheme,credit,threshold,source
+SUS-1,ahu,supply filter at least ePM1 50% (or MERV 13),LEED v5; LEED v4.1,EQp2 Fundamental Air Quality; EQc1 Enhanced IAQ strategies 3 and 4,ePM1 >= 50 or MERV >= 13,https://leeduser.buildinggreen.com/credit/NC-v5/EQp2
+SUS-2,outdoor_unit;ahu,refrigerant with zero ozone depletion,BREEAM,Pol 01 Impact of refrigerants (ODP credit),ODP = 0,https://files.bregroup.com/breeam/technicalmanuals/BREEAMInt2016SchemeDocument/content/12_pollution/pol01.htm
+SUS-3,outdoor_unit;ahu,refrigerant GWP of 10 or less,BREEAM,Pol 01 Impact of refrigerants (no calculator needed),GWP <= 10,https://kb.breeam.com/wp-content/plugins/breeamkb-pdf/pdf/?c=4265
+SUS-4,outdoor_unit;ahu,"refrigerant, GWP, ODP and charge stated for the refrigerant credits",LEED v4.1; LEED v5; BREEAM,EA Enhanced Refrigerant Management; EAp5 refrigerant inventory; Pol 01,all four present,https://leeduser.buildinggreen.com/credit/NC-v5/EAp5
+SUS-5,all,an EPD covers the product,LEED v4.1; LEED v5; BREEAM; VERDE,MR Building Product Disclosure (EPD); MRc4 Building Product Selection and Procurement; Mat 01 and Mat 02,EPD in the package or the library,https://leeduser.buildinggreen.com/credit/NC-v5/MRc4

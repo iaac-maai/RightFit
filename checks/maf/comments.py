@@ -6,6 +6,7 @@ Values come only from the check results. A language model may rephrase these sen
 DOC_NAMES = {"data_sheet": "data sheet", "eu_declaration_of_conformity": "EU declaration of conformity",
              "declaration_of_performance": "declaration of performance", "product_certificate": "product certificate",
              "other_certificate": "another certificate", "selection_report": "selection report",
+             "epd": "environmental product declaration",
              "drinking_water_approval": "approval for contact with drinking water"}
 
 TEMPLATES = {

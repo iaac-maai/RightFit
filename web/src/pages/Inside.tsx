@@ -18,7 +18,7 @@ const WHO: Record<Who, string> = { ai: "AI", rules: "Rules, no AI", person: "A p
 const KINDS: [string, string][] = [["cable", "Cables"], ["pipe", "Pipes"], ["valve", "Valves"], ["boiler", "Boilers"]];
 const CHECKS = ["D1 Required documents", "D2 Declaration matches the products", "D3 Certificate in date", "D4 Attachment is what the form says",
   "V1 Duty point", "V2 Pressure rating", "V3 Liquid temperature", "E1 Ecodesign", "H1 Drinking water approval", "C Reviewers' checklist",
-  "P Consultant's rules", "Q BOQ line", "R Delivery reminder"]; // as in app/review_core.py, CHECK_NAMES
+  "P Consultant's rules", "Q BOQ line", "R Delivery reminder", "G Sustainability credits"]; // as in app/review_core.py, CHECK_NAMES
 
 export function Inside() {
   const [home, setHome] = useState<HomeData | null>(null);

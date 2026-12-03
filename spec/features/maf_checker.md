@@ -46,14 +46,14 @@ location (RO or ES), review date, delivery date (form date + delivery weeks unle
 ## 4. Reading (ingest/)
 An AI reader reads each attachment and writes data/maf/extracted/<package>.json.
 
-Per document: file, pages, text_layer, languages, method (text or page image); doc_type (data_sheet, eu_declaration_of_conformity, declaration_of_performance, product_certificate, other_certificate, selection_report, drinking_water_approval (the Romanian sanitary approval or notification for contact with drinking water, or the EU declaration of conformity under Regulation (EU) 2024/370), manual, other); covers (the ranges or models it names; for declarations, the exact list declared); issuer, issue_date, valid_until; for declarations, the directives, regulations and standards cited; listed_as (the form's attachment label it corresponds to, or null).
+Per document: file, pages, text_layer, languages, method (text or page image); doc_type (data_sheet, eu_declaration_of_conformity, declaration_of_performance, product_certificate, other_certificate, selection_report, drinking_water_approval (the Romanian sanitary approval or notification for contact with drinking water, or the EU declaration of conformity under Regulation (EU) 2024/370), manual, epd (an environmental product declaration under ISO 14025 or EN 15804), other); covers (the ranges or models it names; for declarations, the exact list declared); issuer, issue_date, valid_until; for declarations, the directives, regulations and standards cited; listed_as (the form's attachment label it corresponds to, or null).
 
 Per item: the values in section 5, each as value, unit, source (file), page, quote (at most 15 words, never a name from data/raw/NAMES.txt), status and checked_by. Values read by the AI reader start as extracted. Luca verifies them in the app; verified values get status verified and checked_by Luca. A value not found is empty, with status unclear and a note on where it was looked for. Never guess. File names are never trusted for what a document is.
 
 ## 5. Values per family
 - pump: application (booster, circulation for heating or cooling, dhw_circulation for hot water recirculation, dhw_charging between the hot water store and its heat exchanger, stormwater, drainage), model, product number, flow and head at the duty point, motor power P2, voltage, starting method, maximum working pressure (PN), liquid temperature range, controller or panel included, BMS communication (protocol; module included or optional), motor efficiency class if given;
-- ahu: model, airflow per unit, external static pressure, heat recovery type, heat recovery efficiency (as printed, with its standard), SFPint and SFPint_limit, filter classes (ISO 16890) for supply and extract, filter warning, energy class (Eurovent or RLT) if given, dimensions and weight, sound power (info);
-- outdoor_unit: model, cooling and heating capacity, refrigerant, refrigerant charge, GWP if given, SEER and SCOP if given;
+- ahu: model, airflow per unit, external static pressure, heat recovery type, heat recovery efficiency (as printed, with its standard), SFPint and SFPint_limit, filter classes (ISO 16890) for supply and extract, filter warning, energy class (Eurovent or RLT) if given, dimensions and weight, sound power (info); for a DX coil, its refrigerant's GWP and ODP if given;
+- outdoor_unit: model, cooling and heating capacity, refrigerant, refrigerant charge, GWP and ODP if given, refrigerant leak detection if given, SEER and SCOP if given;
 - dx_kit: model, compatible outdoor units, control and communication;
 - the second batch families (fire_damper, radiator, elastomeric_insulation, fire_detection_panel, visual_alarm_device, voice_alarm_control, voice_alarm_loudspeaker, fire_alarm_power_supply, cable): the model only, for now; their checks look at the documents, not at values.
 
@@ -75,6 +75,7 @@ Results: pass, flag, unclear, info. A check passes only on verified values; extr
 | P | Consultant's rules | every active rule in data/maf/consultant_rules.csv for the item's family (and application, when the rule names one); see below | data/maf/consultant_rules.csv |
 | Q | BOQ line | for each item, the line of the project's BOQ it answers, and each thing that line asks for, checked against the readings; see below | the project's BOQ files |
 | R | Location reminders | the location's delivery documents (RO: declaration, quality certificate, guarantee; ES: CTE 7.2 and RITE 20) as info | RO-PRACTICE-DELIVERY, ES-CTE-7-2, ES-RITE-20 |
+| G | Sustainability credits | what the package shows for LEED, BREEAM and VERDE: supply filter class (SUS-1), zero ODP (SUS-2), GWP at most 10 (SUS-3), refrigerant, GWP, ODP and charge stated (SUS-4), an EPD in the package or the library (SUS-5); always info with met, not met, missing or unclear, so it never changes the draft status; project-level sums wait for MAF-12 (docs/sustainability_values.md) | data/maf/sustainability.csv |
 
 ### Consultant's rules (check P)
 Rules the consultant adds on top of the law and the checklist: preferences, not requirements, and the answer says so ("the consultant asks"). Luca, 12 Nov 2026: a control panel for pumps is such a preference, not in any normative; other examples are "pumps only Grundfos" or "balancing valves only IMI or Danfoss".
@@ -175,7 +176,7 @@ A package uploaded on "Add a package" can be saved into the project; it then sho
 - whether the 0.76 that P02's data sheet prints under EN 13053 is the efficiency Regulation (EU) 1253/2014 means (Luca);
 - whether the weight a BOQ line gives is a limit or the designer's estimate; the motor power is an estimate (Luca, 12 Nov 2026);
 - which roles sit behind the four reviewer columns of the register (Luca);
-- which LEED, BREEAM or VERDE values join each family's checklist (Sahil or Jeff);
+- which LEED, BREEAM or VERDE values join each family's checklist: proposed in docs/sustainability_values.md and built as check G (Sahil, 1 Dec 2026), for Luca's review;
 - the second batch: the electrical declaration of fire detection equipment, cable trays and conduits, fire resistant cables, pressure equipment and door hardware have no rule yet (docs/maf_rules.md);
 - from 20 Jan 2027 a machinery declaration may be only a link in the instructions (Regulation (EU) 2023/1230 art. 10(8)); D1 does not look for one yet;
 - how often the rule watch runs, and who reads its report (the team).

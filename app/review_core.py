@@ -13,7 +13,8 @@ from checks.maf.status import LABELS, draft_status
 
 CHECK_NAMES = {"D1": "Required documents", "D2": "Declaration matches the products", "D3": "Certificate in date",
                "D4": "Attachment is what the form says", "V1": "Duty point", "V2": "Pressure rating", "V3": "Liquid temperature",
-               "E1": "Ecodesign", "H1": "Drinking water approval", "C": "Reviewers' checklist", "P": "Consultant's rules", "Q": "BOQ line", "R": "Delivery reminder"}
+               "E1": "Ecodesign", "H1": "Drinking water approval", "C": "Reviewers' checklist", "P": "Consultant's rules", "Q": "BOQ line", "R": "Delivery reminder",
+               "G": "Sustainability credits"}
 
 
 VALUE_NAMES = {"used_for": "Used for (form)", "duty_flow": "Required flow (form)", "duty_head": "Required head (form)",
@@ -23,7 +24,9 @@ VALUE_NAMES = {"used_for": "Used for (form)", "duty_flow": "Required flow (form)
                "controller_included": "Controller or panel included", "bms_included": "BMS module included",
                "bms_protocol": "BMS protocols", "hrs_type": "Heat recovery type",
                "hrs_efficiency": "Heat recovery efficiency", "sfp_int": "SFPint", "sfp_int_limit": "SFPint limit",
-               "gwp": "GWP", "seer": "SEER", "scop": "SCOP", "dx_refrigerant": "DX coil refrigerant"}
+               "gwp": "GWP", "seer": "SEER", "scop": "SCOP", "dx_refrigerant": "DX coil refrigerant",
+               "odp": "ODP", "dx_gwp": "DX coil refrigerant GWP", "dx_odp": "DX coil refrigerant ODP",
+               "leak_detection": "Refrigerant leak detection"}
 
 
 DECISIONS = ("suggested", "accepted", "rejected")
@@ -105,7 +108,7 @@ def review(pkg, location="RO", review_date=None, delivery_date=None, dismissed=N
     dismissed = dismissed or {}
     given = {} if data is None else {
         "data": ({r["rule_id"]: r for r in data["rules"]}, data["family_documents"], data["checklist"]),
-        "lib": data["library"], "consultant": data["consultant"]}
+        "lib": data["library"], "consultant": data["consultant"], "sustainability": data.get("sustainability")}
     results = run_all(pkg if boq is None else {**pkg, "boq": boq}, context(location, review_date, delivery_date, **given))
     for r in results:
         r["key"] = key_of(r)
