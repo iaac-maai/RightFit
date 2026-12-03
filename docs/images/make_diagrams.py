@@ -1,7 +1,10 @@
-"""Draws three images of the README in the colours of DESIGN.md:
+"""Draws the animated images of the README in the colours of DESIGN.md:
 - steps.svg: the review in three steps (the problems, the readings, the answer);
 - chain.svg: who invites whom in RightFit online;
-- way_in.svg: how a person gets into a project online.
+- way_in.svg: how a person gets into a project online;
+- boq.svg: a search on the BOQ page, on made-up lines;
+- right_fit.svg: the right fit tried in a made-up room;
+- round_trip.svg: one tick of a reviewer through the backend and back.
 The values shown are P01's, as read in data/maf/extracted/P01.json; no project, client or person is named.
 Run from this folder: python make_diagrams.py. Without motion (prefers-reduced-motion) each drawing shows its finished state."""
 from pathlib import Path
@@ -248,7 +251,157 @@ def way_in():
            "fills with dots and a lock opens.")
 
 
+def boq_search():
+    """The BOQ page: a search is typed, the lines filter down to the one that matches, its words light up."""
+    d = Drawing(1200, 440)
+    d.add(sheet(40, 30, 1120, 380))
+    d.add(f"<text x='64' y='62' font-size='12' font-weight='700' fill='{LABEL}' letter-spacing='1.5'>THE BILL OF QUANTITIES</text>",
+          f"<text x='1136' y='62' font-size='13' fill='{LABEL}' text-anchor='end'>prices stay on the laptop</text>",
+          f"<rect x='64' y='80' width='420' height='40' fill='{SHEET}' stroke='{LINE}' stroke-width='1.5'/>")
+    for k, ch in enumerate("pipe pp-r dn20"):   # typed one letter at a time
+        at = 6 + k * 1.2
+        d.add(f"<text class='{d.anim(f'ch{k}', f'0%,{at:.1f}%{{opacity:0}}{at + 0.3:.1f}%,93%{{opacity:1}}98%,100%{{opacity:0}}')}' "
+              f"x='{80 + k * 10.6:.1f}' y='106' font-family=\"{MONO}\" font-size='17' fill='{INK}'>{ch}</text>")
+    pills = [("Approved", GREEN, "1", "0"), ("Submitted", INK2, "2", "0"), ("Returned", RED, "1", "0"),
+             ("No form", "#9A5B13", "3", "1"), ("Not matched yet", GREY, "1", "0")]
+    x = 64
+    for k, (label, colour, before, after) in enumerate(pills):
+        w = 60 + len(label) * 8.2
+        d.add(f"<rect x='{x}' y='138' width='{w:.0f}' height='32' fill='{SHEET}' stroke='{LINE}' stroke-width='1.5'/>"
+              f"<circle cx='{x + 16}' cy='154' r='5' fill='{colour}'/>"
+              f"<text x='{x + 28}' y='159' font-size='14' fill='{INK}'>{label}</text>"
+              f"<text class='{d.anim(f'b{k}', '0%,24%{opacity:1}26%,100%{opacity:0}')}' x='{x + w - 12:.0f}' y='159' font-size='14' "
+              f"font-weight='700' fill='{INK}' text-anchor='end'>{before}</text>"
+              f"<text class='{d.anim(f'a{k}', '0%,24%{opacity:0}26%,93%{opacity:1}98%,100%{opacity:0}')}' x='{x + w - 12:.0f}' y='159' "
+              f"font-size='14' font-weight='700' fill='{INK}' text-anchor='end'>{after}</text>")
+        x += w + 10
+    rows = [("Approved", GREEN, "Circulation pump, wet rotor, DN32"),
+            ("Submitted", INK2, "Domestic water booster set, 15 m³/h at 50 m"),
+            ("No form", "#9A5B13", "Pipe PP-R for cold and hot water, PN10, Ø25×3.5 mm (DN20)"),
+            ("Returned", RED, "Drainage pump for accidental water, 3 l/s"),
+            ("No form", "#9A5B13", "Ball valve, brass, DN25"), ("Submitted", INK2, "Expansion vessel, 50 l")]
+    for k, (state, colour, text) in enumerate(rows):
+        y = 196 + k * 34
+        keep = k == 2
+        # every line but the one that matches folds away; the match slides up to the top of the list
+        cls = (d.anim("keep", "0%,26%{transform:none}31%,93%{transform:translateY(-68px)}98%,100%{transform:none}") if keep else
+               d.anim(f"r{k}", f"0%,{25 + k * 0.4:.1f}%{{opacity:1}}{27 + k * 0.4:.1f}%,95%{{opacity:0}}99%,100%{{opacity:1}}"))
+        wash = (f"<rect class='{d.appear('wash', 31, 'none')}' x='64' y='{y - 22}' width='1072' height='32' fill='#FCEFD9'/>"
+                f"<rect class='{d.appear('edge', 31, 'none')}' x='64' y='{y - 22}' width='4' height='32' fill='#9A5B13'/>" if keep else "")
+        if keep:   # the words found turn bold and amber, one after another
+            hit = lambda j, word: (f"<tspan class='{d.anim(f'hl{j}', f'0%,{34 + j * 2}%{{fill:{INK}}}{35 + j * 2}%,93%{{fill:#9A5B13}}98%,100%{{fill:{INK}}}')}' "
+                                   f"font-weight='700' text-decoration='underline'>{word}</tspan>")
+            text = f"{hit(0, 'Pipe')} {hit(1, 'PP-R')} for cold and hot water, PN10, Ø25×3.5 mm ({hit(2, 'DN20')})"
+        marks = ""
+        d.add(f"<g class='{cls}'>{wash}{marks}<circle cx='84' cy='{y - 6}' r='5' fill='{colour}'/>"
+              f"<text x='96' y='{y - 1}' font-size='14' fill='{INK2}'>{state}</text>"
+              f"<text x='296' y='{y - 1}' font-size='15' fill='{INK}'>{text}</text>"
+              f"<text x='1120' y='{y - 1}' font-family=\"{MONO}\" font-size='14' fill='{INK}' text-anchor='end'>{(12, 1, 744, 2, 36, 4)[k]}</text></g>")
+    d.add(f"<text class='{d.appear('found', 30)}' x='64' y='396' font-size='14' fill='{LABEL}'>1 of 1,286 lines · "
+          f"the words are found with or without diacritics, in any order · made-up lines</text>")
+    # without motion: the end state, the search done and the one line left
+    d.css.append("".join(f".b{k},.r{k}{{opacity:0}}" for k in range(6)) + ".keep{transform:translateY(-68px)}")
+    d.save("boq.svg", "The BOQ page: search and filters",
+           "A search for pipe pp-r dn20 is typed on the BOQ page. The status counts change and the list folds down to the one "
+           "line that matches, a PP-R pipe for cold and hot water, DN20, 744 m, with no form yet; the words found light up. "
+           "Each line shows where it stands: approved, submitted, returned, no form or not matched yet.")
+
+
+def right_fit():
+    """The fit check: candidates tried in the room one after another, the right fit kept, the floor it gives back."""
+    d = Drawing(1200, 470)
+    # the room in plan, 1:20 or so: walls, a door with its swing, a fixed tank hatched
+    rx, ry, rw, rh = 60, 60, 520, 340
+    d.add(f"<defs><pattern id='hatch' width='8' height='8' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'>"
+          f"<line x1='0' y1='0' x2='0' y2='8' stroke='{LABEL}' stroke-width='1.2'/></pattern>"
+          f"<pattern id='given' width='8' height='8' patternUnits='userSpaceOnUse' patternTransform='rotate(45)'>"
+          f"<line x1='0' y1='0' x2='0' y2='8' stroke='{GREEN}' stroke-width='2'/></pattern></defs>",
+          f"<text x='{rx}' y='40' font-size='12' font-weight='700' fill='{LABEL}' letter-spacing='1.5'>THE PLANT ROOM, IN PLAN</text>",
+          f"<rect x='{rx}' y='{ry}' width='{rw}' height='{rh}' fill='{SHEET}' stroke='{INK}' stroke-width='6'/>",
+          f"<rect x='{rx + 380}' y='{ry + 14}' width='120' height='90' fill='url(#hatch)' stroke='{LABEL}' stroke-width='1.5'/>",
+          f"<text x='{rx + 440}' y='{ry + 124}' font-size='12' fill='{LABEL}' text-anchor='middle'>tank</text>",
+          f"<rect x='{rx - 3}' y='{ry + 230}' width='6' height='90' fill='{SHEET}'/>",
+          f"<path d='M{rx} {ry + 320} L{rx + 90} {ry + 320} A90 90 0 0 0 {rx} {ry + 230}' fill='none' stroke='{LABEL}' stroke-width='1.5' stroke-dasharray='5 4'/>",
+          f"<text x='{rx + 14}' y='{ry + 336}' font-size='12' fill='{LABEL}'>door 900 mm</text>")
+    # (name, x, y, w, h, colour, verdict, start %)
+    sets = [("Set in the model", 120, 150, 330, 120, RED, "clashes with the tank's space, too wide for the door", 4),
+            ("Candidate 06", 170, 120, 220, 170, RED, "the ceiling cuts its service space", 22),
+            ("Candidate 04", 210, 180, 110, 70, "#C98A1B", "fits, but one pump gives 44 m: the building needs 50 m", 38),
+            ("Candidate 02, the right fit", 200, 175, 140, 80, GREEN, "fits the room and serves the building", 54)]
+    for k, (name, x, y, w, h, colour, why, at) in enumerate(sets):
+        last = k == len(sets) - 1
+        end = 93 if last else at + 14
+        show = d.anim(f"set{k}", f"0%,{at}%{{opacity:0;transform:scale(.96)}}{at + 3}%,{end - 1}%{{opacity:1;transform:none}}"
+                                 f"{end + 2}%,100%{{opacity:0;transform:none}}" if not last else
+                      f"0%,{at}%{{opacity:0;transform:scale(.96)}}{at + 3}%,93%{{opacity:1;transform:none}}98%,100%{{opacity:0;transform:none}}")
+        service = f"<rect x='{rx + x - 40}' y='{ry + y - 50}' width='{w + 80}' height='{h + 100}' fill='{colour}' fill-opacity='.08' stroke='{colour}' stroke-width='1.5' stroke-dasharray='6 5'/>"
+        d.add(f"<g class='{show} land'>{service}<rect x='{rx + x}' y='{ry + y}' width='{w}' height='{h}' fill='{colour}' fill-opacity='.85'/>"
+              f"<text x='640' y='{96 + k * 64}' font-size='17' font-weight='700' fill='{colour if colour != GREEN else GREEN}'>{name}</text>"
+              f"<text x='640' y='{118 + k * 64}' font-size='14' fill='{INK2}'>{why}</text></g>")
+        if not last:   # the reason stays listed, greyed, once the candidate is gone
+            d.add(f"<g class='{d.anim(f'gone{k}', f'0%,{end + 1}%{{opacity:0}}{end + 3}%,93%{{opacity:.45}}98%,100%{{opacity:0}}')}'>"
+                  f"<text x='640' y='{96 + k * 64}' font-size='17' font-weight='700' fill='{INK2}'>{name} ✕</text>"
+                  f"<text x='640' y='{118 + k * 64}' font-size='14' fill='{INK2}'>{why}</text></g>")
+    # the floor given back: the set in the model's footprint, less the right fit's, hatched green
+    d.add(f"<g class='{d.appear('given', 66, 'none')}'><path d='M{rx + 120} {ry + 150} h330 v120 h-330 Z M{rx + 200} {ry + 175} v80 h140 v-80 Z' "
+          f"fill='url(#given)' fill-rule='evenodd' fill-opacity='.55'/>"
+          f"<text x='640' y='370' font-size='17' font-weight='700' fill='{GREEN}'>Floor given back: 2.8 m²</text>"
+          f"<text x='640' y='392' font-size='14' fill='{INK2}'>drawn on the Fit check page, with the smallest room that still works</text></g>")
+    d.add(f"<text x='640' y='440' font-size='13' fill='{LABEL}'>S1 to S4: fits the room · S5: one pump serves the building · "
+          f"made-up room and sets</text>")
+    d.css.append(".set0,.set1,.set2{opacity:0}.gone0,.gone1,.gone2{opacity:.45}")   # without motion: the end state
+    d.save("right_fit.svg", "The right fit: the candidates tried in the room",
+           "A plant room in plan, with its door swing and a tank. The set in the model clashes with the tank's space and is too wide "
+           "for the door. Candidate 06 does not fit: the ceiling cuts its service space. Candidate 04 fits but one pump gives 44 m "
+           "where the building needs 50 m. Candidate 02 fits the room and serves the building: the right fit. The floor it gives "
+           "back is hatched green. The room and the sets are made up.")
+
+
+def tick_round_trip():
+    """The backend in motion: a reviewer's tick goes to the site's Worker, the checks engine runs, the new review comes back."""
+    d = Drawing(1200, 400)
+    boxes = [(40, "THE REVIEWER'S PAGE", ["React, in the browser", "ticks a reading"]),
+             (340, "SITE WORKER", ["account, role, terms,", "team password"]),
+             (640, "CHECKS ENGINE", ["Python Worker: the laptop's", "checks, no AI, keeps nothing"]),
+             (940, "D1 AND R2", ["the project's data,", "private, Western Europe"])]
+    for k, (x, role, lines) in enumerate(boxes):
+        d.add(f"{sheet(x, 60, 230, 110)}<text x='{x + 18}' y='92' font-size='12' font-weight='700' fill='{LABEL}' letter-spacing='1.5'>{role}</text>"
+              + "".join(f"<text x='{x + 18}' y='{120 + j * 22}' font-size='15' fill='{INK}'>{t}</text>" for j, t in enumerate(lines)))
+    hops = [(270, 340, 90, "the change", 8, 16), (570, 640, 90, "readings, decisions, rules", 22, 30),
+            (640, 570, 150, "the new review", 40, 48), (0, 0, 206, "stored", 54, 62), (340, 270, 150, "draft letter and comments", 66, 74)]
+    for k, (x1, x2, y, label, a, b) in enumerate(hops):
+        if k == 3:
+            path = f"M455 170 V{y} H1055 V170"
+        else:
+            path = f"M{x1} {y} H{x2}"
+        d.add(f"<path class='{d.draw_in(f'h{k}', a, b)}' pathLength='1' stroke-dasharray='1' d='{path}' fill='none' stroke='{GREEN}' stroke-width='2.5'/>",
+              f"<text class='{d.appear(f'l{k}', a + 2)}' x='{(x1 + x2) / 2 if k != 3 else 755}' y='{44 if k < 2 else (194 if k != 3 else 226)}' font-size='13' "
+              f"fill='{INK2}' text-anchor='middle'>{label}</text>")
+    # in the page: the reading turns from violet and dashed to black and solid, and the draft letter is redrawn
+    d.add(f"<text x='58' y='268' font-size='12' font-weight='700' fill='{LABEL}' letter-spacing='1.4'>DUTY POINT</text>",
+          f"<text class='{d.anim('ink', f'0%,6%{{fill:{CARBON}}}9%,100%{{fill:{INK}}}')}' x='58' y='296' font-family=\"{MONO}\" font-size='20' "
+          f"font-weight='700' fill='{INK}'>15 m³/h at 50 m</text>",
+          f"<line x1='58' y1='305' x2='248' y2='305' stroke='{CARBON}' stroke-width='2' stroke-dasharray='5 4'/>",
+          f"<line class='{d.draw_in('solid2', 6, 9)}' pathLength='1' stroke-dasharray='1' x1='58' y1='305' x2='248' y2='305' stroke='{INK}' stroke-width='2.5'/>")
+    d.add(f"<rect x='58' y='326' width='40' height='40' fill='{RED}'/><text x='78' y='356' font-family=\"{MONO}\" font-size='28' "
+          f"font-weight='700' fill='{SHEET}' text-anchor='middle'>B</text>",
+          f"<text class='{d.appear('again', 76)}' x='112' y='344' font-size='14' fill='{INK}'>checked again:</text>",
+          f"<text class='{d.appear('again2', 78)}' x='112' y='362' font-size='14' fill='{INK2}'>one question fewer</text>")
+    d.add(f"<text x='620' y='262' font-size='14' fill='{INK2}'>The engine is the same Python as the laptop's review</text>",
+          f"<text x='620' y='284' font-size='14' fill='{INK2}'>(app/engine.py, app/review_core.py, checks/maf): the same</text>",
+          f"<text x='620' y='306' font-size='14' fill='{INK2}'>package gets the same answer on both, every time.</text>",
+          f"<text x='620' y='340' font-size='14' fill='{INK2}'>Only the site's Worker can call it; it has no address.</text>")
+    d.save("round_trip.svg", "One tick, there and back",
+           "A reviewer ticks a reading on the page. The site's Worker checks the account, role, terms and team password, then sends "
+           "the change with the package's readings, decisions and rules to the checks engine, a Python Worker that runs the laptop's "
+           "checks with no AI and keeps nothing. The new review comes back, is stored in D1 and R2, and the page shows the draft "
+           "letter and comments again; the reading turns from violet and dashed to black and solid.")
+
+
 if __name__ == "__main__":
     review_steps()
     invitation_chain()
     way_in()
+    boq_search()
+    right_fit()
+    tick_round_trip()

@@ -18,7 +18,7 @@ IAAC MaAI01 · Operable Futures · 2026–27
 
 RightFit checks a material approval form (MAF) for MEP equipment before the consultant signs it. It reads the documents attached to the form and checks them against the law in force, the project's bill of quantities (BOQ), a checklist built from past reviewers' comments and the consultant's own rules. Then it drafts the answer, with the page behind every finding. The reviewer decides and signs.
 
-**[Open RightFit online](https://rightfit.hackathon-team6-cubicasa-app.workers.dev)** · [add a package on the laptop](#running-it) · [the tools for agents](#for-agents) · [the fit check in Revit](#the-fit-check-in-revit)
+**[Open RightFit online](https://rightfit.hackathon-team6-cubicasa-app.workers.dev)** · [add a package on the laptop](#running-it) · [the tools for agents](#for-agents) · [the fit check in Revit](#the-fit-check-in-revit) · [how it works: the backend](#how-it-works-the-backend)
 
 ![RightFit at work: a material approval form and its PDFs come in, a violet line reads the data sheet and marks the product number, the duty point and the BMS module, the findings appear one by one with their page, a red B stamp lands, approved as noted, and a person signs](docs/images/hero.svg)
 
@@ -32,7 +32,7 @@ On the last project Luca worked on, 80 MEP approval forms went through review. 2
 
 ## What it does
 
-A project holds its MAF packages and its BOQ. For each package RightFit:
+A project holds its MAF packages, its BOQ and its rules. For each package RightFit:
 
 - reads the form (.xls) and every attachment, and keeps each value with its file, page, a short quote and a status. A value stays `extracted` until a person confirms it;
 - checks the documents: the ones the law asks for, whether a declaration names the product, whether a certificate is still valid on the review date and at delivery, the approval for contact with drinking water where a pump needs one, and whether each attachment is what the form says it is;
@@ -40,7 +40,9 @@ A project holds its MAF packages and its BOQ. For each package RightFit:
 - checks the reviewers' checklist, the consultant's own rules and what the product's BOQ line asks for;
 - follows the law in force on the review date. In Romania that is Law 10/1995 until 24 Aug 2026 and the construction Code (Law 169/2026) from 25 Aug 2026;
 - on a resubmission, shows what changed since the previous revision of the form: the same files (renamed or not), the files that changed, and the new and removed ones;
-- drafts the answer, A (approved), B (approved as noted) or C (revise and resubmit), with one comment per issue.
+- recognises the same file in another package by its fingerprint, and offers what a person already confirmed on it there;
+- drafts the answer, A (approved), B (approved as noted) or C (revise and resubmit), with one comment per issue and the page behind each;
+- marks on the BOQ where each line stands: approved, submitted, returned, or with no form yet.
 
 A check passes only on confirmed values. Until then it shows what the result would be.
 
@@ -51,27 +53,337 @@ flowchart LR
     C --> D["Rules check<br/>law · checklist · BOQ ·<br/>consultant's rules"]
     D --> E["Draft answer<br/>A · B · C, one comment<br/>per issue, with its page"]
     E --> F["The reviewer<br/>decides and signs"]
+    F --> G["The BOQ line<br/>shows the answer"]
     classDef ai fill:#ece9fb,stroke:#6250d6,color:#1b1446
     classDef rule fill:#e3efe8,stroke:#1e5a3c,color:#0f2e1f
     classDef person fill:#fdeee4,stroke:#eb6834,color:#3d1a09
     class B ai
-    class D,E rule
+    class D,E,G rule
     class A,C,F person
 ```
 
-## The review in three steps
+Violet is AI, green is fixed rules, orange is a person. The same three colours are used in every diagram below.
+
+## RightFit online, in four tabs
+
+![A walk through RightFit online on the example project: the Overview with its numbers and the forms waiting, the scoreboard, the Packages list with RightFit's draft letter for each, a package's problems beside its page, confirming what the AI read, the answer ready to copy, an air handling unit at its fourth revision, and the rules searched for drinking water](docs/images/tour.gif)
+
+<sub>Recorded on the example project, P01 and P02, the two packages whose readings are in Git. The PDF pages are stand-ins drawn from those readings: the real files stay on our laptops.</sub>
+
+Everything a reviewer does happens in RightFit online, at https://rightfit.hackathon-team6-cubicasa-app.workers.dev. A project opens on four tabs and a Library menu:
+
+| Tab | What it shows |
+|---|---|
+| **Overview** | the numbers that matter (packages read, forms waiting for an answer, BOQ lines, fit checks), the forms waiting for you, the activity, the team, and a scoreboard |
+| **Packages** | every MAF package, filtered by state and discipline, with RightFit's draft letter, a card for the one picked and a timeline of every answer; a package opens on its review in three steps |
+| **Fit check** | the checks Revit sent, the options board, the right fit drawn on the plan, the way in, and the simulators |
+| **BOQ** | every line of the bill of quantities, with where it stands, a search and filters; the prices stay on the laptop |
+| **Library ▾** | **Rules** (the law's, the reviewers' checklist and the consultant's own), **Product lines** (the knowledge graph) and **Booster sizing** |
+
+### Overview and the scoreboard
+
+The Overview answers "what is waiting for me" first: each form still without an answer, with its draft letter and its number of problems and questions, and the latest fit check. Below it the team, with what each role may do, and who can be brought in. The scoreboard counts what the team did with RightFit, never what RightFit did alone: the real problems kept in an answer, the packages answered and added, the floor freed by a smaller set swapped in Revit, how often a second reviewer agreed, and each person's active days, with a few badges (the first MAF checked, ten reviews, the first clash found in Revit).
+
+### The review in three steps
 
 ![The review in three steps. 01 The problems: a declaration page gets its product line marked in red, and the finding D2 beside it says the declaration names SL1 and SLV, none of the items submitted. 02 The readings: P01's duty point, 15 m3/h at 50 m, is violet and dashed until a person ticks it, then black and solid, while the maximum pressure, 10 bar, stays violet. 03 The answer: a red B stamp, approved as noted, four comments, a button to copy the answer, and a person signs](docs/images/steps.svg)
 
-The reviewer works in three steps, in RightFit online, on every package RightFit has read. First the problems, each one beside its page with the quoted line marked. Then confirming what the AI read, one line or a whole page at a time: violet with a dashed line is what the AI read, black with a solid line is what a person confirmed. Last, the answer, ready to copy or to download, with the confirmed values and what was marked not a problem. The review and delivery dates can change, and the checks run again with them.
+A package opens with RightFit's draft letter at the top, "not an answer yet", and why it is that letter. Then three steps:
 
-![RightFit in six screens: the problems of a pump package beside their pages, why the draft answer is B, confirming what the AI read, the answer ready to copy, an air handling unit at its fourth revision, and what changed since the third](docs/images/tour.gif)
+1. **The problems.** The page of the document sits large beside the work, with the quoted line marked in yellow; a click on a problem turns to its page, and the page goes full screen when a reviewer needs to read it. Each problem is kept in the answer or marked not a problem, with the reason. The products are drawn as cards (their size and weight when the documents give them) and each duty point as asked against offered.
+2. **The readings.** What the AI read, line by line or a whole page at a time. Violet with a dashed line is what the AI read, black with a solid line is what a person confirmed. Every file carries its fingerprint, so the same file is recognised in another package whatever it is called: the reviewer confirms what a person already confirmed on it there with one click, or sees what was read differently.
+3. **The answer.** The comments in order, ready to copy or to download, with the confirmed values and what was marked not a problem. Once the form is signed, the reviewer records the answer it got (A, B or C), and the BOQ shows it.
 
-The same site keeps the project's rules, shows what changed since the previous revision of a form, and has the booster sizing from the midterm's pump tools. The standby test, the other pump tool, runs when a pump package is added on the laptop.
+Every tick and every decision runs the checks again, online, in a fraction of a second (see [how it works](#how-it-works-the-backend)). The review and delivery dates can change, and the checks follow the law in force on them. On a resubmission, "Since revision 3" lists each file as unchanged, renamed, changed, new or removed.
 
-| What changed since the last revision | The consultant's own rules | Booster sizing |
+### The BOQ: where each line stands
+
+![The BOQ page: a search for pipe pp-r dn20 is typed, the status counts change and the list folds to the one line that matches, with its words lit up](docs/images/boq.svg)
+
+The BOQ tab has every line of the project's bills of quantities, read from the project's .xls files: the execution quantity, the chapter headings, and the lines written "IDEM" that repeat the one above (`ingest/boq.py`). Each line says where it stands, from the forms that cover it and the answer a reviewer recorded on each package:
+
+| Where it stands | Meaning |
+|---|---|
+| Approved | a form that covers it got A or B |
+| Submitted | a form covers it, with no answer yet |
+| Returned | the form that covers it got C |
+| Approved earlier | the same product line was approved in the consultant's earlier project |
+| Perhaps covered | a form names the same product line, but not this size for sure |
+| No form | nothing submitted for it yet |
+| Not matched yet | RightFit could not tell |
+
+The search finds every word typed, in any order, with or without diacritics, "DN 20" as "DN20" and Ø as Φ. It filters by file, by chapter and by state, and hides the lines with quantity 0 unless asked. Cables, pipes, valves and boilers are matched by their product line with fixed rules; pumps and air handling units by the BOQ line their package names. The register asks no AI, and no price leaves the laptop.
+
+### The rules
+
+<p align="center"><img alt="The Rules page searched for drinking water: none of the consultant's own rules matches, and two rules of the law do, the Romanian order on products in contact with drinking water and the EU regulation, each with its source, what it applies to and when it was read in the official journal" src="docs/images/rules_search.png" width="900"></p>
+
+The Rules page (Library ▸ Rules) has the consultant's own rules first, switched on or off, then the 28 rules of the law and practice with their source, what they apply to, the dates they apply between and when each was read in the official journal, then the reviewers' checklist. One search box finds a rule by a word, a law, a product or an id. A consultant's rule is a preference: the answer says "the consultant asks", never that the law asks. A rule not read in the official text is never presented as a legal requirement.
+
+### The fit check, and the right fit
+
+![The right fit: a plant room in plan with its door swing and a tank; the set in the model clashes, candidate 06 does not fit, candidate 04 fits but does not serve the building, candidate 02 fits and serves it, and the floor it gives back is hatched green](docs/images/right_fit.svg)
+
+The MAF review checks what a product is; the fit check shows where it goes. It runs in Revit, in the project's own model (details [below](#the-fit-check-in-revit)), and every check comes to the project's Fit check tab through the Revit link. There RightFit:
+
+- finds **the right fit**: among the candidate sets, the smallest that serves the building (one pump alone carries the duty, S5) and fits the room (S1 to S4), and says why every other one was left out;
+- draws the **options board**: every candidate in the same room, each with its verdict, and for the one picked the check by check table that says where each answer comes from (the Revit model, the data sheet as read, the consultant's service space, the BOQ) and which rule it uses;
+- draws **what it does to the room**: the two plans side by side, the floor given back, the smallest room that still works, the floor split into equipment, set, service space, door swing and free floor, and the two sets in 3D at the same scale;
+- draws **the way in** on the project's floor plan (from the DXF drawing, `ingest/floor_plan.py`): the route a set is brought in by, drawing itself door by door, with the set's footprint travelling along it and each door and the narrowest passage saying whether it gets through (`ingest/delivery_route.py`);
+- sends a set back to Revit: **Preview in Revit** draws it in the person's own open model, **Place in Revit** swaps it in after they confirm there.
+
+<p align="center"><img alt="The options board: seven made-up candidates in the same room, the set in the model, the right fit, one that fits but is larger, two that do not serve the building, one that does not fit and one whose need is unknown; below, for Maker Low, fits the room with a tick, serves the building with a cross, one pump gives 44 m where the building needs 50 m, and the table of S1 to S6 with where each answer comes from and its rule" src="docs/images/options_board.png" width="900"></p>
+
+<sub>The options board on a made-up room and made-up sets.</sub>
+
+**Simulators.** Fit check ▸ Simulators has three: the room in 3D, where a set can be dragged across the floor and turned while a quick look on boxes says whether it still clears the walls, the equipment and the door swing (a simulator, not the check: S1 to S4 in Revit decide); the building's water, a section through an illustrative 11 floor building showing how the picked set lifts the water to the top tap at the peak hour; and **augmented reality**: a QR code opens the set at real size on a phone (Quick Look on iPhone, Chrome on Android), standing on the floor with the floor it takes marked, alone or with a technician servicing it and a motor lifting out. The AR link carries only the set's sizes, so it opens with no account and no project data.
+
+### Product lines and booster sizing
+
+Since 26 Nov RightFit keeps a knowledge graph of the products that come back from one project to the next: pipes, cables, valves and boilers. Pumps and air handling units stay out, because the same unit with the same duty point almost never comes back. Fixed rules read each product line (producer, type, sizes) out of the forms, the register of the previous project and the BOQ lines, with no AI and no cost (`ingest/products.py`, `ingest/graph.py`, spec `spec/features/knowledge_graph.md`), and the import puts the graph online. **Product lines** (Library) is that graph for the consultant's people: the products that come back from one project to the next (pipes, cables, valves, boilers), with what RightFit read, their sizes, the forms that submitted them and their answers, their documents and the BOQ lines they cover, also from the consultant's other projects that accepted the data processing agreement of 26 Nov 2026. **Booster sizing** gives the peak flow and head a building needs from its flats, floors and supply, the submitted set's curve against it and the catalogue sets that fit; it comes from the midterm's pump tools. The standby test, the other pump tool, runs when a pump package is added on the laptop.
+
+## How it works: the backend
+
+### The parts and how they talk
+
+```mermaid
+flowchart LR
+    subgraph people["People"]
+        U["Consultant, reviewers,<br/>contractor, subcontractors"]
+        PH["A phone<br/>AR, from a QR code"]
+    end
+    subgraph laptop["A laptop"]
+        L["Laptop app<br/>app/review_server.py<br/>reads a new package"]
+        AI["AI reader<br/>a language model,<br/>through the Claude<br/>command line"]
+        M["Our two models<br/>scikit-learn,<br/>page type and family"]
+        MCP["MCP server<br/>app/mcp_server.py<br/>7 read-only tools"]
+    end
+    subgraph win["The Revit computer"]
+        R["pyRevit add-in<br/>Check Pump, Next Option,<br/>Swap · S1 to S6 in Python"]
+    end
+    subgraph cf["Cloudflare"]
+        W["Site Worker<br/>TypeScript · Better Auth<br/>accounts, roles, team password"]
+        E["Checks engine<br/>a Python Worker<br/>the laptop's checks, no AI"]
+        D[("D1 · SQL<br/>projects, people,<br/>packages, BOQ lines")]
+        S[("R2 · private bucket<br/>files, page images,<br/>reviews, graph")]
+    end
+    U -->|"Google or email"| W
+    PH -.->|"public /ar link,<br/>no project data"| W
+    W <-->|"each change,<br/>the new review"| E
+    W --> D
+    W --> S
+    L --> AI
+    L --> M
+    L -->|"import_project.py<br/>files and readings"| S
+    L --> D
+    R <-->|"Revit link<br/>a token per computer"| W
+    A["An agent"] --> MCP
+    classDef ai fill:#ece9fb,stroke:#6250d6,color:#1b1446
+    classDef rule fill:#e3efe8,stroke:#1e5a3c,color:#0f2e1f
+    classDef person fill:#fdeee4,stroke:#eb6834,color:#3d1a09
+    class AI,M ai
+    class E,R,MCP rule
+    class U,PH,A person
+```
+
+The site is one Cloudflare Worker that serves the React page and answers `/api/...`. Before it reads D1 or R2 it checks the account, that the terms were accepted, the person's role in the project and, for a locked project, the team password. The checks engine is a second Worker, in Python, with no address of its own: only the site's Worker can call it. It holds the same code as the laptop's review (`app/engine.py`, `app/review_core.py`, `checks/maf/`), so a package gets the same answer on both, every time. A package can be added on the site too, its files going into the project's private storage, and waits there to be read. Reading it is the one step still done on the laptop, because it needs the AI reader and the original PDFs: there a package is read, and the Packages and BOQs screen puts the project online with one button (`web/scripts/import_project.py`), sending only what is new and keeping what was confirmed or decided online. Agents reach the same checks through the MCP server (`app/mcp_server.py`), which only reads.
+
+It is built like the AI Methods hackathon app, a Cloudflare Worker with a React page, Better Auth and D1, on Luca's Cloudflare account. On the laptop it runs with `npm run dev` in `web/`, and `npm test` there runs its 91 tests; [`web/README.md`](web/README.md) has the steps.
+
+### One tick, there and back
+
+![One tick, there and back: the reviewer ticks a reading, the site Worker checks the account and role and sends the change with the readings, decisions and rules to the checks engine, the new review comes back, is stored, and the page shows the draft letter checked again](docs/images/round_trip.svg)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Rev as Reviewer
+    participant P as Page (React)
+    participant W as Site Worker
+    participant E as Checks engine (Python)
+    participant DB as D1 and R2
+    Rev->>P: ticks a reading, or keeps a finding
+    P->>W: POST the change
+    W->>W: account, terms, role, team password
+    W->>DB: the package's readings, decisions, BOQ lines, rule tables
+    W->>E: one review and the one change
+    E->>E: apply the change, run every check, draft A, B or C
+    E-->>W: the new review (it keeps nothing)
+    W->>DB: store the review and the activity
+    W-->>P: the new review
+    P-->>Rev: the letter, the comments and the counts, again
+```
+
+### Where AI is, and where it is not
+
+```mermaid
+flowchart TB
+    subgraph read["Reading, with AI"]
+        direction LR
+        R1["AI reader<br/>values, quotes, pages<br/>from the PDFs"]
+        R2["Page classifier<br/>what kind of page"]
+        R3["Family classifier<br/>which product family"]
+        R4["Rule in words<br/>to a rule row"]
+        R5["What a BOQ line asks<br/>to items to check"]
+    end
+    subgraph gate["A person"]
+        G1["confirms each reading:<br/>extracted to verified"]
+        G2["saves the rule,<br/>or not"]
+    end
+    subgraph decide["Deciding, with fixed rules"]
+        direction LR
+        C1["D1 to D4<br/>documents"]
+        C2["V1 to V3, E1<br/>values, ecodesign"]
+        C3["C, P, Q<br/>checklist, consultant,<br/>BOQ"]
+        C4["H1<br/>drinking water"]
+        C5["S1 to S6, K1 to K3<br/>fit check in Revit"]
+        ST["draft_status<br/>A, B or C"]
+    end
+    R1 --> G1
+    R2 --> G1
+    R3 --> G1
+    R5 --> G1
+    R4 --> G2
+    G1 --> decide
+    G2 --> decide
+    C1 & C2 & C3 & C4 --> ST
+    ST --> H["The reviewer decides and signs"]
+    classDef ai fill:#ece9fb,stroke:#6250d6,color:#1b1446
+    classDef rule fill:#e3efe8,stroke:#1e5a3c,color:#0f2e1f
+    classDef person fill:#fdeee4,stroke:#eb6834,color:#3d1a09
+    class R1,R2,R3,R4,R5 ai
+    class C1,C2,C3,C4,C5,ST rule
+    class G1,G2,H person
+```
+
+Everything in `checks/` is plain Python with no AI and no network: the same package and the same dates give the same result every time, and every result names its rule and that rule's status. The AI only reads, and what it reads counts only once a person confirms it. Every AI output is labelled as AI output on the page.
+
+### How our own models work
+
+RightFit has two models of its own, trained from scratch with scikit-learn on real packages (`model/`). They are not neural networks: each is a TF-IDF text representation followed by a logistic regression, which is a single linear layer with a softmax at its end. We chose that on purpose. With the few labelled examples we have (21 form rows for 13 families, for the family model), a deep network would learn them by heart; a linear model trains in seconds on a laptop, and its weights show which words made it choose.
+
+```mermaid
+flowchart LR
+    T["The text of one PDF page<br/>(or one form row)"] --> N["normalize<br/>lower case, no diacritics,<br/>single spaces"]
+    N --> C["character 3 to 5-grams<br/>'dec', 'ecl', 'cla', ..."]
+    N --> Wd["words and word pairs<br/>'declaratie', 'de conformitate'"]
+    C --> TF["TF-IDF<br/>a weight for each n-gram:<br/>frequent here, rare elsewhere"]
+    Wd --> TF
+    TF --> X["one long vector x<br/>thousands of numbers,<br/>almost all zero"]
+    X --> LR["logistic regression<br/>score per type = w · x + b<br/>softmax to probabilities"]
+    LR --> O["for example<br/>data sheet 0.81<br/>declaration 0.09<br/>certificate 0.04 ..."]
+    O --> K["the page type,<br/>labelled as AI output"]
+    classDef ai fill:#ece9fb,stroke:#6250d6,color:#1b1446
+    classDef rule fill:#e3efe8,stroke:#1e5a3c,color:#0f2e1f
+    class LR,O,K ai
+    class N,C,Wd,TF,X rule
+```
+
+Training finds one weight per n-gram for each page type, balanced so a rare type counts as much as a common one. Character n-grams let it read words cut by a bad PDF text layer, or written with and without diacritics. Each model is scored once, on locked pages it never saw, against the plain way (keyword search, or the family's own words); the scores are in [where AI is used](#where-ai-is-used). The trained files are not in Git, because they keep words learned from real documents; they are in a private repository on Hugging Face.
+
+The AI reader is a different thing: a general language model (through the Claude command line on the laptop), asked for each value with its unit, the file, the page and the quoted line, as JSON. Its answers are kept as `extracted` and count only once a person confirms them; a stricter schema and validator for it are in review.
+
+### How a value travels
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> extracted: the AI reads it,<br/>with file, page and quote
+    extracted --> verified: a person ticks it
+    extracted --> unclear: not stated in the documents
+    verified --> [*]: checks may pass
+    unclear --> [*]: checks say unclear
+    note right of extracted
+        a check on it shows
+        what it would say,
+        never pass
+    end note
+```
+
+### How the draft letter is decided
+
+```mermaid
+flowchart TD
+    A["Every check's result<br/>pass · info · flag · unclear"] --> B{"A blocking check flags?<br/>no data sheet naming the model,<br/>a blocking checklist item missing"}
+    B -->|yes| C["C · Revise and resubmit"]
+    B -->|no| D{"Any flag or unclear,<br/>or an AI suggestion<br/>the reviewer added?"}
+    D -->|yes| E["B · Approved as noted"]
+    D -->|no| F["A · Approved"]
+    C & E & F --> G["A draft: the reviewer<br/>changes it and signs"]
+    classDef rule fill:#e3efe8,stroke:#1e5a3c,color:#0f2e1f
+    classDef person fill:#fdeee4,stroke:#eb6834,color:#3d1a09
+    class A,B,C,D,E,F rule
+    class G person
+```
+
+Written rules, not a model (`checks/maf/status.py`). The letter is computed twice: on the values as they stand, and on what they would be once confirmed.
+
+### The Revit link
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Rv as Revit (pyRevit)
+    participant W as RightFit online
+    actor Pe as The person, in a browser
+    Rv->>W: Connect this computer
+    W-->>Rv: a short code, a long secret
+    Rv->>Pe: opens the approval page
+    Pe->>W: signs in, checks the code, approves
+    Rv->>W: asks again with its secret
+    W-->>Rv: a token, given once (only its SHA-256 is kept)
+    Rv->>W: Send project data: the pump sets
+    Rv->>Rv: Check Pump: S1 to S6 in the room
+    Rv->>W: the check, its results and a 3D picture
+    Pe->>W: Preview in Revit, on the Fit check tab
+    W-->>Rv: the command, for that person's linked Revit
+    Rv->>Rv: draws the set in the open model
+```
+
+Revit never sees a password; a token acts for one person with their role in each project, and unlinking the computer stops it at once. The makers' families and the project's Revit files stay on the computer that runs Revit.
+
+## The fit check in Revit
+
+Jeff's part, merged on 17 Nov 2026 and grown since: `revit/` and `checks/space/`, with its specs in `spec/features/revit_fit_check.md`, `revit_link.md` and `right_fit.md`. It runs inside the project's own Revit model through pyRevit, a free add-in that runs Python in Revit, on the Windows computer that has Revit.
+
+The architect clicks the pump set in the model. RightFit finds the room it stands in, also in a linked model, and reads the room's outline and height, its doors, everything else standing in it, the pipes that end at the pump and the pump's circuit. It checks the set where it stands and lists how each alternative from the data sheets would do in the same place:
+
+| Check | Question | Rule and its status |
 |---|---|---|
-| ![The list of files of revision 4 against revision 3: unchanged, renamed, changed, new and removed](docs/images/since.png) | ![The Rules screen: rules the consultant typed in words or wrote by hand, switched on or off](docs/images/rules.png) | ![The peak flow and head a building needs, the suggested set's curve and the sets that fit](docs/images/booster.png) |
+| S1 | Does the set stand inside the room and under its ceiling? | I9-2022 art. 19.2 |
+| S2 | Does it hit anything drawn in the model, the door swings included? | I9-2022 art. 19.2 |
+| S3 | Is the service space around it free? | the consultant's own figures for the project; there is no legal one |
+| S4 | Does it go through a door of the room, standing, on its narrow side? | I9-2022 art. 17.11 |
+| S5 | Does one pump alone give the building's flow at its head, read on the data sheet's curve? | I9-2022 art. 6.56 |
+| S6 | Is there an approval for contact with drinking water? | Order MS 275/2012, read on the official text |
+
+The rules in `data/space/rules.csv` were approved by Luca on 26 Nov 2026, with the values of the IS 015 candidates.
+
+```mermaid
+flowchart LR
+    A["Click the pump<br/>in the Revit model"] --> B["RightFit reads its room<br/>doors, contents,<br/>pipes, circuit"]
+    B --> C["S1 to S6<br/>fits the room, clashes,<br/>service space, door,<br/>one pump, drinking water"]
+    C --> RF["The right fit<br/>the smallest set that<br/>fits and serves"]
+    RF --> D["Next Option<br/>each alternative<br/>in its place"]
+    D --> E["Swap, once you confirm<br/>Ctrl+Z puts it back"]
+    E --> F["K1 to K3<br/>pipes, circuit, weight"]
+    C -.->|"Revit link"| O["The Fit check tab<br/>online"]
+    classDef rule fill:#e3efe8,stroke:#1e5a3c,color:#0f2e1f
+    classDef person fill:#fdeee4,stroke:#eb6834,color:#3d1a09
+    class B,C,RF,F,O rule
+    class A,D,E person
+```
+
+Next Option shows each alternative in the pump's place as a preview: the maker's Revit family or 3D DWG when the project has it, otherwise a stand-in drawn from the catalogue sizes. A family is drawn from a shape saved once by Prepare Models, because loading the makers' families froze Revit; `revit/README.md` says how. Swap puts the chosen alternative into the model once the architect confirms it. It keeps the mark and comments, writes RightFit's verdict into the element and shows what the swap changes: pipe ends that no longer meet the set (K1), more motor power on the circuit, which goes back to the electrical engineer (K2), and the change in weight, which goes to the structural engineer (K3). Ctrl+Z undoes the whole swap.
+
+The checks are the same plain Python file the tests run, with no AI and no network. A value read from the model counts as the design's own; a value from a data sheet stays `extracted` until a person confirms it, and until then a verdict is what the check would say. Every result names its rule and the rule's status, and the report says that RightFit does not certify. The project's own data (the alternatives, the service space, the makers' files) stays in `data/projects/<project>/revit/`, outside Git. It has been tried by hand in Revit 2026 on a test room built from D-04 (`docs/decisions.md`, 17 and 30 Nov), not yet on the project's model.
+
+What the review of the code on 17 Nov 2026 found:
+
+- the door check takes the door's width parameter, not the clear opening, so a set within a few centimetres of the width passes and may still not get through;
+- the circuit check compares the motors' output power, not the power they draw, so a less efficient set with the same motors adds load without a flag;
+- every door is taken to open into the room and every obstacle as a box along the model's axes, so a diagonal pipe or a turned set can show a clash that is not there; these are false alarms, never missed clashes;
+- a set whose data sheet leaves a size empty stops the check with an error, and Test Room deletes any room named like the test room, so it must not be pressed in the project's model; both are to fix before it is used on the project's model.
 
 ## Where AI is used
 
@@ -95,42 +407,19 @@ More in [`spec/constitution/mission.md`](spec/constitution/mission.md) §8 and i
 
 The two models taught us two things. The first page classifier learned only from public manufacturer PDFs and found 15 % of the data sheet pages of real packages; trained on real packages as well, the second finds 69 %, so a model has to learn from pages like the ones it will read. And words written by someone who knows the trade can beat a model that had too few examples: with 21 training rows for 13 families, the family model got 28 of 37 locked rows right, the family's words 35.
 
-## RightFit online
+## Who gets in, and what they see
 
-RightFit online is where the team works, at https://rightfit.hackathon-team6-cubicasa-app.workers.dev since 20 Nov 2026 (`web/`, spec `spec/features/rightfit_online.md`). The consultant opens a project and invites the other reviewers, the client and the contractor, and the contractor invites its subcontractors. Each person signs in with Google or with an email and sees what their role lets them see; a subcontractor never sees another subcontractor's part. The team that runs it has a Management page and an activity log, and Management never opens a project's packages, files or BOQ.
+RightFit online has been live since 20 Nov 2026 (`web/`, spec `spec/features/rightfit_online.md`). The consultant opens a project and invites the other reviewers, the client and the contractor, and the contractor invites its subcontractors. Each person signs in with Google or with an email and sees what their role lets them see; a subcontractor never sees another subcontractor's part. The team that runs it has a Management page and an activity log, and Management never opens a project's packages, files or BOQ.
 
 ![Who invites whom: the consultant opens the project and invites the designer, the site supervisor and the client, who review, and the contractor, who invites two subcontractors. Each subcontractor sees its own branch and never the other's. An invitation is a link for one email, valid 14 days. A locked project opens its packages, files, review and BOQ only with the team password as well, and Management sees people and projects, never the packages](docs/images/chain.svg)
-
-Since 21 Nov the project's own data is online too: the 51 packages with their original files, RightFit's review of the packages already read, the rules the checks used, and the BOQ lines, never the prices. It sits in a locked project, which opens only for its members and only with the team password as well, and the files are in a private bucket in Western Europe. A package RightFit has read opens in the three steps, problems, readings and answer, with every check and what passed, its pages beside them with the quoted lines marked, and what changed since the previous revision. A Rules tab shows the law's rules, the reviewers' checklist and the consultant's own, and a Booster sizing tab sizes a building's booster set from the catalogue. Since the evening of 21 Nov the reviewers work there and only there: they tick what the AI read, keep a finding in the answer or mark it as not a problem with the reason, and decide on the AI's suggestions, while the consultant switches the consultant's rules on or off and writes new ones. Each change runs the checks again, in a Python Worker on Cloudflare that holds the laptop's own review code and answers only the site.
 
 ![How a person gets in, in four steps along a line: 01 your account, with Google or an email and a password; 02 the terms, which open the first time and again when they change, with a box ticked, I agree; 03 your role, from an invitation link for your email or a project you open; 04 the team password, for a locked project and its own data, as a field fills with dots and a lock opens](docs/images/way_in.svg)
 
 A person gets in in four steps: an account, with Google or with an email and a password; the terms, which open the first time and again when they change; a role in the project, from an invitation for their email or from a project they open; and, for a locked project, the team password as well. The person who invites sends the link in their own email, because RightFit online sends no email.
 
-Since 26 Nov RightFit keeps a knowledge graph of the products that come back from one project to the next: pipes, cables, valves and boilers. Pumps and air handling units stay out, because the same unit with the same duty point almost never comes back. Fixed rules read each product line (producer, type, sizes) out of the forms, the register of the previous project and the BOQ lines, with no AI and no cost (`ingest/products.py`, `ingest/graph.py`, spec `spec/features/knowledge_graph.md`), and the import puts the graph online. Management has a page for RightFit's own team, Inside RightFit, that shows how a package goes through RightFit with that package's own numbers, every tool with who does the work (AI, rules or a person) and its score, and the graph drawn. It opens a project only for an admin who is a member of it. The consultant's people have their own page in each project, Product lines: every product line with what RightFit read, its sizes, the forms that submitted it and their answers, the documents that came with it and the lines of the project's BOQ it covers or might cover, together with the consultant's other projects that accepted the data processing agreement of 26 Nov 2026. Every file online also carries its fingerprint, so the same file is recognised in another package whatever it is called: on the Readings step a reviewer sees what a person already confirmed on it there and confirms it here with one click, or sees what was read differently. The BOQ page shows where each line stands: approved, submitted and waiting, returned, approved in the earlier project, perhaps covered, with no form, or not matched yet, from the forms that cover it and the answer a reviewer records on each package.
+The project's own data (the 51 packages with their original files, RightFit's review of the packages already read, the rules, the BOQ lines without prices) sits in a locked project, and the files in a private bucket in Western Europe. Management has a page for RightFit's own team, Inside RightFit, that shows how a package goes through RightFit with its own numbers, every tool with who does the work (AI, rules or a person) and its score, and the knowledge graph drawn; it opens a project only for an admin who is a member of it. A public, anonymous practice survey at `/survey` asks people in the industry how material approval forms go today, as the baseline for what RightFit saves.
 
 The terms, privacy policy, data processing agreement, cookie policy and legal notice are in `web/legal/`. They are drafts: the operator's details and a lawyer's review are still missing.
-
-It is built like the AI Methods hackathon app, a Cloudflare Worker with a React page, Better Auth and D1, on Luca's Cloudflare account. On the laptop it runs with `npm run dev` in `web/`, and `npm test` there runs its 42 tests; [`web/README.md`](web/README.md) has the steps.
-
-## How it works
-
-```mermaid
-flowchart LR
-    U["Consultant, reviewers,<br/>contractor, subcontractors"] -->|"Google or email"| W
-    subgraph online["RightFit online, on Cloudflare"]
-        direction LR
-        W["Site Worker<br/>accounts, roles, invitations,<br/>team password"] <-->|"each change,<br/>the new review"| E["Checks engine<br/>a Python Worker,<br/>the checks in plain Python"]
-        W --> S[("D1 and R2, private<br/>projects, people, packages,<br/>files, reviews, rules")]
-    end
-    N["A new package"] -.->|"read and imported<br/>from the laptop, for now"| S
-    classDef rule fill:#e3efe8,stroke:#1e5a3c,color:#0f2e1f
-    classDef person fill:#fdeee4,stroke:#eb6834,color:#3d1a09
-    class E rule
-    class U person
-```
-
-Everything a reviewer does happens online. The site's Worker checks the account, the role and, for a locked project, the team password before it reads D1 or R2. When a reviewer ticks a reading, keeps or dismisses a finding or decides on an AI suggestion, or the consultant changes a rule, the Worker sends the change to the checks engine (`web/engine/`), a Python Worker that only the site can call. The engine runs the same checks as the laptop app (`app/review_core.py`), sends back the new review and keeps nothing; the Worker stores it. A package can be added on the site too, its files going into the project's private storage, and waits there to be read. Reading it is the one step still done on the laptop: there a package is read, and the Packages and BOQs screen puts the project online with one button (`web/scripts/import_project.py`), sending only what is new and keeping what was done online. Agents reach the same checks through the MCP server (`app/mcp_server.py`), which only reads, and our two models are kept in the private repository on Hugging Face.
 
 ## Parts, and when they came
 
@@ -144,63 +433,23 @@ Everything a reviewer does happens online. The site's Worker checks the account,
 | The rule watch, what changed since the last revision, and the family classifier | [`ingest/`](ingest/), [`app/`](app/), [`model/`](model/) | 17 Nov 2026 |
 | The fit check in Revit | [`revit/`](revit/), [`checks/space/`](checks/space/) | 17 Nov 2026 |
 | RightFit online: accounts, roles, invitations, Management and the legal documents | https://rightfit.hackathon-team6-cubicasa-app.workers.dev | 20 Nov 2026 |
-| The project's data online, with the review of each read package and the rules | the same site, in a locked project | 21 Nov 2026 |
-| The checks engine online, and the review done online by the reviewers | the same site, [`web/engine/`](web/engine/) | 21 Nov 2026 |
+| The project's data online, the checks engine, and the review done online | the same site, [`web/engine/`](web/engine/) | 21 Nov 2026 |
 | Our two models on Hugging Face | a private repository | 21 Nov 2026 |
-| One app: the pages with their marks, the revision comparison, the dates, the downloads and the booster sizing online; the laptop adds new packages | the same site, [`app/review/`](app/review/) | 21 Nov 2026 |
-| The knowledge graph of products that come back across projects, Inside RightFit for the team, and Product lines for the consultant | [`ingest/`](ingest/), the same site | 26 Nov 2026 |
+| The Revit link, the knowledge graph, Product lines, the same file recognised in another package, the BOQ register and the practice survey | [`web/`](web/), [`ingest/`](ingest/) | 26 Nov 2026 |
+| The right fit, Place in Revit, and the drawings on the Fit check tab | [`checks/space/`](checks/space/), [`web/src/`](web/src/) | 30 Nov 2026 |
+| The project's floor plan, the options board, the scoreboard and editing the team | [`ingest/floor_plan.py`](ingest/floor_plan.py), [`web/`](web/) | 1 Dec 2026 |
+| The new look: four tabs and a Library menu, the simulators, AR from a QR code, rules search, the page large beside the review, BOQ search and filters | [`web/`](web/), [`ingest/boq.py`](ingest/boq.py) | 2 Dec 2026 |
+| The way in: the route a set is brought in by, door by door | [`ingest/delivery_route.py`](ingest/delivery_route.py) | 3 Dec 2026 |
 
-## The fit check in Revit
+## Where we are (3 Dec 2026)
 
-Jeff's part, merged on 17 Nov 2026: `revit/` and `checks/space/`, with its spec in `spec/features/revit_fit_check.md`. The MAF review checks what a product is; the fit check shows where it goes. It runs inside the project's own Revit model through pyRevit, a free add-in that runs Python in Revit, on the Windows computer that has Revit.
-
-The architect clicks the pump set in the model. RightFit finds the room it stands in, also in a linked model, and reads the room's outline and height, its doors, everything else standing in it, the pipes that end at the pump and the pump's circuit. It checks the set where it stands and lists how each alternative from the data sheets would do in the same place:
-
-| Check | Question | Rule and its status |
-|---|---|---|
-| S1 | Does the set stand inside the room and under its ceiling? | I9-2022 art. 19.2, to confirm |
-| S2 | Does it hit anything drawn in the model, the door swings included? | I9-2022 art. 19.2, to confirm |
-| S3 | Is the service space around it free? | the consultant's own figures for the project; there is no legal one |
-| S4 | Does it go through a door of the room, standing, on its narrow side? | I9-2022 art. 17.11, to confirm |
-| S5 | Can one pump alone carry the duty, as the standby test found? | I9-2022 art. 6.56, confirmed by Luca |
-| S6 | Is there an approval for contact with drinking water? | Order MS 275/2012, read on the official text |
-
-```mermaid
-flowchart LR
-    A["Click the pump<br/>in the Revit model"] --> B["RightFit reads its room<br/>doors, contents,<br/>pipes, circuit"]
-    B --> C["S1 to S6<br/>fits the room, clashes,<br/>service space, door,<br/>standby, drinking water"]
-    C --> D["Next Option<br/>each alternative<br/>in its place"]
-    D --> E["Swap, once you confirm<br/>Ctrl+Z puts it back"]
-    E --> F["K1 to K3<br/>pipes, circuit, weight"]
-    classDef rule fill:#e3efe8,stroke:#1e5a3c,color:#0f2e1f
-    classDef person fill:#fdeee4,stroke:#eb6834,color:#3d1a09
-    class B,C,F rule
-    class A,D,E person
-```
-
-Next Option shows each alternative in the pump's place as a preview: the maker's Revit family or 3D DWG when the project has it, otherwise a stand-in drawn from the catalogue sizes. A family is drawn from a shape saved once by Prepare Models, because loading the makers' families froze Revit; `revit/README.md` says how. Swap puts the chosen alternative into the model once the architect confirms it. It keeps the mark and comments, writes RightFit's verdict into the element and shows what the swap changes: pipe ends that no longer meet the set (K1), more motor power on the circuit, which goes back to the electrical engineer (K2), and the change in weight, which goes to the structural engineer (K3). Ctrl+Z undoes the whole swap.
-
-The checks are the same plain Python file the tests run, with no AI and no network. A value read from the model counts as the design's own; a value from a data sheet stays `extracted` until a person confirms it, and until then a verdict is what the check would say. Every result names its rule and the rule's status, and the report says that RightFit does not certify. The project's own data (the alternatives, the service space, the makers' files) stays in `data/projects/<project>/revit/`, outside Git.
-
-What the review of the code on 17 Nov 2026 found:
-
-- the door check takes the door's width parameter, not the clear opening, so a set within a few centimetres of the width passes and may still not get through;
-- the circuit check compares the motors' output power, not the power they draw, so a less efficient set with the same motors adds load without a flag;
-- every door is taken to open into the room and every obstacle as a box along the model's axes, so a diagonal pipe or a turned set can show a clash that is not there; these are false alarms, never missed clashes;
-- a set whose data sheet leaves a size empty stops the check with an error, and Test Room deletes any room named like the test room, so it must not be pressed in the project's model; both are to fix before it is used on the project's model.
-
-It has been tried in Revit 2026 on a test room, not yet on the project's model, and its rules wait for Luca.
-
-## Where we are (21 Nov 2026)
-
-- Two packages are read: P01, a set of Grundfos pumps, and P02, an air handling unit with its outdoor units, already at revision 4. Of what the AI read, 95 of 116 values and all 15 documents are confirmed; 21 values are not stated in the documents and stay unclear.
-- 48 more packages from the same project are on our laptops, and since 21 Nov in RightFit online as well. The app lists them; none is read yet.
-- All 28 legal rules in `data/maf/rules.csv` have been read in the official text, the last nine on 16 Nov. The other four are reviewers' practice and one engineer's input, and each rule shows which it is.
-- On 17 Nov the rule watch started asking the official sources whether the act behind a rule changed (all 28 unchanged on its first run), the reviewer's decisions moved into the project folder, a resubmission began to show what changed since the previous revision, and our second own model started naming a product's family from its form row, though the family words still beat it (35 against 28 of 37 rows). Jeff's fit check in Revit was merged the same day; see above.
-- RightFit online has been live since 20 Nov, with Google sign-in. Since 21 Nov it holds the project's own data in a locked project, and the reviewers do the review there: each change runs the checks again online, in a Python Worker; see above.
-- RightFit is one app since the night of 21 Nov: everything a reviewer does is online, and the app on the laptop adds a new package and sends it there. Its review screens now point to the same package online.
-- 197 tests for the Python part (`pytest`) and 42 for RightFit online (`npm test` in `web/`) pass.
+- Two packages are read and checked by a person: P01, a set of Grundfos pumps, and P02, an air handling unit with its outdoor units, at revision 4. Luca confirmed 95 of 116 values and all 15 documents; 21 values are not stated in the documents and stay unclear. On those confirmed values RightFit drafts B for both, where Luca's own reference answer is A (`eval/reference_answers/`): the gap is what we study next.
+- 51 packages of the same project are in RightFit online, in a locked project, with their original files and the BOQ lines.
+- All 28 legal rules in `data/maf/rules.csv` were read in the official text, and each rule's dates pick the law in force on the review date. The other four rules are reviewers' practice and one engineer's input, and each rule shows which it is. Since 17 Nov the rule watch asks the official sources whether the act behind a rule changed (all 28 unchanged on its first run).
+- The fit check finds the right fit in the room, has been tried in Revit 2026 on a test room, and draws the room, the options, the way in and the simulators online; its rules were approved by Luca on 26 Nov.
+- RightFit online has been live since 20 Nov, with Google sign-in, and since 21 Nov the reviewers do the review there and only there; the app on the laptop adds a new package and sends it online, and its review screens point to the same package online.
 - Since 21 Nov our two scored models are in a private repository on Hugging Face, with a card for the whole project.
+- 216 tests for the Python part (`pytest`) and 91 for RightFit online (`npm test` in `web/`) pass.
 - All the packages come from one project, so for now the results are a demonstration, not an evaluation.
 
 The project started as a kitchen hood selector. On 5 Nov 2026 the team moved it to MAF review, and the hood version stays in the Git history.
@@ -259,7 +508,7 @@ flowchart LR
 | [`tests/`](tests/) | the tests: run `pytest` |
 | [`revit/`](revit/) | Jeff's fit check in Revit |
 | [`spec/`](spec/) | the plan: mission, roadmap, tools and each feature |
-| [`docs/`](docs/) | decisions, the data map, the rules, the other notes and the images of this README; `docs/images/make_diagrams.py` draws the three steps, the chain of invitations and the way in |
+| [`docs/`](docs/) | decisions, the data map, the rules, the other notes and the images of this README; `docs/images/make_diagrams.py` draws the animated drawings: the three steps, the chain of invitations, the way in, the BOQ search, the right fit and one tick through the backend |
 
 The files in the root:
 
