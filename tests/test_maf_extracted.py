@@ -12,7 +12,7 @@ PACKAGES = sorted((ROOT / "data/maf/extracted").glob("*.json"))
 FAMILIES = {name for r in load("family_documents.csv") for name in r["family"].split(";")} - {"all"}
 # Document types listed in the spec, section 4.
 DOC_TYPES = {"data_sheet", "eu_declaration_of_conformity", "declaration_of_performance", "product_certificate",
-             "other_certificate", "selection_report", "manual", "other"}
+             "other_certificate", "selection_report", "drinking_water_approval", "manual", "other"}
 
 
 def values(pkg):
