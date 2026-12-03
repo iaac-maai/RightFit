@@ -43,3 +43,17 @@ It needs `ezdxf` (requirements.txt).
 ## 6. Later
 - Other rooms lit up as their packages and checks come in: the plan as a map of the project.
 - More floors, each with its rooms.
+
+## The way in (3 Dec 2026)
+
+`ingest/delivery_route.py` adds to a plan the way a set is brought in. `--list` numbers the plan's doors from the top of
+the plan down; a person names the doors a delivery passes, in order (`--doors 35,31,20,4` for IS 015). The script finds a
+walkable route through them on a 50 mm grid with the walls blocked, kept towards the middle of the corridors, and writes
+into the plan each door's opening, measured on the drawing's leaves (both leaves of a double door), and the narrowest
+passage between walls along the way, away from the doors: the widest thing that still gets through each leg.
+
+On the project page the plan alternates between the plan and the way in, for the set in the latest fit check: the route
+draws itself, the set's footprint travels along it, and each door and the narrowest passage say whether the set's narrower
+side goes through. A drawn leaf is a little more than the clear opening (the frame, the open leaf's thickness), and
+turning a long set round a corner is not checked: the legend says both. The plan's room also pulses with the fit check's
+answer (green fits and caters, amber fits only, red does not fit).

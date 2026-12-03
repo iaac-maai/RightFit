@@ -351,3 +351,34 @@
 .ar-modes { justify-self: start; background: rgba(118, 118, 128, .12); }
 .ar-modes button { padding: 9px 16px; font-size: 14px; }
 .rules-find { display: block; width: 100%; max-width: 520px; margin: 10px 0 14px; padding: 9px 14px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font: inherit; }
+
+/* ------------------------------------------------------------------ the project's plan: the room's answer and the way in */
+.floor-map .sheet-head { flex-wrap: wrap; gap: 8px; }
+.fl-phase { margin-left: auto; }
+.fl-way-line { fill: none; stroke: #1d5fa8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: fl-draw 6.5s ease-in-out forwards; }
+@keyframes fl-draw { to { stroke-dashoffset: 0; } }
+.fl-set rect { fill-opacity: .85; stroke: #fff; stroke-width: 40; }
+.fl-set.ok rect { fill: #2f7d4f; }
+.fl-set.no rect { fill: #c2402f; }
+.fl-door-tag rect { stroke: none; }
+.fl-door-tag.ok rect { fill: #e3f1e8; }
+.fl-door-tag.no rect { fill: #fbe9e6; }
+.fl-door-tag text { font-weight: 600; }
+.fl-door-tag.ok text { fill: #23683f; }
+.fl-door-tag.no text { fill: #b3321f; }
+.fl-door-tag, .fl-way g.ok, .fl-way g.no { animation: fl-fade .4s ease-out both; }
+@keyframes fl-fade { from { opacity: 0; } to { opacity: 1; } }
+.fl-way g.ok circle { fill: #2f7d4f; } .fl-way g.no circle { fill: #c2402f; }
+.fl-way g.ok > text, .fl-way g.no > text { fill: var(--ink); }
+.fl-way-legend text { fill: var(--ink-2); }
+.fl-way-legend text.b { font-weight: 700; fill: var(--ink); }
+.fl-way-legend.no text.b { fill: #b3321f; }
+@media (prefers-reduced-motion: no-preference) {
+  .fl-room.pulse-ok { animation: fl-pulse-ok 2.4s ease-in-out infinite; }
+  .fl-room.pulse-no { animation: fl-pulse-no 2.4s ease-in-out infinite; }
+  .fl-room.pulse-half { animation: fl-pulse-half 2.4s ease-in-out infinite; }
+}
+@keyframes fl-pulse-ok { 50% { fill: rgba(47, 125, 79, .35); } }
+@keyframes fl-pulse-no { 50% { fill: rgba(194, 64, 47, .32); } }
+@keyframes fl-pulse-half { 50% { fill: rgba(201, 138, 18, .32); } }
+@media (prefers-reduced-motion: reduce) { .fl-way-line { animation: none; stroke-dashoffset: 0; } }
