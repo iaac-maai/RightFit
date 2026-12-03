@@ -59,7 +59,7 @@ A D1 table, `passport_entry` (`web/migrations/0010_pump_passport.sql`), like `fo
 - A deleted account leaves its values, shown as by "a former member".
 - The activity log keeps who changed which section, never the values.
 
-**The migration must be applied to the live database before this is deployed**, or the record page fails.
+**Apply the migration to the live database before this is deployed.** Without the table the record still opens as before, with "Passport not available yet" in place of the sections, and saving or confirming answers 503 and says nothing was saved.
 
 ## 7. API
 

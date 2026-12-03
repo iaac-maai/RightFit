@@ -4,7 +4,7 @@
 // access() and seesForms() of project_data.ts.
 import { json, type Env, type MemberRow, type User } from "./data";
 import { approved, laterRevision, pumpIds, record, type HandoverForm, type Review } from "./handover_rules";
-import { confirm, passport, save, type Pump } from "./passport";
+import { change, confirm, passport, save, type Pump } from "./passport";
 import { access, keys, seesForms } from "./project_data";
 
 interface Row {
@@ -71,7 +71,7 @@ async function one(request: Request, env: Env, at: { projectId: string; code: st
   if (!full) return notFound();
   const product = [full.product.name, full.product.model].filter(Boolean).join(" · ");
   const pump: Pump = { projectId, code, itemId, approved: approved(row.answer), product };
-  if (action) return (action.endsWith("confirm") ? confirm : save)(request, env, pump, me, user);
+  if (action) return change(action.endsWith("confirm") ? confirm : save, request, env, pump, me, user);
   const newer = laterRevision(rows, row);
   let later = null;
   if (newer) {

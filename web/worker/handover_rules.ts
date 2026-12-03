@@ -49,7 +49,7 @@ export interface HandoverList { project: string; forms: HandoverForm[] }
 export type HandoverOne = {
   project: string; code: string; formNo: string; revision: number;
   later: { code: string; formNo: string; revision: number; listed: string | null } | null; // listed: a pump of it to open
-  passport: PassportView;
+  passport: PassportView | null; // null: not available yet (its table is not there)
 } & ({ approved: false; product: PumpRecord["product"] } | ({ approved: true; answer: string; answeredAt: string; answeredBy: string | null } & PumpRecord));
 
 // One pump's record, or null when the product is not a pump of this package

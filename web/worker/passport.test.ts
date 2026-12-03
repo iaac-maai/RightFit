@@ -179,3 +179,20 @@ test("no longer approved: what was recorded still shows, nothing new is taken", 
   assert.equal((await save(consultant, "delivery", delivery)).status, 409);
   assert.equal((await confirm(client, "delivery", [d.fields[2].entry.id])).status, 409);
 });
+
+// last: it drops the table, as on a database where migration 0010 has not been applied
+test("without the table the record still opens, and saving says why it cannot", async () => {
+  database.exec("UPDATE form_answer SET answer = 'A' WHERE code = 'P01'");
+  database.exec("DROP TABLE passport_entry");
+  const answer = await call(ONE, consultant);
+  assert.equal(answer.status, 200);
+  const r = (await answer.json()) as any;
+  assert.deepEqual([r.approved, r.answer, r.product.id, r.passport], [true, "A", "P01-1", null]);
+  assert.equal((await call("/api/projects/pr1/handover", consultant)).status, 200);
+  for (const refused of [await save(consultant, "delivery", delivery), await confirm(client, "delivery", [1])]) {
+    assert.equal(refused.status, 503);
+    assert.match(((await refused.json()) as { error: string }).error, /passport is not available yet/i);
+  }
+  // who may not save is still told that first
+  assert.equal((await save(designer, "delivery", delivery)).status, 403);
+});

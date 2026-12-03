@@ -154,8 +154,14 @@ function Record({ projectId, r }: { projectId: string; r: HandoverOne }) {
           </section>
         </>
       )}
-      {(r.approved || r.passport.sections.some((s) => s.fields.some((f) => f.entry))) && (
+      {r.passport && (r.approved || r.passport.sections.some((s) => s.fields.some((f) => f.entry))) && (
         <Passport path={`/api/projects/${projectId}/handover/${r.code}/${r.product.id}`} passport={r.passport} approved={r.approved} />
+      )}
+      {!r.passport && r.approved && (
+        <section className="ho-soon" aria-label="Pump passport">
+          <b>Passport not available yet</b>
+          <span>Manufacturer, identity, delivery, installation and warranty cannot be shown or entered yet.</span>
+        </section>
       )}
       <section className="ho-soon" aria-label="Maintenance, not built">
         <b>Maintenance: later</b>

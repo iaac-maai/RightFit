@@ -18,7 +18,30 @@ async function rows(env: Env, p: Pump) {
   return results;
 }
 
-export const passport = async (env: Env, p: Pump, me: MemberRow, user: User) => view(await rows(env, p), me.role, user.id, p.approved, p.product);
+// A database where migration 0010 has not been applied yet: the record still opens, without the passport. Only that
+// one error is caught; any other is a fault and stays one
+const noTable = (err: unknown) => /no such table: passport_entry/.test(String(err));
+const unavailable = () => json({ error: "The passport is not available yet: nothing was saved." }, 503);
+
+// The passport as this person sees it, or null while it is not available
+export async function passport(env: Env, p: Pump, me: MemberRow, user: User) {
+  try {
+    return view(await rows(env, p), me.role, user.id, p.approved, p.product);
+  } catch (err) {
+    if (noTable(err)) return null;
+    throw err;
+  }
+}
+
+// save or confirm, answering clearly when there is no table to write to
+export async function change(action: typeof save, ...args: Parameters<typeof save>) {
+  try {
+    return await action(...args);
+  } catch (err) {
+    if (noTable(err)) return unavailable();
+    throw err;
+  }
+}
 
 const notApproved = () => json({ error: "This pump is not approved now, so nothing new is recorded." }, 409);
 
