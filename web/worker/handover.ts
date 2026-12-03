@@ -1,8 +1,10 @@
 // The handover record (spec/features/handover_record.md): the approved pumps of a project and what was approved.
-// Read only, from what is already stored: nothing is copied. Who may read it is exactly who may open a package's
-// review: signed in with the terms accepted (index.ts), then access() and seesForms() of project_data.ts.
+// The record reads what is already stored: nothing is copied; the pump passport (passport.ts) adds what people record.
+// Who may read it is exactly who may open a package's review: signed in with the terms accepted (index.ts), then
+// access() and seesForms() of project_data.ts.
 import { json, type Env, type MemberRow, type User } from "./data";
 import { approved, laterRevision, pumpIds, record, type HandoverForm, type Review } from "./handover_rules";
+import { confirm, passport, save, type Pump } from "./passport";
 import { access, keys, seesForms } from "./project_data";
 
 interface Row {
@@ -11,9 +13,9 @@ interface Row {
 const notFound = () => json({ error: "No such record, or you cannot see it." }, 404);
 
 export async function handoverRoute(request: Request, env: Env, user: User, path: string, method: string): Promise<Response | null> {
-  const m = path.match(/^\/api\/projects\/([\w-]+)\/handover(?:\/(P\d+)\/([\w-]+))?$/);
-  if (!m || method !== "GET") return null;
-  const [, projectId, code, itemId] = m;
+  const m = path.match(/^\/api\/projects\/([\w-]+)\/handover(?:\/(P\d+)\/([\w-]+)(\/passport(?:\/confirm)?)?)?$/);
+  if (!m || method !== (m[4] ? "POST" : "GET")) return null;
+  const [, projectId, code, itemId, action] = m;
   const me: MemberRow | Response = await access(request, env, projectId, user);
   if (me instanceof Response) return me;
   if (!seesForms(me)) return notFound();
@@ -25,7 +27,8 @@ export async function handoverRoute(request: Request, env: Env, user: User, path
       WHERE p.project_id = ? ORDER BY p.code`,
   ).bind(projectId).all<Row>();
   const name = project?.name ?? "This project";
-  return code ? one(env, projectId, name, rows, code, itemId) : list(env, projectId, name, rows);
+  if (!code) return list(env, projectId, name, rows);
+  return one(request, env, { projectId, code, itemId, action }, name, rows, me, user);
 }
 
 // A package's review and its products' families; null while it is not read
@@ -57,19 +60,25 @@ async function list(env: Env, projectId: string, project: string, rows: Row[]) {
   return json({ project, forms: forms.filter((f) => f !== null) });
 }
 
-async function one(env: Env, projectId: string, project: string, rows: Row[], code: string, itemId: string) {
+// One pump's record; with an action, a change to its passport
+async function one(request: Request, env: Env, at: { projectId: string; code: string; itemId: string; action?: string },
+  project: string, rows: Row[], me: MemberRow, user: User) {
+  const { projectId, code, itemId, action } = at;
   const row = rows.find((r) => r.code === code);
   const found = row ? await read(env, projectId, code) : null;
   if (!row || !found || !pumpIds(found.items).includes(itemId)) return notFound();
   const full = record(found.review, found.items, itemId, await files(env, projectId, code), row.answeredAt ?? "");
   if (!full) return notFound();
+  const product = [full.product.name, full.product.model].filter(Boolean).join(" · ");
+  const pump: Pump = { projectId, code, itemId, approved: approved(row.answer), product };
+  if (action) return (action.endsWith("confirm") ? confirm : save)(request, env, pump, me, user);
   const newer = laterRevision(rows, row);
   let later = null;
   if (newer) {
     const there = approved(newer.answer) ? await read(env, projectId, newer.code) : null;
     later = { code: newer.code, formNo: newer.formNo, revision: newer.revision, listed: (there && pumpIds(there.items)[0]) ?? null };
   }
-  const head = { project, code, formNo: row.formNo, revision: row.revision, later };
-  if (!approved(row.answer)) return json({ ...head, approved: false });
+  const head = { project, code, formNo: row.formNo, revision: row.revision, later, passport: await passport(env, pump, me, user) };
+  if (!pump.approved) return json({ ...head, approved: false, product: full.product });
   return json({ ...head, approved: true, answer: row.answer, answeredAt: row.answeredAt, answeredBy: row.answeredBy, ...full });
 }

@@ -5,6 +5,7 @@ import "../handover.css";
 import { ApiError, api, go } from "../api";
 import { day, plural } from "../format";
 import type { HandoverList, HandoverOne } from "../../worker/handover_rules";
+import { Passport } from "./Passport";
 import { fileUrl, TeamLock } from "./ProjectData";
 
 const listPath = (projectId: string) => `/p/${projectId}/handover`;
@@ -153,13 +154,12 @@ function Record({ projectId, r }: { projectId: string; r: HandoverOne }) {
           </section>
         </>
       )}
-      <section className="ho-soon" aria-label="Delivery check, not built">
-        <b>Delivery check: not checked yet</b>
-        <span>Not built. RightFit has not compared anything delivered with this approval.</span>
-      </section>
-      <section className="ho-soon" aria-label="Service history, not built">
-        <b>Service history: later</b>
-        <span>Not built. RightFit holds no service or maintenance record of this pump.</span>
+      {(r.approved || r.passport.sections.some((s) => s.fields.some((f) => f.entry))) && (
+        <Passport path={`/api/projects/${projectId}/handover/${r.code}/${r.product.id}`} passport={r.passport} approved={r.approved} />
+      )}
+      <section className="ho-soon" aria-label="Maintenance, not built">
+        <b>Maintenance: later</b>
+        <span>Not built. RightFit holds no maintenance record of this pump.</span>
       </section>
       <p className="meta">This shows the project as it is today, not a frozen copy. RightFit records and does not certify.</p>
     </div>

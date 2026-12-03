@@ -4,9 +4,9 @@
 
 ## 1. What it does
 
-Every approved pump in a project gets a page and a QR code. Scanning it shows what was approved: the answer and its date, the confirmed values and the documents. A delivery check may come later; service history is an idea only. Neither is built, and the page says so.
+Every approved pump in a project gets a page and a QR code. Scanning it shows what was approved: the answer and its date, the confirmed values and the documents. What arrived is recorded in the pump passport on the same page (`pump_passport.md`, MAF-43). Maintenance is not built, and the page says so. The delivery check first thought of was dropped on 3 Dec 2026.
 
-It records. It does not certify, and it says nothing about what was delivered or installed.
+It records. It does not certify, and it checks nothing delivered or installed.
 
 ## 2. Scope: pumps only
 
@@ -31,10 +31,11 @@ The list is also in the project's Library menu, for the roles that see it. A per
 - For B: "See the signed form for the comments. RightFit does not hold them."
 - **Only confirmed (`verified`) values**, each with its file, page and who confirmed it, and a count of the values not shown.
 - Never RightFit's draft letter, draft comments or findings.
-- If the answer is no longer one that counts as approved, "Not approved" with no values and no documents.
+- If the answer is no longer one that counts as approved, "Not approved" with no values and no documents; what the passport already holds stays, with a warning (`pump_passport.md` §4).
 - If the project holds a later revision of the same form, a link to it when that pump list holds it, and the notice either way.
 - Values confirmed on a day after the answer was recorded are counted in a notice. A change made the same day is not detected.
-- At the end, two greyed boxes, both marked as not built: "Delivery check: not checked yet" and "Service history: later".
+- The pump passport (`pump_passport.md`).
+- At the end, one greyed box marked as not built: "Maintenance: later".
 
 It shows the project as it is today, not a frozen copy: no data is copied or stored anew.
 
