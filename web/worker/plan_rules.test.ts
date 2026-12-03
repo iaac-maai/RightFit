@@ -19,6 +19,19 @@ test("a plan as the laptop writes it is kept, and only its known fields", () => 
   assert.ok(!("layers" in res.plan), "nothing else from the drawing is stored");
 });
 
+test("a plan's delivery route is kept when it is well formed, and dropped otherwise", () => {
+  const route = {
+    doors: [{ name: "35", at: [8833, -788], opening: 1930, leaves: 2 }, { name: "4", at: [14444, 21517], opening: 1070, leaves: 1 }],
+    path: [[8858, -2263], [8858, 7537], [15208, 21537]], narrowest: { width: 950, at: [9508, 8187] }, how: "measured on the drawing", extra: "x",
+  };
+  const res = checkPlan({ ...good, route }) as { plan: { route?: { doors: unknown[]; narrowest: { width: number } | null } } };
+  assert.equal(res.plan.route?.doors.length, 2);
+  assert.equal(res.plan.route?.narrowest?.width, 950);
+  assert.ok(!("extra" in (res.plan.route ?? {})), "only the route's known fields are kept");
+  const bad = checkPlan({ ...good, route: { ...route, doors: [{ name: "35", at: [1], opening: 1930, leaves: 3 }] } }) as { plan: { route?: unknown } };
+  assert.equal(bad.plan.route, undefined, "a door without a place or with three leaves drops the route, not the plan");
+});
+
 test("a plan without walls, bounds or a room is refused with the reason", () => {
   assert.match((checkPlan({ ...good, wall: [] }) as { error: string }).error, /no walls/);
   assert.match((checkPlan({ ...good, bounds: [0, 0, 0, 0] }) as { error: string }).error, /bounds/);

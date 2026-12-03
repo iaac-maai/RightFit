@@ -2,7 +2,7 @@
 // check's room lit up in it, and the set from the latest check drawn in its place. It is drawn on the project page, as a
 // map whose room opens the Fit check; on the Fit check page the consultant or the designer adds or replaces it.
 import { zoomInto } from "../motion";
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { api, navigate } from "../api";
 import { day } from "../format";
 import { short, type Box, type RFSet, type RightFit as RF } from "../rightfit";
@@ -42,14 +42,29 @@ export function ProjectMap({ projectId }: { projectId: string }) {
       .then((d) => setRunId(d.runs.find((r) => r.action === "check" || r.action === "swap")?.id), () => undefined);
   }, [projectId]);
   const { state, rf } = usePlan(projectId, runId);
+  // with a delivery route on the plan, the map alternates: the plan as it is, then the way the set comes in
+  const [phase, setPhase] = useState<"plan" | "route">("plan");
+  const canRoute = Boolean(state?.plan?.route && rf?.current);
+  useEffect(() => {
+    if (!canRoute) return;
+    const t = window.setInterval(() => setPhase((p) => (p === "plan" ? "route" : "plan")), phase === "plan" ? 5000 : 9000);
+    return () => window.clearInterval(t);
+  }, [canRoute, phase]);
   if (!state?.plan) return null;
+  const showRoute = canRoute && phase === "route";
   return (
     <section className="sheet floor-map" aria-label={`${state.plan.level} plan`}>
       <div className="sheet-head">
-        <span className="lab">{state.plan.level} plan</span>
+        <span className="lab">{state.plan.level} plan{showRoute ? " · the way in" : ""}</span>
         <span className="count">from the project's drawing · click room {state.plan.room.name} to open its fit check</span>
+        {canRoute && (
+          <span className="fw-seg fl-phase" role="tablist" aria-label="What the plan shows">
+            <button type="button" role="tab" aria-selected={!showRoute} onClick={() => setPhase("plan")}>Plan</button>
+            <button type="button" role="tab" aria-selected={showRoute} onClick={() => setPhase("route")}>The way in</button>
+          </span>
+        )}
       </div>
-      <FloorDrawing plan={state.plan} rf={rf} compact href={`/p/${projectId}/fitcheck`} />
+      <FloorDrawing plan={state.plan} rf={rf} compact href={`/p/${projectId}/fitcheck`} route={showRoute} />
     </section>
   );
 }
@@ -103,9 +118,11 @@ export function FloorPlanCard({ projectId, runId }: { projectId: string; runId?:
   );
 }
 
-export function FloorDrawing({ plan, rf, compact = false, href }: { plan: FloorPlan; rf: RF | null; compact?: boolean; href?: string }) {
+export function FloorDrawing({ plan, rf, compact = false, href, route = false }: { plan: FloorPlan; rf: RF | null; compact?: boolean; href?: string; route?: boolean }) {
   const [x0, , x1, y1] = plan.bounds;
-  const W = x1 - x0, H = plan.bounds[3] - plan.bounds[1] + 2200; // room under the plan for the scale bar
+  const W = x1 - x0;
+  const k = W / (compact ? 760 : 940); // plan millimetres per screen pixel
+  const H = plan.bounds[3] - plan.bounds[1] + 2200 + (plan.route ? 52 * k : 0); // room under the plan for the scale bar, and the way in's legend
   const X = (x: number) => x - x0, Y = (y: number) => y1 - y;
   const path = (segs: number[][]) => segs.map(([a, b, c, d]) => `M${X(a)} ${Y(b)}L${X(c)} ${Y(d)}`).join("");
   const room = plan.room.outline;
@@ -117,7 +134,6 @@ export function FloorDrawing({ plan, rf, compact = false, href }: { plan: FloorP
   const [ox, oy] = fits ? planShift(room, revitRoom!) : [0, 0];
   const s = rf?.current;
   const box = (b: Box) => ({ x: X(b[0] + ox), y: Y(b[3] + oy), width: b[2] - b[0], height: b[3] - b[1] });
-  const k = W / (compact ? 760 : 940); // plan millimetres per screen pixel
   const tag = { x: X(rX) + (compact ? 2000 : 2600), y: Y(rY) - (compact ? 1400 : 2600) };
   const line2 = s ? `${rf!.room.area_m2.toFixed(2)} m² · ${short(s.label)} · ${verdictOf(s)}` : `${plan.room.use ?? ""}`;
   const pts = room.map(([a, b]) => `${X(a)},${Y(b)}`).join(" ");
@@ -128,7 +144,7 @@ export function FloorDrawing({ plan, rf, compact = false, href }: { plan: FloorP
   const roomBox: [number, number, number, number] = [bx0 - pad, by0 - pad, bx1 - bx0 + 2 * pad, by1 - by0 + 2 * pad];
   const roomShape = (
     <>
-      <polygon points={pts} className="fl-room" />
+      <polygon points={pts} className={`fl-room${s ? (!s.fits ? " pulse-no" : !s.served ? " pulse-half" : " pulse-ok") : ""}`} />
       <polygon points={pts} fill="url(#rf-room-hatch)" />
     </>
   );
@@ -142,13 +158,14 @@ export function FloorDrawing({ plan, rf, compact = false, href }: { plan: FloorP
       {s && fits && s.zones.filter(([w]) => w !== "above the motors").map(([w, z], i) => <rect key={i} {...box(z)} className="fl-zone"><title>{w}</title></rect>)}
       {s && fits && <rect {...box(s.body)} fill={colourOf(s)} />}
       <path d={path(plan.wall)} className="fl-wall" />
-      <g className="fl-tag" style={{ fontSize: 13 * k }}>
+      {!route && <g className="fl-tag" style={{ fontSize: 13 * k }}>
         <line x1={X(rX)} y1={Y(rY) + 600} x2={tag.x} y2={tag.y} strokeWidth={1.2 * k} />
         <circle cx={X(rX)} cy={Y(rY) + 600} r={3 * k} />
         <rect x={tag.x} y={tag.y - 30 * k} width={390 * k} height={(line2 ? 54 : 32) * k} rx={2 * k} />
         <text x={tag.x + 10 * k} y={tag.y - 10 * k} className="b">{plan.room.name}{plan.room.use ? ` · ${plan.room.use.toLowerCase()}` : ""}</text>
         {line2 && <text x={tag.x + 10 * k} y={tag.y + 12 * k}>{line2}</text>}
-      </g>
+      </g>}
+      {route && plan.route && s && <WayIn plan={plan} s={s} X={X} Y={Y} k={k} bottom={H} />}
       {gap && !fits && (
         <text x={10 * k} y={20 * k} className="fl-warn" style={{ fontSize: 12 * k }}>
           Revit's room {rf!.room.name} is {Math.max(...gap)} mm off this room's size, so the set is not drawn here.
@@ -161,5 +178,72 @@ export function FloorDrawing({ plan, rf, compact = false, href }: { plan: FloorP
         </g>
       )}
     </svg>
+  );
+}
+
+// The way the set comes in (ingest/delivery_route.py): the route draws itself from outside the first door to the room,
+// the set's footprint travels along it, and each door it passes says whether the set goes through. The set is carried
+// on its narrower side, so that side is held against each opening. Openings are measured on the drawing's leaves, a
+// little more than the clear opening: the legend says so.
+function WayIn({ plan, s, X, Y, k, bottom }: { plan: FloorPlan; s: RFSet; X: (x: number) => number; Y: (y: number) => number; k: number; bottom: number }) {
+  const r = plan.route!;
+  const L = s.set.L ?? s.body[2] - s.body[0], W = s.set.W ?? s.body[3] - s.body[1];
+  const narrow = Math.round(Math.min(L, W)), long = Math.round(Math.max(L, W));
+  const d = r.path.map(([x, y], i) => `${i ? "L" : "M"}${X(x)} ${Y(y)}`).join("");
+  const line = useRef<SVGPathElement>(null), mover = useRef<SVGGElement>(null);
+  const [at, setAt] = useState(0); // how far along the route the set is, 0 to 1
+  useEffect(() => {
+    const el = line.current, g = mover.current;
+    if (!el || !g) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setAt(1); return; }
+    const total = el.getTotalLength(), t0 = performance.now(), ms = 6500;
+    let raf = 0;
+    const step = (t: number) => {
+      const f = Math.min(1, (t - t0) / ms), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+      const p = el.getPointAtLength(e * total), q = el.getPointAtLength(Math.min(total, e * total + 50));
+      const angle = (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+      g.setAttribute("transform", `translate(${p.x} ${p.y}) rotate(${angle})`);
+      setAt(e);
+      if (f < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [d]);
+  const passes = r.doors.map((door) => narrow < door.opening);
+  const all = passes.every(Boolean) && (!r.narrowest || narrow < r.narrowest.width);
+  // how far along the route each door is, so its answer shows when the set reaches it
+  const along = (pt: [number, number]) => {
+    let best = 0, bestD = Infinity, run = 0;
+    const total = r.path.reduce((n, p, i) => (i ? n + Math.hypot(p[0] - r.path[i - 1][0], p[1] - r.path[i - 1][1]) : 0), 0) || 1;
+    r.path.forEach((p, i) => {
+      if (i) run += Math.hypot(p[0] - r.path[i - 1][0], p[1] - r.path[i - 1][1]);
+      const dd = Math.hypot(p[0] - pt[0], p[1] - pt[1]);
+      if (dd < bestD) { bestD = dd; best = run / total; }
+    });
+    return best;
+  };
+  return (
+    <g className="fl-way" style={{ fontSize: 12 * k }}>
+      <path ref={line} d={d} pathLength={1} className="fl-way-line" style={{ strokeWidth: 3 * k }} />
+      {r.narrowest && at >= along(r.narrowest.at) && (
+        <g transform={`translate(${X(r.narrowest.at[0])} ${Y(r.narrowest.at[1])})`} className={narrow < r.narrowest.width ? "ok" : "no"}>
+          <circle r={5 * k} />
+          <text x={8 * k} y={4 * k}>narrowest passage {r.narrowest.width} mm</text>
+        </g>
+      )}
+      {r.doors.map((door, i) => at >= along(door.at) - 0.01 && (
+        <g key={door.name} transform={`translate(${X(door.at[0])} ${Y(door.at[1])})`} className={`fl-door-tag ${passes[i] ? "ok" : "no"}`}>
+          <rect x={-4 * k} y={-26 * k} width={(door.leaves > 1 ? 128 : 118) * k} height={18 * k} rx={9 * k} />
+          <text x={6 * k} y={-13 * k}>{passes[i] ? "✓" : "✕"} door {door.name} · {door.opening} mm</text>
+        </g>
+      ))}
+      <g ref={mover} className={all ? "fl-set ok" : "fl-set no"}>
+        <rect x={-long / 2} y={-narrow / 2} width={long} height={narrow} rx={60} />
+      </g>
+      <g transform={`translate(${30 * k} ${bottom - 62 * k})`} className={`fl-way-legend ${all ? "ok" : "no"}`}>
+        <text className="b">{all ? "✓" : "✕"} {short(s.label)} {all ? "comes in: it passes every door and passage on the way" : `does not come in: ${[...r.doors.filter((_, i) => !passes[i]).map((x) => `door ${x.name}`), ...(r.narrowest && narrow >= r.narrowest.width ? ["the narrowest passage"] : [])].join(" and ")} ${r.doors.filter((_, i) => !passes[i]).length + (r.narrowest && narrow >= r.narrowest.width ? 1 : 0) > 1 ? "are" : "is"} narrower than its ${narrow} mm side`}</text>
+        <text y={16 * k}>carried on its narrow side, {narrow} mm · doors {r.doors.map((x) => x.name).join(" → ")} · openings measured on the drawing's leaves, the clear opening is a little less</text>
+      </g>
+    </g>
   );
 }

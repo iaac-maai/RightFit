@@ -21,6 +21,36 @@ export interface FloorPlan {
   door: Seg[];
   room: { name: string; use?: string; outline: [number, number][] }; // the fit check's room, in the plan's frame
   source: string; // which drawing it was read from, and when
+  route?: Route; // the way a set is brought in (ingest/delivery_route.py), when someone named the doors
+}
+
+// The way in: the doors passed, in order, each with its opening measured on the drawing's leaves, the walkable line
+// through them and the narrowest passage between walls along it
+export interface Route {
+  doors: { name: string; at: [number, number]; opening: number; leaves: number }[];
+  path: [number, number][];
+  narrowest: { width: number; at: [number, number] } | null;
+  how: string;
+}
+
+function checkRoute(v: unknown): Route | undefined {
+  const r = v as Record<string, unknown> | null;
+  if (!r || typeof r !== "object") return undefined;
+  const pt = (q: unknown) => Array.isArray(q) && q.length === 2 && q.every(num);
+  const doors = r.doors as unknown[], path = r.path as unknown[];
+  if (!Array.isArray(doors) || !doors.length || doors.length > 20 || !Array.isArray(path) || path.length < 2 || path.length > 500 || !path.every(pt)) return undefined;
+  const ok = doors.every((d) => {
+    const o = d as Record<string, unknown>;
+    return o && text(o.name, 20) && pt(o.at) && num(o.opening) && (o.opening as number) > 0 && (o.leaves === 1 || o.leaves === 2);
+  });
+  if (!ok) return undefined;
+  const n = r.narrowest as Record<string, unknown> | null;
+  return {
+    doors: doors.map((d) => { const o = d as Record<string, unknown>; return { name: String(o.name), at: o.at as [number, number], opening: o.opening as number, leaves: o.leaves as number }; }),
+    path: path as [number, number][],
+    narrowest: n && num(n.width) && pt(n.at) ? { width: n.width as number, at: n.at as [number, number] } : null,
+    how: text(r.how, 200) ? String(r.how) : "",
+  };
 }
 
 const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
@@ -52,6 +82,7 @@ export function checkPlan(body: unknown): { plan: FloorPlan } | { error: string 
       door: (p.door ?? []) as Seg[],
       room: { name: String(r.name).trim(), use: text(r.use, 80) ? String(r.use).trim() : undefined, outline: outline as [number, number][] },
       source: text(p.source, 200) ? String(p.source).trim() : "",
+      route: checkRoute(p.route),
     },
   };
 }
