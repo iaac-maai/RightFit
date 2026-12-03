@@ -266,13 +266,21 @@ function Door({ p, swing, outline }: { p: Plan; swing: Box; outline: Pt[] }) {
   const gap = horiz
     ? { x: p.x(Math.min(a[0], b[0])), y: p.y(a[1]) - (d.side === "north" ? WALL * p.k : 0), width: Math.abs(b[0] - a[0]) * p.k, height: WALL * p.k }
     : { x: p.x(a[0]) - (d.side === "west" ? WALL * p.k : 0), y: p.y(Math.max(a[1], b[1])), width: WALL * p.k, height: Math.abs(b[1] - a[1]) * p.k };
-  const end = d.opening[1];
-  const sweep = d.side === "east" || d.side === "north" ? 0 : 1;
+  // the swing: a quarter circle around the hinge, from the open leaf to the far side of the opening
+  const ang = (q: Pt) => Math.atan2(q[1] - d.hinge[1], q[0] - d.hinge[0]);
+  const from = ang(d.leaf);
+  let to = ang(d.opening[1]);
+  while (to - from > Math.PI) to -= 2 * Math.PI;
+  while (from - to > Math.PI) to += 2 * Math.PI;
+  const arc = Array.from({ length: 25 }, (_, i) => {
+    const t = from + ((to - from) * i) / 24;
+    return `${i ? "L" : "M"}${p.x(d.hinge[0] + d.r * Math.cos(t)).toFixed(1)},${p.y(d.hinge[1] + d.r * Math.sin(t)).toFixed(1)}`;
+  }).join("");
   return (
     <g className="rf-door">
       <rect {...gap} className="rf-door-gap" />
       <line x1={p.x(d.hinge[0])} y1={p.y(d.hinge[1])} x2={p.x(d.leaf[0])} y2={p.y(d.leaf[1])} />
-      <path d={`M${p.x(d.leaf[0])},${p.y(d.leaf[1])} A${d.r * p.k},${d.r * p.k} 0 0 ${sweep} ${p.x(end[0])},${p.y(end[1])}`} className="rf-arc" />
+      <path d={arc} className="rf-arc" />
     </g>
   );
 }

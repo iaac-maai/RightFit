@@ -71,11 +71,15 @@ export function doorDrawing(swing: Box, outline: Pt[]) {
   ];
   const side = gaps.sort((a, b) => a[1] - b[1])[0][0];
   const [x0, y0, x1, y1] = swing;
-  // opening along the wall, hinge at its first end, leaf standing into the room
-  if (side === "east") return { side, opening: [[x1, y0], [x1, y1]] as Pt[], hinge: [x1, y0] as Pt, leaf: [x0, y0] as Pt, r: y1 - y0 };
-  if (side === "west") return { side, opening: [[x0, y0], [x0, y1]] as Pt[], hinge: [x0, y0] as Pt, leaf: [x1, y0] as Pt, r: y1 - y0 };
-  if (side === "south") return { side, opening: [[x0, y0], [x1, y0]] as Pt[], hinge: [x0, y0] as Pt, leaf: [x0, y1] as Pt, r: x1 - x0 };
-  return { side, opening: [[x0, y1], [x1, y1]] as Pt[], hinge: [x0, y1] as Pt, leaf: [x0, y0] as Pt, r: x1 - x0 };
+  // The opening sits on the room's inner wall face (the swing box from Revit can reach into the wall's thickness); the
+  // hinge is at the opening's first end, the leaf stands open into the room as long as the opening is wide, and the arc
+  // is a quarter circle around the hinge, from the open leaf back to the other side of the opening.
+  if (side === "east" || side === "west") {
+    const face = walls[side], r = y1 - y0, into = side === "east" ? -1 : 1;
+    return { side, opening: [[face, y0], [face, y1]] as Pt[], hinge: [face, y0] as Pt, leaf: [face + into * r, y0] as Pt, r };
+  }
+  const face = walls[side], r = x1 - x0, into = side === "north" ? -1 : 1;
+  return { side, opening: [[x0, face], [x1, face]] as Pt[], hinge: [x0, face] as Pt, leaf: [x0, face + into * r] as Pt, r };
 }
 
 // Where the pumps of a set stand in plan: in a row along its length, each a circle (a schematic, not the maker's model)
