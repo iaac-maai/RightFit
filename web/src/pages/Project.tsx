@@ -112,7 +112,7 @@ export function Project({ id, view, code, step, onLoaded }: {
             <a key={key} href={path} onClick={go(path)} aria-current={view === key || (key === "packages" && view === "package") || (key === "team" && view === "scores") ? "page" : undefined}>{label}</a>
           ))}
           <LibraryMenu items={([["rules", "Rules", `/p/${id}/rules`], ["products", "Product lines", `/p/${id}/products`],
-            ["booster", "Booster sizing", `/p/${id}/booster`]] as const).filter(([key]) => key !== "products" || mayUseProducts(me.role))} view={view} />
+            ["booster", "Booster sizing", `/p/${id}/booster`], ["handover", "Handover", `/p/${id}/handover`]] as const).filter(([key]) => (key !== "products" || mayUseProducts(me.role)) && (key !== "handover" || seesAll))} view={view} />
           {Boolean(project.locked) && <span className="lock-note">Locked: opened with the team password</span>}
         </nav>
       )}
