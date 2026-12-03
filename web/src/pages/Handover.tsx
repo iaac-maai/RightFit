@@ -70,10 +70,10 @@ function List({ projectId, list }: { projectId: string; list: HandoverList }) {
                   <b className="typed">{p.name}</b>
                   <span>{[p.brand, p.model].filter(Boolean).join(" · ")}</span>
                   <span className="ho-print">{f.formNo} rev {f.revision}</span>
-                  <span className="ho-print">Scan for the approval record. Sign-in as a project member needed.</span>
+                  <span className="ho-print">Scan for the approval record. Sign in as a project member to open.</span>
                   <span className="meta ho-screen">{p.confirmed} of {p.confirmed + p.notShown} values confirmed · {plural(p.documents, "document", "documents")}</span>
                 </div>
-                <a className="ho-screen" href={path} onClick={go(path)}>Open record</a>
+                <a className="ho-open ho-screen" href={path} onClick={go(path)}>Open record</a>
               </div>
             );
           })}
@@ -126,7 +126,7 @@ function Record({ projectId, r }: { projectId: string; r: HandoverOne }) {
                 <b className="typed ho-ink">{String(v.value)}{v.unit ? ` ${v.unit}` : ""}</b>
                 <span className="meta">
                   <a href={file(v.source, typeof v.page === "number" ? v.page : undefined)} target="_blank" rel="noreferrer">{v.source}{v.page ? `, p. ${v.page}` : ""}</a>
-                  {v.checkedBy ? ` · confirmed by ${v.checkedBy}` : ""}
+                  {v.checkedBy ? `confirmed by ${v.checkedBy}` : ""}
                 </span>
               </div>
             ))}
@@ -157,7 +157,10 @@ function Record({ projectId, r }: { projectId: string; r: HandoverOne }) {
         <b>Delivery check: not checked yet</b>
         <span>Not built. RightFit has not compared anything delivered with this approval.</span>
       </section>
-      <p className="ho-later">Service history: later (not built)</p>
+      <section className="ho-soon" aria-label="Service history, not built">
+        <b>Service history: later</b>
+        <span>Not built. RightFit holds no service or maintenance record of this pump.</span>
+      </section>
       <p className="meta">This shows the project as it is today, not a frozen copy. RightFit records and does not certify.</p>
     </div>
   );

@@ -34,7 +34,7 @@ The list is also in the project's Library menu, for the roles that see it. A per
 - If the answer is no longer one that counts as approved, "Not approved" with no values and no documents.
 - If the project holds a later revision of the same form, a link to it when that pump list holds it, and the notice either way.
 - Values confirmed on a day after the answer was recorded are counted in a notice. A change made the same day is not detected.
-- A greyed "Delivery check: not checked yet" box and a greyed "Service history: later" line, both marked as not built.
+- At the end, two greyed boxes, both marked as not built: "Delivery check: not checked yet" and "Service history: later".
 
 It shows the project as it is today, not a frozen copy: no data is copied or stored anew.
 

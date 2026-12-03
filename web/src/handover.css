@@ -13,7 +13,21 @@
 .ho-ai { color: var(--carbon); font-size: 13px; border-bottom: 1.5px dashed var(--carbon); } /* the AI's, not confirmed */
 .ho-warn { background: var(--ochre-wash, #FAF1DF); color: var(--ochre, #8A5A00); border-radius: 4px; padding: 10px 12px; }
 .ho-soon { display: grid; gap: 4px; padding: 14px 16px; border: 1.5px dashed var(--rule); border-radius: 14px; color: var(--label); }
-.ho-later { color: var(--label); padding: 0 4px; }
+
+/* everything a finger taps is at least 44 px high */
+.ho a.back, .ho-open, .ho-value .meta a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+.ho a.back { justify-self: start; }
+.ho .btn { min-height: 44px; }
+.ho-value .meta a { display: flex; }
+.ho-form .sheet-head { flex-wrap: wrap; }
+.ho-form .sheet-head .typed { white-space: nowrap; }
+
+/* a phone: the form's answer on its own line, and Open record as a full-width button */
+@media screen and (max-width: 560px) {
+  .ho-form .sheet-head > span:not(.count) { order: 1; flex-basis: 100%; }
+  .ho-form .sheet-head .count { white-space: nowrap; }
+  .ho-open { flex-basis: 100%; justify-content: center; border: 1.5px solid var(--green); border-radius: 999px; font-weight: 600; text-decoration: none; }
+}
 
 /* printing the list gives the labels alone, two to a row */
 @media print {
