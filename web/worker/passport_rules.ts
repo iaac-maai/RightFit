@@ -62,7 +62,7 @@ export interface PassportView {
   productChanged: boolean; // something was entered when this item was another product
 }
 
-// The newest row of each field of unit 1 (rows come oldest first). Several units are later (spec, section 8)
+// The newest row of each field of unit 1 (rows come oldest first). Several units are later (spec, section 9)
 export function current(rows: Entry[]) {
   return new Map(rows.filter((r) => r.unit === 1).map((r) => [r.field, r]));
 }

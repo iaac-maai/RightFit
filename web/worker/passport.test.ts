@@ -13,6 +13,7 @@ registerHooks({
   },
 });
 const worker = (await import("./index.ts")).default;
+const { booklet } = await import("../src/booklet.ts");
 
 function d1(db: DatabaseSync) {
   const run = (sql: string, args: any[]) => {
@@ -152,6 +153,14 @@ test("a new value drops the confirmation, keeps the history, and an unchanged on
   assert.equal((await confirm(client, "delivery", [old[2]])).status, 409);
 });
 
+test("the booklet is made from the record's own answer: confirmed, entered and not entered", async () => {
+  const book = booklet(await read(client))!;
+  const delivered = book.pages.find((p) => p.title === "Delivery")!;
+  assert.deepEqual(delivered.fields.map((f) => f.state), ["confirmed", "confirmed", "entered"]);
+  assert.deepEqual([delivered.stamps, delivered.awaiting], [[], true]); // the new delivery note waits
+  assert.ok(book.pages.find((p) => p.title === "Warranty")!.fields.every((f) => f.state === "none" && f.value === null));
+});
+
 test("bad values, a product that is not a pump and an unknown one are refused", async () => {
   assert.equal((await save(contractor, "delivery", { delivered_on: "soon" })).status, 400);
   assert.equal((await save(contractor, "identity", { serial_number: "1" })).status, 400);
@@ -174,6 +183,7 @@ test("no longer approved: what was recorded still shows, nothing new is taken", 
   const r = await read(consultant);
   assert.equal(r.approved, false);
   assert.ok(!("values" in r));
+  assert.equal(booklet(r), null); // no booklet for a pump that is not approved
   const d = r.passport.sections.find((s: any) => s.id === "delivery");
   assert.deepEqual([d.fields[2].entry.value, d.mayEdit, d.toConfirm], ["DN-8", false, []]);
   assert.equal((await save(consultant, "delivery", delivery)).status, 409);

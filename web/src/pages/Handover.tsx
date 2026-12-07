@@ -1,6 +1,6 @@
 // The handover record (spec/features/handover_record.md): the approved pumps with a QR code each, and one pump's
 // record. For signed-in members of the project only; the Worker decides what is shown (worker/handover.ts).
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import "../handover.css";
 import { ApiError, api, go } from "../api";
 import { day, plural } from "../format";
@@ -12,7 +12,10 @@ const listPath = (projectId: string) => `/p/${projectId}/handover`;
 const recordPath = (projectId: string, code: string, item: string) => `${listPath(projectId)}/${code}/${item}`;
 const answerWord = (answer: string) => (answer === "B" ? "Approved with comments" : "Approved");
 
-export function Handover({ id, code, item }: { id: string; code?: string; item?: string }) {
+// the page-turning library loads only when a booklet is opened
+const Booklet = lazy(() => import("./Booklet").then((m) => ({ default: m.Booklet })));
+
+export function Handover({ id, code, item, booklet }: { id: string; code?: string; item?: string; booklet?: boolean }) {
   const path = `/api/projects/${id}/handover${code ? `/${code}/${item}` : ""}`;
   const [data, setData] = useState<HandoverList | HandoverOne | null>(null);
   const [error, setError] = useState("");
@@ -30,7 +33,9 @@ export function Handover({ id, code, item }: { id: string; code?: string; item?:
   if (error) return <div className="screen narrow"><p className="err" role="alert">{error}</p></div>;
   // while the address has changed but its answer has not come, the old data has the wrong shape
   if (!data || Boolean(code) !== "code" in data) return <div className="screen"><span className="spinner" aria-label="Loading" /></div>;
-  return "code" in data ? <Record projectId={id} r={data} /> : <List projectId={id} list={data} />;
+  if (!("code" in data)) return <List projectId={id} list={data} />;
+  if (booklet) return <Suspense fallback={null}><Booklet record={data} path={recordPath(id, data.code, data.product.id)} /></Suspense>;
+  return <Record projectId={id} r={data} />;
 }
 
 function Qr({ path, label }: { path: string; label: string }) {
@@ -94,6 +99,9 @@ function Record({ projectId, r }: { projectId: string; r: HandoverOne }) {
         <span className="lab">Handover record · {r.project}</span>
         <h1 className="typed">{r.approved ? r.product.name : `${r.formNo} rev ${r.revision}`}</h1>
         {r.approved && <p>{[r.product.brand, r.product.model].filter(Boolean).join(" · ")}</p>}
+        {r.approved && r.passport && (
+          <a className="btn ho-view" href={`${recordPath(projectId, r.code, r.product.id)}/passport`} onClick={go(`${recordPath(projectId, r.code, r.product.id)}/passport`)}>View as passport</a>
+        )}
       </header>
       {r.later && (
         <p className="ho-warn">

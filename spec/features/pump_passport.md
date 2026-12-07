@@ -69,17 +69,31 @@ A D1 table, `passport_entry` (`web/migrations/0010_pump_passport.sql`), like `fo
 | `POST …/:item/passport` `{section, values}` | saves one section |
 | `POST …/:item/passport/confirm` `{section, ids}` | confirms the values seen; refused if one changed meanwhile |
 
-## 8. Later
+## 8. The booklet (proposed, pending Luca and Jeff)
+
+On the record of an approved pump, **View as passport** opens `/p/:id/handover/:code/:item/passport`: cover, six pages (identity and approval, manufacturer, delivery, installation, warranty, maintenance: later) and back cover with the record's QR code.
+
+- It shows the answer of `GET …/handover/:code/:item`, nothing else. Viewing only: entering and confirming stay on the record page.
+- Only for an approved pump whose passport is available. Otherwise the page says why there is no booklet.
+- Values look as in section 5. The product's name, maker and model come from the approval form and carry no underline.
+- **A stamp means confirmed.** Page 1 carries APPROVED, from the recorded answer. On the other pages: while anything entered is not confirmed, only a faint dashed "awaiting confirmation"; once all of it is, DELIVERED or INSTALLED if that date is recorded, and CONFIRMED only if every value of the page is entered too. Nothing entered: no stamp.
+- Pages curl on drag, click, Next, Back and the arrow keys. With reduced motion they fade.
+- Printing gives the eight pages flat, in order, one to a sheet.
+- The logo is `web/public/favicon.svg`; the cover has the same shapes in gold, and RightFit at its foot.
+
+Code: `web/src/booklet.ts` (what it says, tested by `booklet.test.ts` and `worker/passport.test.ts`), `web/src/pages/Booklet.tsx` and `web/src/booklet.css`.
+
+## 9. Later
 
 - **Several physical pumps per product** (P01-2 is a set of two, P1/P2). The table has a `unit` column, 1 for now; there is no unit button or screen yet.
 - **Step 2, AI fill:** serial number, manufacturing date and "Made in" from a nameplate photo; manufacturer name and address from the declaration of conformity. Shown violet until a person confirms. It needs an AI key, a place online to run the reading, the reader schema, and a check of the data processing agreement and privacy policy.
 - Maintenance.
 
-## 9. Tests
+## 10. Tests
 
 `web/worker/passport_rules.test.ts` (fields, validation, who may do what) and `web/worker/passport.test.ts` (the real Worker on a throwaway database).
 
-## 10. Pending Luca
+## 11. Pending Luca
 
 1. Who enters each section, and who confirms (section 3)?
 2. Subcontractors: nothing until MAF-32?
