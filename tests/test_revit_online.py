@@ -1,5 +1,6 @@
 """The Revit link's plain part (rf_online_core in the Revit add-in, spec/features/revit_link.md): the check sent to
 RightFit online, the outbox, the project folder's online project and the site's copy. The room and the set are made up."""
+import datetime
 import json
 import os
 import sys
@@ -45,6 +46,20 @@ def test_checks_wait_in_the_outbox_oldest_first(tmp_path):
     assert [(i[1], i[2]["n"]) for i in items] == [("proj-1", 1), ("proj-2", 2)]
     core.done(first)
     assert [i[2]["n"] for i in core.waiting(base)] == [2]
+
+
+def test_two_checks_saved_in_the_same_instant_are_both_kept(tmp_path, monkeypatch):
+    # Windows' clock moves in steps, so two saves close together can read the very same time
+    class Stopped(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 7, 12, 0, 0, 123456)
+
+    monkeypatch.setattr(core.datetime, "datetime", Stopped)
+    base = str(tmp_path)
+    paths = [core.keep_for_later("proj", {"n": n}, base) for n in range(1, 13)]  # past ten, to hold the order
+    assert len(set(paths)) == 12
+    assert [i[2]["n"] for i in core.waiting(base)] == list(range(1, 13))
 
 
 def test_a_project_folder_links_to_one_online_project():
