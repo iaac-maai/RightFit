@@ -843,9 +843,60 @@ def o1_outdoor_components(pkg, ctx):
     return out
 
 
+def k2_control_signal(pkg, ctx):
+    """The AHU controller's signal to the DX kit is one the kit accepts (Luca, 9 Dec 2026, F074: Fläkt asks to
+    compare the external heat pump's signals with what its controller needs). Readings: the AHU's dx_control_signal
+    and the kit's control, both as printed (0-10 V, 4-20 mA ...)."""
+    kits = [i for i in pkg["items"] if i["family"] == "dx_kit"]
+    out = []
+    for item in pkg["items"]:
+        if item["family"] != "ahu" or not kits:
+            continue
+        need = val(item, "dx_control_signal")
+        for kit in kits:
+            got = val(kit, "control")
+            params = {"item": label_of(item), "unit": label_of(kit), "coil": need["value"], "got": got["value"]}
+            if not (has(need) and has(got)):
+                out.append(result("K2", "unclear", "the AHU's control signal or the kit's inputs not found",
+                                  [need, got], item=item["id"], code="K2.missing", params=params))
+                continue
+            ok = norm(need["value"]) in norm(got["value"])
+            out.append(result("K2", "pass" if ok else "flag", f"AHU sends {need['value']}; kit takes {got['value']}",
+                              [need, got], item=item["id"], code="K2.signal", params=params))
+    return out
+
+
+CORROSION = ("C1", "C2", "C3", "C4", "C5", "CX")   # ISO 12944-2, mildest first
+
+
+def o2_corrosion_class(pkg, ctx):
+    """An AHU installed outdoors states the corrosion class of its outer casing (ISO 12944) and, when the project
+    asks for one (corrosion_class_min), reaches it (Luca, 9 Dec 2026, F050: inner skin C3L, outer skin none)."""
+    out = []
+    for item in pkg["items"]:
+        where, got = val(item, "installed_outdoors"), val(item, "casing_corrosion_class")
+        if item["family"] != "ahu" or where["value"] is False:
+            continue
+        params = {"item": label_of(item), "got": got["value"], "req": ctx["requirements"].get("corrosion_class_min")}
+        found = re.search(r"C[1-5X]", str(got["value"] or "").upper())
+        if where["value"] is not True or not found:
+            out.append(result("O2", "unclear" if where["value"] is not True else "flag",
+                              "outer casing corrosion class not stated", [where, got], item=item["id"],
+                              code="O2.missing", params=params))
+        elif params["req"]:
+            ok = CORROSION.index(found.group()) >= CORROSION.index(params["req"])
+            out.append(result("O2", "pass" if ok else "flag", f"casing {got['value']}, project asks {params['req']}",
+                              [where, got], item=item["id"], code="O2.low", params=params))
+        else:
+            out.append(result("O2", "info", f"casing {got['value']}; no project class given", [where, got],
+                              item=item["id"]))
+    return out
+
+
 CHECKS = (d1_required_documents, d2_declarations_match, d3_in_date, d4_documents_as_listed, v1_duty_point,
           v2_pressure, v3_liquid_temperature, e1_ecodesign, h1_drinking_water, c_checklist, p_consultant_rules,
-          q_boq_lines, r_reminders, g_sustainability, k1_refrigerant_match, o1_outdoor_components)
+          q_boq_lines, r_reminders, g_sustainability, k1_refrigerant_match, o1_outdoor_components,
+          k2_control_signal, o2_corrosion_class)
 
 
 def run_all(pkg, ctx):

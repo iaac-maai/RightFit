@@ -475,3 +475,20 @@ def test_parts_of_an_outdoor_ahu_must_stand_the_cold():
     assert results == {"humidifier": "flag", "casing": "pass"}
     inside = item("A", "ahu", "AHU", installed_outdoors=v(False))
     assert c.o1_outdoor_components(pkg([inside], []), ctx())[0]["result"] == "info"
+
+
+def test_control_signal_must_be_one_the_kit_takes():
+    ahu = item("A", "ahu", "AHU", dx_control_signal=v("0-10 V"))
+    kit = item("K", "dx_kit", "KIT", control=v("inlet air, outlet air or duty signal (0-10 V, 0-5 V, 4-20 mA)"))
+    assert [r["result"] for r in c.k2_control_signal(pkg([ahu, kit], []), ctx())] == ["pass"]
+    other = item("A", "ahu", "AHU", dx_control_signal=v("Modbus RTU"))
+    assert [r["result"] for r in c.k2_control_signal(pkg([other, kit], []), ctx())] == ["flag"]
+
+
+def test_outdoor_casing_states_its_corrosion_class():
+    none = item("A", "ahu", "AHU", installed_outdoors=v(True), casing_corrosion_class=v(None))
+    assert c.o2_corrosion_class(pkg([none], []), ctx())[0]["result"] == "flag"
+    c3 = item("A", "ahu", "AHU", installed_outdoors=v(True), casing_corrosion_class=v("C3L"))
+    context = ctx()
+    context["requirements"] = {"corrosion_class_min": "C4"}
+    assert c.o2_corrosion_class(pkg([c3], []), context)[0]["result"] == "flag"
