@@ -89,14 +89,16 @@ export async function readRoute(request: Request, env: Env, user: User, path: st
       return json({ error: "The AI's answer was not a reading: try again." }, 502);
     }
 
-    const done = await engine(env, { tool: "read_done", code, form, pages, answer, model: message.model });
+    const { results: boqLines } = await env.DB.prepare(
+      "SELECT file, sheet, row, nr, text, unit, qty, producer, standards, section FROM boq_line WHERE project_id = ?",
+    ).bind(projectId).all();
+    const done = await engine(env, { tool: "read_done", code, form, pages, answer, model: message.model, boq: boqLines });
     if (done.error) return json({ error: done.error }, 422); // the validator refused it: nothing is kept
-    const { pkg, row: r } = done as { pkg: unknown; row: { form_no: string; revision: number; discipline: string; items: string[] } };
+    const { pkg, boq, row: r } = done as { pkg: unknown; boq: unknown; row: { form_no: string; revision: number; discipline: string; items: string[] } };
 
-    // RightFit's checks on the new reading, as for a package imported from the laptop. No BOQ lines yet:
-    // shortcut: the BOQ match needs the laptop's AI step (app/review_server.py boq_links); bring it online after 17 Dec
+    // RightFit's checks on the new reading, with each item's BOQ line found by position and duty (ingest/boq.py)
     const project = await env.DB.prepare("SELECT country FROM project WHERE id = ?").bind(projectId).first<{ country: string }>();
-    const state = { pkg, boq: null, decisions: {} };
+    const state = { pkg, boq: boq ?? null, decisions: {} };
     const reviewed = checks({ ...state, tables: await tablesObj.json<Tables>(), location: project?.country ?? "RO", reviewer: user.name });
     if (reviewed.error || !reviewed.view) return json({ error: reviewed.error ?? "The checks engine did not answer." }, 400);
     const view = reviewed.view as { status: { letter: string; label: string }; counts: Record<string, number> };

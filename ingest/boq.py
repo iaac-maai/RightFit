@@ -213,6 +213,21 @@ def _code(text):
     return re.sub(r"[^A-Z0-9]", "", str(text).upper())
 
 
+def links_online(pkg, lines):
+    """The BOQ line of each item of a package read on the site, without the AI step that reads what a line asks
+    (requirements stay None: "not read yet"). shortcut: the Python Worker has no scikit-learn, so an item that only
+    the closeness of text would place gets no line online; bring the text match online after 17 Dec."""
+    out = {}
+    for item in pkg["items"]:
+        try:
+            ln = find_line(lines, pkg["form"].get("boq_ref"), item, pkg["form"])
+        except ImportError:
+            ln = None
+        if ln:
+            out[item["id"]] = {**ln, "requirements": None, "status": "extracted"}
+    return out
+
+
 def form_words(item, form):
     """The form's own words for an item: the row of the form's product list whose model holds the item's model.
     They are in the BOQ's language; the item's name may have been translated when the package was read."""
@@ -227,6 +242,17 @@ def find_line(lines, boq_ref, item, form=None):
     one whose text is closest to the item; the item's duty in the form's sheet; else the closest text in that sheet.
     Text alone is the weakest way, so its line says so (`how` is "text")."""
     found = positions(lines, boq_ref)
+    # The item's own duty point, written in a line, is the surest match: the form's position, then its sheet, then
+    # anywhere (P53: the form names T01 pos. 5 for four pumps, two of which sit in IS06)
+    flow, head = (item["values"].get(k) or {} for k in ("duty_flow", "duty_head"))
+    if flow.get("value") is not None and head.get("value") is not None and flow.get("unit") in FLOW_TO_M3H:
+        want = (flow["value"] * FLOW_TO_M3H[flow["unit"]], head["value"])
+        close = lambda a, b: abs(a - b) <= 0.01 * max(abs(b), 1e-9)  # noqa: E731
+        hits = [ln for ln in lines if any(close(q, want[0]) and close(h, want[1]) for q, h in duties(ln["text"]))]
+        pool = sheets_for(lines, boq_ref)
+        best = [ln for ln in hits if ln in found] or [ln for ln in hits if ln in pool] or hits
+        if best:
+            return {**best[0], "how": "duty"}
     used_for = item["values"].get("used_for") or {}
     query = form_words(item, form) or " ".join(str(x) for x in (
         item.get("name"), item.get("brand"), item.get("model"), used_for.get("value"), used_for.get("quote")) if x)
@@ -236,13 +262,6 @@ def find_line(lines, boq_ref, item, form=None):
         ln, score = most_similar(lines, query, found)
         return {**ln, "how": "position and text", "score": score}
     pool = sheets_for(lines, boq_ref) or lines
-    flow, head = (item["values"].get(k) or {} for k in ("duty_flow", "duty_head"))
-    if flow.get("value") is not None and head.get("value") is not None and flow.get("unit") in ("m3/h", "l/s"):
-        want = (flow["value"] * (3.6 if flow["unit"] == "l/s" else 1.0), head["value"])
-        close = lambda a, b: abs(a - b) <= 0.01 * max(abs(b), 1e-9)  # noqa: E731
-        hit = next((ln for ln in pool if any(close(q, want[0]) and close(h, want[1]) for q, h in duties(ln["text"]))), None)
-        if hit:
-            return {**hit, "how": "duty"}
     if not query:
         return None
     ln, score = most_similar(lines, query, pool)

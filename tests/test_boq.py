@@ -118,3 +118,18 @@ def test_duties_read_the_hvac_lists_way_of_writing_them():
     from ingest.boq import duties
     assert duties("Pompa circulatie / -debit 9.4 m3/h; / -presiune 6.5 mH2O; / -Pn 10") == [(9.4, 6.5)]
     assert duties("Q=3 l/s; H=10 mCA") == [(10.8, 10.0)]
+
+
+def test_the_duty_point_finds_its_line_before_the_forms_position():
+    from ingest.boq import links_online
+    lines = [
+        {"file": "b.xls", "sheet": "T01", "row": 22, "nr": 5, "text": "Pompa agent termic, debit de apa 11 mc/h, inaltime de pompare 5 mCA"},
+        {"file": "b.xls", "sheet": "T01", "row": 23, "nr": None, "text": "Pompa agent termic, debit de apa 3.5 mc/h, inaltime de pompare 8 mCA"},
+        {"file": "b.xls", "sheet": "IS06 Echipamente", "row": 29, "nr": None, "text": "Electropompa circulatie / Q = 10,8 mc/h; H = 3 mCA"},
+    ]
+    pump = lambda q, h: item(duty_flow={"value": q, "unit": "mc/h"}, duty_head={"value": h, "unit": "mCA"})  # noqa: E731
+    pkg = {"form": {"boq_ref": "T01 - 05- Instalatii termice;Echipamente"},
+           "items": [{**pump(11, 5), "id": "a"}, {**pump(3.5, 8), "id": "b"}, {**pump(10.8, 3), "id": "c"}]}
+    got = links_online(pkg, lines)
+    assert {k: (v["sheet"], v["row"], v["how"]) for k, v in got.items()} == {
+        "a": ("T01", 22, "duty"), "b": ("T01", 23, "duty"), "c": ("IS06 Echipamente", 29, "duty")}

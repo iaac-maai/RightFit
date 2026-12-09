@@ -57,7 +57,9 @@ def read(body):
         return {"form": form, "system": system_prompt(), "text": prompt_text(form, body["pages"])}
     pkg = reading_of(code, body["form"], body["pages"], body["answer"], body["model"])
     f = pkg["form"]
-    return {"pkg": pkg, "row": {"form_no": f["form_no"], "revision": f["revision"],
+    from ingest.boq import links_online
+    boq = links_online(pkg, body["boq"]) if body.get("boq") else None
+    return {"pkg": pkg, "boq": boq, "row": {"form_no": f["form_no"], "revision": f["revision"],
                                 "discipline": DISCIPLINES.get(f["form_no"].split()[0], "") if f["form_no"] else "",
                                 "items": [i["name"] for i in pkg["items"]]}}
 
