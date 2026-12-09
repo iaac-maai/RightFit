@@ -4,8 +4,7 @@ import { useState, type FormEvent } from "react";
 import { post } from "../api";
 import { plural } from "../format";
 import { Modal } from "../ui";
-
-const ACCEPT = ".pdf,.xls,.xlsx,.doc,.docx,.jpg,.jpeg,.png";
+import { ACCEPT, expand } from "../unzip";
 
 export function AddPackage({ projectId, code, open, onClose, onDone }: {
   projectId: string; code?: string; open: boolean; onClose: () => void; onDone: (code: string) => void;
@@ -20,10 +19,13 @@ export function AddPackage({ projectId, code, open, onClose, onDone }: {
     const form = String(new FormData(e.currentTarget).get("form") ?? "");
     setProblem("");
     try {
+      setBusy("Opening the zip…");
+      const toSend = await expand(files);
+      if (!toSend.length) throw new Error("The zip holds no PDF, Excel, Word or image file.");
       setBusy("Making the package…");
       const into = code ?? (await post<{ code: string }>(`/api/projects/${projectId}/packages/new`, { form })).code;
-      for (const [i, f] of files.entries()) {
-        setBusy(`Sending ${i + 1} of ${files.length}: ${f.name}`);
+      for (const [i, f] of toSend.entries()) {
+        setBusy(`Sending ${i + 1} of ${toSend.length}: ${f.name}`);
         const res = await fetch(`/api/projects/${projectId}/packages/${into}/upload/${encodeURIComponent(f.name)}`, {
           method: "PUT", body: f, credentials: "same-origin", headers: { "Content-Type": f.type || "application/octet-stream" },
         });
@@ -45,7 +47,7 @@ export function AddPackage({ projectId, code, open, onClose, onDone }: {
     <Modal open={open} onClose={() => (busy ? undefined : onClose())} title={code ? `Add files to ${code}` : "Add a package"}>
       <form className="stack" onSubmit={(e) => void submit(e)}>
         <p className="fine">
-          The MAF form and every attachment: PDF, Excel, Word or images, up to 60 MB each. They go into this project's private
+          The MAF form and every attachment: PDF, Excel, Word or images, up to 60 MB each, or the whole package as one .zip. They go into this project's private
           storage. The package then waits to be read: open it and press Read with RightFit, and its review appears there.
         </p>
         {!code && (
@@ -54,7 +56,7 @@ export function AddPackage({ projectId, code, open, onClose, onDone }: {
           </label>
         )}
         <label className="field"><span className="lab">Files</span>
-          <input type="file" multiple accept={ACCEPT} onChange={(e) => setFiles([...(e.target.files ?? [])])} />
+          <input type="file" multiple accept={`${ACCEPT},.zip`} onChange={(e) => setFiles([...(e.target.files ?? [])])} />
         </label>
         {files.length > 0 && <p className="fine">{plural(files.length, "file", "files")}, {Math.ceil(files.reduce((n, f) => n + f.size, 0) / 1048576)} MB</p>}
         {busy && <p className="fine" role="status">{busy}</p>}
