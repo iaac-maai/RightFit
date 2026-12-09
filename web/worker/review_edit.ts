@@ -122,7 +122,7 @@ export async function engine<T extends { error?: string } = Answer>(env: Env, bo
 }
 
 // The new review goes where the package's page reads it, and its letter and counts to the list of packages
-async function publish(env: Env, projectId: string, code: string, view: View) {
+export async function publish(env: Env, projectId: string, code: string, view: View) {
   const c = view.counts;
   await env.BUCKET.put(keys(projectId, code).view, JSON.stringify(view), asJson);
   await env.DB.prepare(

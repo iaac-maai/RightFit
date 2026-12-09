@@ -11,6 +11,7 @@ import { revitOpenRoute, revitSessionRoute } from "./revit";
 import { surveyOpenRoute, surveyRoute } from "./survey";
 import { uploadRoute } from "./upload";
 import { readRoute } from "./read";
+import { findRoute } from "./find";
 import { planRoute } from "./plan";
 import { handoverRoute } from "./handover";
 import { googleOn, makeAuth } from "./auth";
@@ -117,6 +118,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (upload) return upload;
   const read = await readRoute(request, env, user, path, method);
   if (read) return read;
+  const find = await findRoute(request, env, user, path, method);
+  if (find) return find;
   const handover = await handoverRoute(request, env, user, path, method);
   if (handover) return handover;
   const data = await dataRoute(request, env, user, path, method);

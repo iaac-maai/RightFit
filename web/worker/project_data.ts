@@ -128,7 +128,7 @@ async function onePackage(env: Env, projectId: string, code: string, me: MemberR
   // a package added on the site is read online once it holds its form and attachments (worker/read.ts)
   const names = (files as { name: string }[]).map((f) => f.name);
   const mayRead = mayAdd && Boolean(env.ANTHROPIC_API_KEY) && names.some((n) => /\.xls$/i.test(n)) && names.some((n) => /\.pdf$/i.test(n));
-  return json({ package: { ...row, items: JSON.parse(row.items || "[]") }, files, review, mayEdit, extra, mayAdd, mayRead, answer,
+  return json({ package: { ...row, items: JSON.parse(row.items || "[]") }, files, review, mayEdit, extra, mayAdd, mayRead, mayFind: mayEdit && Boolean(env.ANTHROPIC_API_KEY), answer,
     mayAnswer: mayChangeReview(me.role) });
 }
 
