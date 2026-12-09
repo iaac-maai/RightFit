@@ -270,6 +270,15 @@ def d4_documents_as_listed(pkg, ctx):
 DUTY_PAIRS = (("duty_flow", "flow"), ("duty_head", "head"),
               ("duty_airflow_supply", "airflow_supply"), ("duty_airflow_extract", "airflow_extract"))
 TO_BASE = {"m3/h": 1.0, "l/s": 3.6, "m": 1.0}  # flows to m3/h, heads in m
+# The same unit as printed in other spellings (the reader copies units as printed): only the spelling, never the value.
+UNIT_SPELLINGS = {"m3/h": ("m3/h", "m³/h", "mc/h", "mch", "m3/ora", "mc/ora", "mc/oră"), "l/s": ("l/s", "l/sec"),
+                  "m": ("m", "mca", "mwc", "mh2o", "m.c.a.", "mcolapa")}
+
+
+def unit_of(v):
+    """The unit of a value in the spelling TO_BASE uses, or None when it is none of them."""
+    u = str(v.get("unit") or "").strip().lower().replace(" ", "")
+    return next((base for base, spellings in UNIT_SPELLINGS.items() if u in spellings), None)
 
 
 def tolerance(ctx):
@@ -288,11 +297,11 @@ def v1_duty_point(pkg, ctx):
             if not has(need):
                 continue
             inputs += [need, got]
-            if not (is_num(got) and is_num(need)) or got["unit"] not in TO_BASE or need["unit"] not in TO_BASE:
+            if not (is_num(got) and is_num(need)) or not unit_of(got) or not unit_of(need):
                 missing.append(got_key)
                 continue
             text = f"{got_key} {fmt(got)} for {fmt(need)}"
-            enough = got["value"] * TO_BASE[got["unit"]] >= need["value"] * TO_BASE[need["unit"]] * (1 - tol)
+            enough = got["value"] * TO_BASE[unit_of(got)] >= need["value"] * TO_BASE[unit_of(need)] * (1 - tol)
             (ok if enough else short).append(text)
         if not inputs:
             continue
