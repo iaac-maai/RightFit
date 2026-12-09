@@ -50,8 +50,15 @@ def test_revision_and_date_as_other_forms_write_them():
     assert _date("20/5/2026") == _date("20.05.2026") == "2026-05-20"
 
 
-def test_the_reader_is_told_the_form_is_never_a_source():
-    # Lost once when other prompt changes were merged; without it the AI cites the form and the answer is refused
-    from pathlib import Path
-    text = Path(__file__).parent.parent.joinpath("ingest/prompts/reader.md").read_text()
-    assert "never give it as a source" in text
+def test_a_duty_point_only_the_form_states_is_quoted_from_the_form():
+    from ingest.validate_reading import validate
+    form = {"source": "MAF_IT_008.xls", "items_raw": [{"name": "Pompe circulatie", "brand": "Grundfos", "model": "MAGNA3"}],
+            "used_for_raw": ["Electropompă circulaţie\n Q = 10,8 mc/h; H = 3 mCA"]}
+    pages = rp.with_form(form, {"a.pdf": ["MAGNA3 40-60 F"]})
+    flow = {"value": 10.8, "unit": "mc/h", "source": "MAF_IT_008.xls", "page": 1, "quote": "Q = 10,8 mc/h",
+            "status": "extracted", "checked_by": None, "note": None}
+    answer = {"documents": [], "notes_for_reviewer": [],
+              "items": [{"id": "P53-1", "family": "pump", "values": {"duty_flow": flow}}]}
+    assert not [p for p in validate(answer, pages=pages) if p["level"] == "error"]
+    flow["quote"] = "Q = 11 mc/h"   # not on the form: refused
+    assert [p for p in validate(answer, pages=pages) if p["level"] == "error"]

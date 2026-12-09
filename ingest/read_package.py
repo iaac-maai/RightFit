@@ -66,9 +66,17 @@ def system_prompt():
             + (ROOT / "ingest/reader_schema.json").read_text())
 
 
+def with_form(form, pages):
+    """The pages plus the form as one page of its own file: a value only the form states (used for, duty point) is
+    quoted from the form's own lines, and the validator checks that quote like any other."""
+    lines = form.get("used_for_raw", []) + [" ".join(filter(None, (i.get("name"), i.get("brand"), i.get("model"))))
+                                            for i in form.get("items_raw", [])]
+    return {**pages, form["source"]: ["\n".join(lines)]} if form.get("source") else pages
+
+
 def prompt_text(form, pages):
     parts = ["THE FORM, ALREADY READ:", json.dumps(form, ensure_ascii=False, indent=1), "", "THE ATTACHMENTS:"]
-    for name, texts in pages.items():
+    for name, texts in with_form(form, pages).items():
         parts.append(f"\n=== FILE: {name} ({len(texts)} pages) ===")
         for n, t in enumerate(texts, 1):
             parts.append(f"--- page {n} ---\n{t.strip() or '(no text on this page: a scan)'}")
@@ -92,7 +100,7 @@ def read_package(code, folder, names=(), ask=None):
 def reading_of(code, form, pages, answer, model, names=()):
     """The AI's answer as a reading, or ValueError when the validator refuses it (nothing is kept then)."""
     from ingest.validate_reading import validate
-    errors = [p for p in validate(answer, pages=pages, names=names) if p["level"] == "error"]
+    errors = [p for p in validate(answer, pages=with_form(form, pages), names=names) if p["level"] == "error"]
     if errors:
         raise ValueError(f"{code}: the AI's answer was refused, nothing written:\n"
                          + "\n".join(f"  {p['where']}: {p['message']}" for p in errors[:15]))
