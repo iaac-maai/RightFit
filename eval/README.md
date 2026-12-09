@@ -10,3 +10,4 @@ Each AI part of RightFit is measured against the way it would be done without AI
 | `revisions/` | what changed between two revisions of a form | the first run, on P10 and P02 |
 | `reference_answers/` | RightFit's draft answer against Luca's reference answers | P01 and P02: B against his A for both, on confirmed readings; the gap comes from documents and checklist he did not check by hand |
 | `chatbot_baseline/` | RightFit against general AI chatbots | the protocol and the frozen test set; no run yet |
+| `reviewer_session/` | a reviewer new to RightFit, and a practising reviewer, on one package each (#21, #22) | the session sheet; no session yet |
