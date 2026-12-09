@@ -237,8 +237,22 @@ def checklist_row(results, cl_id):
 
 
 def test_checklist_bms_not_included_flags():
-    pump = item("I7", "pump", "P", bms_included=v(False))
+    pump = item("I7", "pump", "P", bms_included=v(False), controller_included=v(True))
     assert checklist_row(c.c_checklist(pkg([pump], []), ctx()), "CL-08")["result"] == "flag"
+
+
+def test_pump_without_its_own_controller_leaves_bms_and_starting_to_the_panel():
+    # three-phase drainage pump, no controller: the panel brings BMS and the starting method (Luca, 9 Dec)
+    pump = item("I9", "pump", "P", voltage=v("3 x 400 V"), power=v(1.2, "kW"), starting_method=v(None),
+                bms_included=v(False), controller_included=v(None), float_switch=v(None))
+    results = c.c_checklist(pkg([pump], []), ctx())
+    assert checklist_row(results, "CL-08")["result"] == "info"
+    assert checklist_row(results, "CL-12")["result"] == "info"
+
+
+def test_single_phase_pump_with_float_switch_needs_no_panel():
+    pump = item("I9", "pump", "P", voltage=v("1 x 230 V"), float_switch=v(True), controller_included=v(None))
+    assert not c.needs_panel(pump)
 
 
 def panel_result(application, **values):
@@ -304,7 +318,8 @@ def test_checklist_value_not_found_stays_unclear_until_verified_as_absent():
 
 def test_checklist_electrical_data_names_what_is_missing():
     # starting_method verified as absent (Luca confirmed the sheet does not give it)
-    pump = item("I8", "pump", "P", voltage=v("3 x 400 V"), power=v(1.2, "kW"), starting_method=v(None))
+    pump = item("I8", "pump", "P", voltage=v("3 x 400 V"), power=v(1.2, "kW"), starting_method=v(None),
+                controller_included=v(True))
     r = checklist_row(c.c_checklist(pkg([pump], []), ctx()), "CL-12")
     assert r["result"] == "flag" and r["params"]["missing"] == "starting_method"
 

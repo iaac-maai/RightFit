@@ -458,20 +458,38 @@ def _cl04(item, pkg, ctx):
     return "unclear", "BOQ comparison not built yet; check by hand", [], {}
 
 
+def needs_panel(item):
+    """A pump with no controller of its own needs a separate control panel, and its BMS link and starting
+    method come with that panel (Luca, 9 Dec 2026): no integrated controller, and not a single-phase pump
+    with its own float switch."""
+    if item["family"] != "pump" or val(item, "controller_included")["value"] is True:
+        return False
+    three_phase = str(val(item, "voltage")["value"] or "").strip().startswith("3")
+    return not (val(item, "float_switch")["value"] is True and not three_phase)
+
+
+PANEL = "no controller of its own, so it needs a separate control panel"
+
+
 def _cl08(item, pkg, ctx):
     included, protocol = val(item, "bms_included"), val(item, "bms_protocol")
     if included["value"] is True:
         return "pass", f"included: {fmt(protocol)}", [included], {}
+    if needs_panel(item):
+        return "info", f"{PANEL}; BMS comes with the panel (see the control panel rule)", [included], {}
     seen = f"{protocol['value']}; " if has(protocol) else ""
     return "missing", f"{seen}not stated as included ({included.get('note') or 'no note'})", [included], {}
 
 
 def _cl12(item, pkg, ctx):
     keys = ("voltage", "power", "starting_method")
-    gaps = [k for k in keys if not has(val(item, k))]
+    panel = needs_panel(item)
+    gaps = [k for k in keys if not has(val(item, k)) and not (k == "starting_method" and panel)]
     inputs = [val(item, k) for k in keys]
     if gaps:
         return "missing", f"not stated: {', '.join(gaps)}", inputs, {"missing": ", ".join(gaps)}
+    if not has(val(item, "starting_method")):
+        return "info", f"{PANEL}; the starting method comes with the panel", inputs, {}
     return "pass", "; ".join(f"{k} {fmt(val(item, k))}" for k in keys), inputs, {}
 
 
