@@ -112,3 +112,9 @@ def test_finds_a_line_by_its_whole_number(tmp_path):
     lines = read_boq(tmp_path / "de.xlsx")
     assert [ln["row"] for ln in positions(lines, "Lista HVAC, poz. D.S.2.1")] == [9]
     assert positions(lines, "D.S.2.11") == []
+
+
+def test_duties_read_the_hvac_lists_way_of_writing_them():
+    from ingest.boq import duties
+    assert duties("Pompa circulatie / -debit 9.4 m3/h; / -presiune 6.5 mH2O; / -Pn 10") == [(9.4, 6.5)]
+    assert duties("Q=3 l/s; H=10 mCA") == [(10.8, 10.0)]

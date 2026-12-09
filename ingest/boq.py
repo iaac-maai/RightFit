@@ -12,7 +12,9 @@ QTY = r"cant|qty|quantity"
 PLACE = r"parter|etaj|subsol|chirias|floor"   # a quantity per floor or per tenant, not the line's total
 PRICE = r"pret|price"
 FLOW_TO_M3H = {"mc/h": 1.0, "m3/h": 1.0, "m³/h": 1.0, "l/s": 3.6}
-DUTY = re.compile(r"Q\s*=\s*([\d.,]+)\s*(mc/h|m3/h|m³/h|l/s)[^H]{0,40}?H\s*=\s*([\d.,]+)", re.I)
+# "Q=15 mc/h; H=50 mCA" and the HVAC lists' "-debit 9.4 m3/h; / -presiune 6.5 mH2O"
+DUTY = re.compile(r"(?:Q\s*=|debit(?:ul)?\s*(?:de\s*apa\s*)?[:=]?)\s*([\d.,]+)\s*(mc/h|m3/h|m³/h|l/s)[^H]{0,40}?"
+                  r"(?:H\s*=|presiune\s*[:=]?|inaltime(?:\s*de\s*pompare)?\s*[:=]?)\s*([\d.,]+)", re.I)
 
 
 def _rows(path):
