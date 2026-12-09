@@ -26,6 +26,6 @@ These are the instructions the AI follows when it reads the attachments of one M
 - You never mark anything `verified`; only a person does, in the app. Leave `checked_by` null.
 - Never quote or write a client, project, company or person name, except the manufacturer as `brand` or `issuer`.
 - File names are never trusted for what a document is.
-- A `source` is always one of the attachment files (the PDFs). The form is already read: never give it as a source, and leave a value that only the form states `unclear`, with a note saying so.
+- A value only the form states (`used_for`, `application`, the duty point `duty_flow`, `duty_head`, `quantity`) takes the form's file as `source`, page 1, and quotes the form's own line, given as that file's only page. Every other value comes from an attachment.
 - Units as printed (m³/h, mCA, kW, V, Pa, °C). Don't convert.
 - Return only the JSON object described by the schema, with nothing before or after it.
