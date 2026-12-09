@@ -9,9 +9,9 @@ import { json, logged, now, type Env, type User } from "./data";
 import { access, keys, type Tables } from "./project_data";
 import { mayAddPackage } from "./roles";
 import { answerOf, sortFiles } from "./read_rules";
-import { engine as checks } from "./review_edit";
+import { checks, engine as python } from "./review_edit";
 
-const engine = (env: Env, body: unknown) => checks<Record<string, unknown> & { error?: string }>(env, body);
+const engine = (env: Env, body: unknown) => python<Record<string, unknown> & { error?: string }>(env, body);
 
 export const READER_MODEL = "claude-sonnet-5-5"; // long packages with tables, as on the laptop (ingest/read_package.py)
 const BUSY = "Being read";
@@ -97,7 +97,7 @@ export async function readRoute(request: Request, env: Env, user: User, path: st
     // shortcut: the BOQ match needs the laptop's AI step (app/review_server.py boq_links); bring it online after 17 Dec
     const project = await env.DB.prepare("SELECT country FROM project WHERE id = ?").bind(projectId).first<{ country: string }>();
     const state = { pkg, boq: null, decisions: {} };
-    const reviewed = await engine(env, { ...state, tables: await tablesObj.json<Tables>(), location: project?.country ?? "RO", reviewer: user.name });
+    const reviewed = checks({ ...state, tables: await tablesObj.json<Tables>(), location: project?.country ?? "RO", reviewer: user.name });
     if (reviewed.error || !reviewed.view) return json({ error: reviewed.error ?? "The checks engine did not answer." }, 400);
     const view = reviewed.view as { status: { letter: string; label: string }; counts: Record<string, number> };
     const k = keys(projectId, code);

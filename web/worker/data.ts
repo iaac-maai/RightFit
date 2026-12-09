@@ -9,7 +9,7 @@ export interface Env extends AuthEnv {
   ADMIN_EMAILS?: string; // the accounts that may open Management: npx wrangler secret put ADMIN_EMAILS
   BUCKET: R2Bucket; // the private files: the packages' originals and RightFit's draft reviews
   TEAM_PASSWORD?: string; // opens a locked project's data: npx wrangler secret put TEAM_PASSWORD
-  ENGINE?: Fetcher; // the checks engine (web/engine/), through a service binding
+  ENGINE?: Fetcher; // the Python engine (web/engine/), through a service binding: the booster sizing and the package reader
   ANTHROPIC_API_KEY?: string; // the AI reader of packages added on the site: npx wrangler secret put ANTHROPIC_API_KEY
 }
 

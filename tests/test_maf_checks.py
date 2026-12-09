@@ -316,6 +316,15 @@ def test_consultant_value_document_and_reminder_rules():
     assert only(consultant([rule("reminder")], [pump]))["result"] == "info"
 
 
+def test_a_document_rule_for_one_application_leaves_the_packages_documents_alone():
+    pump = item("B3", "pump", "CME", application=v("booster"))
+    docs = [doc("ft.pdf", "data_sheet", ["CME"])]
+    package = pkg([pump], docs)
+    context = c.context("RO", date(2026, 3, 16), date(2026, 4, 6), consultant=[rule("document", "epd", application="booster")])
+    assert only(c.p_consultant_rules(package, context))["result"] == "flag"
+    assert package["documents"] == docs and len(docs) == 1
+
+
 def test_no_tolerance_on_the_duty_point():
     rules, _, _ = tables()
     assert c.tolerance({"rules": rules}) == 0.0

@@ -1,8 +1,9 @@
 // Changes to a review made online (spec/features/rightfit_online.md, section 11): ticks on readings, decisions on
-// findings and on AI suggestions, and the consultant's own rules. This Worker keeps the data in the private bucket; the
-// engine (web/engine/, the laptop's own Python) applies each change and runs the checks again, so a review online and
-// on the laptop come from the same code.
+// findings and on AI suggestions, and the consultant's own rules. This Worker keeps the data in the private bucket and
+// applies each change and runs the checks again itself (maf_review.ts, the laptop's Python ported line by line and
+// tested against it), so a review online and on the laptop agree. The booster sizing still runs in the Python engine.
 import { json, logged, now, readBody, type Env, type User } from "./data";
+import { run } from "./maf_review.ts";
 import { access, keys, rulesView, type Tables } from "./project_data";
 import { mayChangeReview, mayChangeRules } from "./roles";
 import { secondLooks } from "./score_rules";
@@ -36,7 +37,6 @@ export async function editRoute(request: Request, env: Env, user: User, path: st
   if (code ? !mayChangeReview(me.role) : !mayChangeRules(me.role)) {
     return json({ error: code ? "Only the reviewers change a review." : "Only the consultant changes the consultant's rules." }, 403);
   }
-  if (!env.ENGINE) return json({ error: "The checks engine is not connected." }, 503);
   const project = await env.DB.prepare("SELECT country FROM project WHERE id = ?").bind(projectId).first<{ country: string }>();
   const location = project?.country ?? "RO";
   return code ? changePackage(env, projectId, code, change, user, location) : changeRules(env, projectId, change, user, location);
@@ -57,7 +57,7 @@ async function changePackage(env: Env, projectId: string, code: string, change: 
       settings = { review: date(change.review), delivery: date(change.delivery) };
       if (Object.values(settings).some((d) => d !== null && !DATE.test(d))) return json({ error: "A date is written like 2026-03-16." }, 400);
     }
-    const answer = await engine(env, {
+    const answer = checks({
       ...state, tables: data, location, reviewer: user.name, change: change.op === "settings" ? undefined : change, ...settings,
     });
     if (answer.error || !answer.view) return json({ error: answer.error ?? "The checks engine did not answer." }, 400);
@@ -81,20 +81,19 @@ async function changeRules(env: Env, projectId: string, change: Change, user: Us
     const stored = await env.BUCKET.get(k.tables);
     if (!stored) return json({ error: "The rules come with the next import from the laptop." }, 404);
     const data = await stored.json<Tables>();
-    const answer = await engine(env, { tables: data, reviewer: user.name, change });
+    const answer = checks({ tables: data, reviewer: user.name, change });
     if (answer.error || !answer.consultant) return json({ error: answer.error ?? "The checks engine did not answer." }, 400);
     const tables = { ...data, consultant: answer.consultant };
     const saved = await env.BUCKET.put(k.tables, JSON.stringify(tables), { ...asJson, onlyIf: { etagMatches: stored.etag } });
     if (!saved) continue;
     // Every package already read is reviewed again with the new rules.
-    // shortcut: one engine call per read package, one after the other; batch them once many packages are read online
     const { results } = await env.DB.prepare("SELECT code FROM package WHERE project_id = ? AND letter IS NOT NULL")
       .bind(projectId).all<{ code: string }>();
     for (const { code } of results) {
       const st = await env.BUCKET.get(keys(projectId, code).state);
       if (!st) continue;
       const before = await st.json<State>();
-      const again = await engine(env, { ...before, tables, location, reviewer: user.name, ...(before.settings ?? {}) });
+      const again = checks({ ...before, tables, location, reviewer: user.name, ...(before.settings ?? {}) });
       if (again.view) await publish(env, projectId, code, again.view);
     }
     await logged(env, user.id, EVENT[change.op], projectId, detail(change)).run();
@@ -114,6 +113,10 @@ async function booster(request: Request, env: Env, user: User, projectId: string
   return json(answer, answer.error ? 400 : 200);
 }
 
+// The checks change what they are given, as the Python did on its own copy: so they get a copy here too
+export const checks = (body: Record<string, unknown>) => run(structuredClone(body)) as Answer;
+
+// The Python engine: the booster sizing and the package reader (read.ts)
 export async function engine<T extends { error?: string } = Answer>(env: Env, body: unknown): Promise<T> {
   const response = await env.ENGINE!.fetch("https://engine.internal/", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),

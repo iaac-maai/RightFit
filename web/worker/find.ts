@@ -7,7 +7,7 @@ import { json, logged, type Env, type User } from "./data";
 import { access, keys, type Tables } from "./project_data";
 import { mayChangeReview } from "./roles";
 import { answerOf } from "./read_rules";
-import { engine, publish } from "./review_edit";
+import { checks, publish } from "./review_edit";
 import { question, SYSTEM, toFindings, type Item, type Result } from "./find_rules";
 
 export const FINDER_MODEL = "claude-sonnet-5-5"; // the same model as the online reader (read.ts)
@@ -24,7 +24,6 @@ export async function findRoute(request: Request, env: Env, user: User, path: st
   const me = await access(request, env, projectId, user);
   if (me instanceof Response) return me;
   if (!mayChangeReview(me.role)) return json({ error: "Only the reviewers send the agent." }, 403);
-  if (!env.ENGINE) return json({ error: "The checks engine is not connected." }, 503);
   if (!env.ANTHROPIC_API_KEY) return json({ error: "The AI agent is not set up online yet." }, 503);
   const k = keys(projectId, code);
   const [stored, viewObj, tablesObj] = await Promise.all([env.BUCKET.get(k.state), env.BUCKET.get(k.view), env.BUCKET.get(k.tables)]);
@@ -55,7 +54,7 @@ export async function findRoute(request: Request, env: Env, user: User, path: st
     }
     const pkg = { ...state.pkg, ai_findings: [...(state.pkg.ai_findings ?? []), ...found] };
     const project = await env.DB.prepare("SELECT country FROM project WHERE id = ?").bind(projectId).first<{ country: string }>();
-    const answer = await engine(env, { ...state, pkg, tables: await tablesObj.json<Tables>(), location: project?.country ?? "RO",
+    const answer = checks({ ...state, pkg, tables: await tablesObj.json<Tables>(), location: project?.country ?? "RO",
       reviewer: user.name, ...(state.settings ?? {}) });
     if (answer.error || !answer.view) return json({ error: answer.error ?? "The checks engine did not answer." }, 400);
     const saved = await env.BUCKET.put(k.state, JSON.stringify({ ...state, pkg: answer.pkg, decisions: answer.decisions ?? state.decisions }),
