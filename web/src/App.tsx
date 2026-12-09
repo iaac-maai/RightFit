@@ -20,7 +20,7 @@ type AdminTab = "overview" | "people" | "projects" | "activity" | "inside";
 type Route =
   | { page: "home" }
   | { page: "project"; id: string; view: ProjectView; code?: string; step?: Step }
-  | { page: "handover"; id: string; code?: string; item?: string }
+  | { page: "handover"; id: string; code?: string; item?: string; booklet?: boolean }
   | { page: "join"; token: string }
   | { page: "revit"; code: string }
   | { page: "survey" }
@@ -37,8 +37,8 @@ function parse(path: string): Route {
     const [, id, part, code, step] = project;
     return { page: "project", id, view: code ? "package" : ((part as "packages" | "boq" | "rules" | "booster" | "products" | "fitcheck" | "scores" | undefined) ?? "team"), code, step: step as Step | undefined };
   }
-  const handover = clean.match(/^\/p\/([\w-]+)\/handover(?:\/(P\d+)\/([\w-]+))?$/);
-  if (handover) return { page: "handover", id: handover[1], code: handover[2], item: handover[3] };
+  const handover = clean.match(/^\/p\/([\w-]+)\/handover(?:\/(P\d+)\/([\w-]+)(\/passport)?)?$/);
+  if (handover) return { page: "handover", id: handover[1], code: handover[2], item: handover[3], booklet: Boolean(handover[4]) };
   if (clean === "/survey") return { page: "survey" };
   if (clean === "/ar") return { page: "ar" };
   if (clean === "/survey/results") return { page: "survey-results" };
@@ -96,7 +96,7 @@ export function App() {
       <main>
         {route.page === "home" && <Home session={session} />}
         {route.page === "project" && <Project id={route.id} view={route.view} code={route.code} step={route.step} onLoaded={setProjectName} />}
-        {route.page === "handover" && <Handover id={route.id} code={route.code} item={route.item} />}
+        {route.page === "handover" && <Handover id={route.id} code={route.code} item={route.item} booklet={route.booklet} />}
         {route.page === "join" && <Join token={route.token} session={session} />}
         {route.page === "revit" && <RevitLink code={route.code} />}
         {route.page === "survey-results" && <SurveyResults />}

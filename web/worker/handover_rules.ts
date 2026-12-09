@@ -1,9 +1,15 @@
-// What the handover record lists and shows (spec/features/handover_record.md). Plain functions with no Cloudflare
+import type { PassportView } from "./passport_rules";
+
+// What the handover pages list and show (spec/features/handover_record.md). Plain functions with no Cloudflare
 // in them, so handover_rules.test.ts runs them with Node's own test runner.
 
 // The answers that count as approved. Pending Luca: A only, or A and B?
 export const APPROVED_ANSWERS: readonly string[] = ["A", "B"];
 export const approved = (answer: string | null | undefined) => APPROVED_ANSWERS.includes(answer ?? "");
+
+// Who the Library menu offers the handover pages to: the roles that see the forms, as the Worker checks (seesForms).
+// The contractor is one of them, and enters delivery and installation in the passport
+export const opensHandover = (role: string) => ["consultant", "designer", "site_supervisor", "client", "contractor"].includes(role);
 
 // Pumps only. The family is read with the package and nobody confirms it (spec, section 2)
 export const pumpIds = (items: { id: string; family?: string }[]) => items.filter((i) => i.family === "pump").map((i) => i.id);
@@ -43,7 +49,8 @@ export interface HandoverList { project: string; forms: HandoverForm[] }
 export type HandoverOne = {
   project: string; code: string; formNo: string; revision: number;
   later: { code: string; formNo: string; revision: number; listed: string | null } | null; // listed: a pump of it to open
-} & ({ approved: false } | ({ approved: true; answer: string; answeredAt: string; answeredBy: string | null } & PumpRecord));
+  passport: PassportView | null; // null: not available yet (its table is not there)
+} & ({ approved: false; product: PumpRecord["product"] } | ({ approved: true; answer: string; answeredAt: string; answeredBy: string | null } & PumpRecord));
 
 // One pump's record, or null when the product is not a pump of this package
 export function record(review: Review, items: { id: string; family?: string }[], itemId: string, files: string[], answeredAt: string): PumpRecord | null {

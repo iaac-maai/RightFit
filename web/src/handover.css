@@ -18,6 +18,7 @@
 .ho a.back, .ho-open, .ho-value .meta a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 .ho a.back { justify-self: start; }
 .ho .btn { min-height: 44px; }
+.ho-view { margin-top: 8px; }
 .ho-value .meta a { display: flex; }
 .ho-form .sheet-head { flex-wrap: wrap; }
 .ho-form .sheet-head .typed { white-space: nowrap; }

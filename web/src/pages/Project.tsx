@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { OverviewTop } from "./Overview";
 import { REVIEWERS, ROLES, ROLE_LABEL, ROLE_NOTE, mayUseProducts, type Role } from "../../worker/roles";
+import { opensHandover } from "../../worker/handover_rules";
 import { ApiError, api, go, post } from "../api";
 import { aRole, country, day, daysLeft, plural } from "../format";
 import { Icon, Modal, Monogram, PLUS } from "../ui";
@@ -112,7 +113,7 @@ export function Project({ id, view, code, step, onLoaded }: {
             <a key={key} href={path} onClick={go(path)} aria-current={view === key || (key === "packages" && view === "package") || (key === "team" && view === "scores") ? "page" : undefined}>{label}</a>
           ))}
           <LibraryMenu items={([["rules", "Rules", `/p/${id}/rules`], ["products", "Product lines", `/p/${id}/products`],
-            ["booster", "Booster sizing", `/p/${id}/booster`], ["handover", "Handover", `/p/${id}/handover`]] as const).filter(([key]) => (key !== "products" || mayUseProducts(me.role)) && (key !== "handover" || seesAll))} view={view} />
+            ["booster", "Booster sizing", `/p/${id}/booster`], ["handover", "Handover", `/p/${id}/handover`]] as const).filter(([key]) => (key !== "products" || mayUseProducts(me.role)) && (key !== "handover" || opensHandover(me.role)))} view={view} />
           {Boolean(project.locked) && <span className="lock-note">Locked: opened with the team password</span>}
         </nav>
       )}

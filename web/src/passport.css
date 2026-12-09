@@ -1,0 +1,9 @@
+/* The pump passport on a handover record (spec/features/pump_passport.md) */
+.pp-title { font-size: 18px; }
+.pp-none { color: var(--label); }
+.pp-form { display: grid; gap: 12px; padding: 14px 16px; }
+.pp-form label { display: grid; gap: 4px; }
+/* 16 px, so a phone does not zoom in on a field */
+.pp-form input { min-height: 44px; width: 100%; min-width: 0; font: 16px var(--sans); padding: 7px 9px; border: 1.5px solid var(--rule); border-radius: 4px; background: var(--sheet); color: var(--ink); }
+.pp-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pp-actions .btn { min-height: 44px; }
