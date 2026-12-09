@@ -106,6 +106,11 @@ def has(v):
     return v["value"] not in (None, "")
 
 
+def is_num(v):
+    """A single number: "76/73" or "1x3.50; 1x4.30" read as text is not compared, so its check stays unclear."""
+    return isinstance(v["value"], (int, float)) and not isinstance(v["value"], bool)
+
+
 def fmt(v):
     text = f"{v['value']} {v['unit'] or ''}".strip()
     return f"{text} ({v['source']}, p. {v['page']})" if v.get("source") else text
@@ -283,7 +288,7 @@ def v1_duty_point(pkg, ctx):
             if not has(need):
                 continue
             inputs += [need, got]
-            if not has(got) or got["unit"] not in TO_BASE or need["unit"] not in TO_BASE:
+            if not (is_num(got) and is_num(need)) or got["unit"] not in TO_BASE or need["unit"] not in TO_BASE:
                 missing.append(got_key)
                 continue
             text = f"{got_key} {fmt(got)} for {fmt(need)}"
@@ -316,8 +321,8 @@ def v2_pressure(pkg, ctx):
             seen = fmt(pn) if has(pn) else "not found"
             out.append(result("V2", "info", f"no requirement given; data sheet: {seen}", item=item["id"],
                               rules=["CL-05"]))
-        elif not has(pn):
-            out.append(result("V2", "unclear", f"maximum working pressure not found ({pn['note']})", item=item["id"],
+        elif not is_num(pn):
+            out.append(result("V2", "unclear", f"maximum working pressure not found as a number ({fmt(pn) if has(pn) else pn['note']})", item=item["id"],
                               rules=["CL-05"], code="V2.missing", params=params))
         else:
             verdict = "pass" if pn["value"] >= need else "flag"
@@ -376,7 +381,8 @@ def no_rule(check, item, what):
 
 
 def missing_value(check, item, what, v):
-    return result(check, "unclear", f"{what} not found ({v.get('note') or 'no note'})", item=item["id"],
+    seen = f"read as {fmt(v)}, not a single number" if has(v) else v.get("note") or "no note"
+    return result(check, "unclear", f"{what} not found ({seen})", item=item["id"],
                   code=f"{check}.missing", params={"item": label_of(item), "what": what})
 
 
@@ -396,7 +402,7 @@ def e1_ecodesign(pkg, ctx):
         hrs = [r for r in rules("ahu.hrs_efficiency") if r["rule_id"].endswith("-RAC") == run_around]
         if not hrs:
             out.append(no_rule("E1", item, "heat recovery"))
-        elif not has(eff):
+        elif not is_num(eff):
             out.append(missing_value("E1", item, "heat recovery efficiency", eff))
         else:
             limit = max(float(r["value"]) for r in hrs)  # the strictest value wins
@@ -409,8 +415,8 @@ def e1_ecodesign(pkg, ctx):
         sfp_rules = rules("ahu.sfp_int")
         if not sfp_rules:
             out.append(no_rule("E1", item, "SFPint"))
-        elif not (has(sfp) and has(limit)):
-            out.append(missing_value("E1", item, "SFPint and SFPint_limit", sfp if not has(sfp) else limit))
+        elif not (is_num(sfp) and is_num(limit)):
+            out.append(missing_value("E1", item, "SFPint and SFPint_limit", sfp if not is_num(sfp) else limit))
         else:
             out.append(result("E1", "pass" if sfp["value"] <= limit["value"] else "flag",
                               f"SFPint {fmt(sfp)}, limit {fmt(limit)}", [sfp, limit], item=item["id"],
@@ -540,8 +546,7 @@ def _brand(item, pkg, rule):
 
 def _value(item, pkg, rule):
     v = val(item, rule["field"])
-    number = isinstance(v["value"], (int, float)) and not isinstance(v["value"], bool)
-    if not has(v) or (v["unit"] or "") != rule["unit"] or (rule["operator"] != "=" and not number):
+    if not has(v) or (v["unit"] or "") != rule["unit"] or (rule["operator"] != "=" and not is_num(v)):
         return "unclear", f"{rule['field'].replace('_', ' ')}: {fmt(v) if has(v) else 'not found'}", []
     # "=" compares text too (a class such as IE3); ">=" and "<=" compare numbers in the rule's unit.
     ok = (norm(v["value"]) == norm(rule["value"]) if rule["operator"] == "=" else
