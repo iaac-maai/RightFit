@@ -456,3 +456,22 @@ def test_q_checks_included_only_on_yes_no_readings():
            "unit": "", "quote": "recuperator de caldura in placi"}
     link = {"file": "b.xlsx", "sheet": "T03", "row": 17, "requirements": [ask], "status": "verified"}
     assert only(c.q_boq_lines({**pkg([ahu], []), "boq": {"Q3": link}}, ctx()))["result"] == "info"
+
+
+# ---------------------------------------------------------------- K1 and O1 (Luca, 9 Dec 2026)
+
+def test_refrigerant_of_coil_and_outdoor_unit_must_match():
+    ahu = item("A", "ahu", "AHU", dx_refrigerant=v("R32"))
+    unit = item("U", "outdoor_unit", "ODU", refrigerant=v("R410A"))
+    assert [r["result"] for r in c.k1_refrigerant_match(pkg([ahu, unit], []), ctx())] == ["flag"]
+    same = item("U", "outdoor_unit", "ODU", refrigerant=v("R-32"))
+    assert [r["result"] for r in c.k1_refrigerant_match(pkg([ahu, same], []), ctx())] == ["pass"]
+
+
+def test_parts_of_an_outdoor_ahu_must_stand_the_cold():
+    ahu = item("A", "ahu", "AHU", installed_outdoors=v(True), design_outdoor_temp_min=v(-15),
+               component_min_ambient=v({"humidifier": 1, "casing": -20}))
+    results = {r["params"]["part"]: r["result"] for r in c.o1_outdoor_components(pkg([ahu], []), ctx())}
+    assert results == {"humidifier": "flag", "casing": "pass"}
+    inside = item("A", "ahu", "AHU", installed_outdoors=v(False))
+    assert c.o1_outdoor_components(pkg([inside], []), ctx())[0]["result"] == "info"

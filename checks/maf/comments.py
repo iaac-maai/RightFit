@@ -38,6 +38,12 @@ TEMPLATES = {
     "C.CL-04": "Please confirm that every component of the BOQ line for {item} is submitted, accessories included.",
     "C.CL-08": "Please confirm that BMS communication for {item} is included in the supply, not optional.",
     "C.CL-12": "Please complete the electrical data for {item}: {missing}.",
+    "K1.mismatch": "The DX coil of {item} is selected for {coil} but {unit} uses {got}; please confirm the "
+                   "coil, the kit and the pipework for the refrigerant actually used.",
+    "K1.missing": "Please state the refrigerant of the DX coil of {item} and of {unit}.",
+    "O1.cold": "{item} stands outdoors down to {req} °C, but its {part} works only from {got} °C; please show "
+               "how it is protected or where it is housed.",
+    "O1.missing": "Please state where {item} is installed and the lowest outdoor temperature its parts are rated for.",
     "P.rule": "The consultant asks for {item}: {text}.",
     "Q.rule": "The {where} asks for {item}: {text}; please show it in the submittal.",
     "Q.none": "Please give the BOQ position that {item} answers.",
@@ -57,6 +63,8 @@ TITLES = {
     "E1.filter": "Filter warning not confirmed", "E1.missing": "{What} not stated",
     "C.CL-01": "Exact model not marked on the data sheet", "C.CL-03": "Where it is used is not stated",
     "C.CL-04": "BOQ components not confirmed", "C.CL-08": "BMS not shown as included",
+    "K1.mismatch": "Refrigerant differs: {coil} coil, {got} outdoor unit", "K1.missing": "Refrigerant not stated",
+    "O1.cold": "{Part} not rated for the outdoor cold", "O1.missing": "Outdoor installation not stated",
     "P.rule": "Consultant's rule: {text}",
     "Q.rule": "BOQ asks: {text}", "Q.none": "No BOQ line found", "Q.unread": "BOQ line not read yet",
     "C.CL-12": "{Missing} not stated",
@@ -71,6 +79,8 @@ def readable(params):
     if "missing" in out:
         out["missing"] = out["missing"].replace("_", " ")
         out["Missing"] = out["missing"].capitalize()
+    if "part" in out:
+        out["Part"] = str(out["part"]).capitalize()
     if "what" in out:
         out["What"] = str(out["what"]).capitalize()
     return out

@@ -788,9 +788,64 @@ def g_sustainability(pkg, ctx):
     return out
 
 
+# ---------------------------------------------------------------- K and O: refrigerant and outdoor installation
+
+def k1_refrigerant_match(pkg, ctx):
+    """The AHU's DX coil and the outdoor units that feed it use the same refrigerant (Luca, 9 Dec 2026, F062 of
+    the chatbot baseline: R32 coil on R410A outdoor units)."""
+    units = [i for i in pkg["items"] if i["family"] == "outdoor_unit"]
+    out = []
+    for item in pkg["items"]:
+        coil = val(item, "dx_refrigerant")
+        if item["family"] != "ahu" or not units:
+            continue
+        for unit in units:
+            got = val(unit, "refrigerant")
+            params = {"item": label_of(item), "unit": label_of(unit), "coil": coil["value"], "got": got["value"]}
+            if not (has(coil) and has(got)):
+                out.append(result("K1", "unclear", "refrigerant of the DX coil or the outdoor unit not found",
+                                  [coil, got], item=item["id"], code="K1.missing", params=params))
+                continue
+            same = norm(coil["value"]) == norm(got["value"])
+            out.append(result("K1", "pass" if same else "flag", f"DX coil {fmt(coil)}, outdoor unit {fmt(got)}",
+                              [coil, got], item=item["id"], code="K1.mismatch", params=params))
+    return out
+
+
+def o1_outdoor_components(pkg, ctx):
+    """A unit installed outdoors: each of its parts works down to the project's lowest outdoor temperature (Luca,
+    9 Dec 2026, F041, F066, F080: a humidifier for 1 .. 40 °C and sensors for -10 °C on an AHU outdoors at
+    -15 °C). Readings: installed_outdoors, design_outdoor_temp_min and component_min_ambient
+    ({part: lowest °C it works at}); the project's outdoor_temp_min_c wins over the item's own."""
+    out = []
+    for item in pkg["items"]:
+        where, parts = val(item, "installed_outdoors"), val(item, "component_min_ambient")
+        if item["family"] != "ahu":
+            continue
+        if where["value"] is False:
+            out.append(result("O1", "info", "installed indoors; parts not checked against outdoor air",
+                              [where], item=item["id"]))
+            continue
+        low = val(item, "design_outdoor_temp_min")
+        need = ctx["requirements"].get("outdoor_temp_min_c")
+        if need is not None:
+            low = {"value": need, "status": "verified", "source": None}
+        if where["value"] is not True or not has(low) or not has(parts):
+            out.append(result("O1", "unclear", "where it stands, the lowest outdoor temperature or its parts' "
+                              "limits not found", [where, low, parts], item=item["id"], code="O1.missing",
+                              params={"item": label_of(item)}))
+            continue
+        for part, min_c in parts["value"].items():
+            ok = float(min_c) <= float(low["value"])
+            out.append(result("O1", "pass" if ok else "flag", f"{part} works from {min_c} °C; outdoors down to "
+                              f"{low['value']} °C", [where, low, parts], item=item["id"], code="O1.cold",
+                              params={"item": label_of(item), "part": part, "got": min_c, "req": low["value"]}))
+    return out
+
+
 CHECKS = (d1_required_documents, d2_declarations_match, d3_in_date, d4_documents_as_listed, v1_duty_point,
           v2_pressure, v3_liquid_temperature, e1_ecodesign, h1_drinking_water, c_checklist, p_consultant_rules,
-          q_boq_lines, r_reminders, g_sustainability)
+          q_boq_lines, r_reminders, g_sustainability, k1_refrigerant_match, o1_outdoor_components)
 
 
 def run_all(pkg, ctx):
