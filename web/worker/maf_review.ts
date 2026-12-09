@@ -9,7 +9,7 @@ import {
 const CHECK_NAMES: O = {
   D1: "Required documents", D2: "Declaration matches the products", D3: "Certificate in date", D4: "Attachment is what the form says",
   V1: "Duty point", V2: "Pressure rating", V3: "Liquid temperature", E1: "Ecodesign", H1: "Drinking water approval",
-  K1: "Refrigerant match", K2: "Control signal", O1: "Outdoor installation", O2: "Casing corrosion",
+  K1: "Refrigerant match", K2: "Control signal", K3: "DX kit pairing", O1: "Outdoor installation", O2: "Casing corrosion",
   C: "Reviewers' checklist", P: "Consultant's rules", Q: "BOQ line", R: "Delivery reminder", G: "Sustainability credits",
 };
 

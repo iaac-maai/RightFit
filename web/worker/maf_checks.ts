@@ -126,6 +126,8 @@ const TEMPLATES: O = {
   "O1.missing": "Please state where {item} is installed and the lowest outdoor temperature its parts are rated for.",
   "K2.signal": "The controller of {item} sends {coil}, but {unit} takes {got}; please confirm the interface.",
   "K2.missing": "Please state the control signal between {item} and {unit}.",
+  "K3.pair": "{item} is listed for {got}, not for {unit}; please submit a kit the maker pairs with this unit.",
+  "K3.missing": "Please show the maker's table that pairs {item} with {unit}.",
   "O2.missing": "Please state the corrosion class (ISO 12944) of the outer casing of {item}, installed outdoors.",
   "O2.low": "The outer casing of {item} is {got}; the project asks for at least {req}.",
   "P.rule": "The consultant asks for {item}: {text}.",
@@ -149,6 +151,7 @@ const TITLES: O = {
   "K1.mismatch": "Refrigerant differs: {coil} coil, {got} outdoor unit", "K1.missing": "Refrigerant not stated",
   "O1.cold": "{Part} not rated for the outdoor cold", "O1.missing": "Outdoor installation not stated",
   "K2.signal": "Control signal not accepted by the kit", "K2.missing": "Control signal not stated",
+  "K3.pair": "DX kit not listed for the outdoor unit", "K3.missing": "Kit and outdoor unit pairing not shown",
   "O2.missing": "Casing corrosion class not stated", "O2.low": "Casing corrosion class too low",
   "P.rule": "Consultant's rule: {text}",
   "Q.rule": "BOQ asks: {text}", "Q.none": "No BOQ line found", "Q.unread": "BOQ line not read yet",
@@ -894,6 +897,27 @@ function k2(pkg: O, _ctx: Ctx) {
   return out;
 }
 
+// The DX kit is listed as compatible with the outdoor unit submitted with it (Luca, issue #36)
+function k3(pkg: O, _ctx: Ctx) {
+  const units = pkg.items.filter((i: O) => i.family === "outdoor_unit"), out: O[] = [];
+  for (const kit of pkg.items) {
+    if (kit.family !== "dx_kit") continue;
+    const listed = val(kit, "compatible_outdoor_units");
+    const models = new Set(str(listed.value || "").split(/[,;/]/).map(norm).filter(Boolean));
+    for (const unit of units) {
+      const params = { item: labelOf(kit), unit: labelOf(unit), got: listed.value };
+      if (!(models.size && unit.model)) {
+        out.push(result("K3", "unclear", "the kit's compatible outdoor units or the unit's model not found", [listed],
+          { item: kit.id, code: "K3.missing", params }));
+        continue;
+      }
+      out.push(result("K3", models.has(norm(unit.model)) ? "pass" : "flag", `kit pairs with ${fmt(listed)}; unit is ${str(unit.model)}`,
+        [listed], { item: kit.id, code: "K3.pair", params }));
+    }
+  }
+  return out;
+}
+
 const CORROSION = ["C1", "C2", "C3", "C4", "C5", "CX"]; // ISO 12944-2, mildest first
 
 function corrosionIndex(c: unknown) {
@@ -925,7 +949,7 @@ function o2(pkg: O, ctx: Ctx) {
   return out;
 }
 
-const CHECKS = [d1, d2, d3, d4, v1, v2, v3, e1, h1, cChecklist, pConsultant, qBoq, rReminders, gSustainability, k1, o1, k2, o2];
+const CHECKS = [d1, d2, d3, d4, v1, v2, v3, e1, h1, cChecklist, pConsultant, qBoq, rReminders, gSustainability, k1, o1, k2, o2, k3];
 
 export function runAll(pkg: O, ctx: Ctx): O[] {
   const results = CHECKS.flatMap((check) => check(pkg, ctx));
