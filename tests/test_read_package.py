@@ -48,3 +48,10 @@ def test_revision_and_date_as_other_forms_write_them():
     from ingest.maf_form import _date, _revision
     assert [_revision(t) for t in ("0", "00", "REV00", "REV 02")] == [0, 0, 0, 2]
     assert _date("20/5/2026") == _date("20.05.2026") == "2026-05-20"
+
+
+def test_the_reader_is_told_the_form_is_never_a_source():
+    # Lost once when other prompt changes were merged; without it the AI cites the form and the answer is refused
+    from pathlib import Path
+    text = Path(__file__).parent.parent.joinpath("ingest/prompts/reader.md").read_text()
+    assert "never give it as a source" in text
