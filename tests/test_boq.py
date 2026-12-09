@@ -133,3 +133,12 @@ def test_the_duty_point_finds_its_line_before_the_forms_position():
     got = links_online(pkg, lines)
     assert {k: (v["sheet"], v["row"], v["how"]) for k, v in got.items()} == {
         "a": ("T01", 22, "duty"), "b": ("T01", 23, "duty"), "c": ("IS06 Echipamente", 29, "duty")}
+
+
+def test_the_site_asks_each_found_line_once_with_the_packages_readings():
+    from ingest.boq import ASKS, asks_online
+    pkg = {"items": [{"id": "a", "values": {"head": {}, "flow": {}}}, {"id": "b", "values": {"power": {}}}]}
+    asks = asks_online(pkg, {"a": {"text": "Pompa 1"}, "b": {"text": "Pompa 1"}})
+    assert asks["texts"] == ["Pompa 1"] and asks["schema"] is ASKS
+    assert asks["system"].endswith("Readings: flow, head, power.")
+    assert asks_online(pkg, None)["texts"] == []

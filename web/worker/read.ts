@@ -14,6 +14,7 @@ import { checks, engine as python } from "./review_edit";
 const engine = (env: Env, body: unknown) => python<Record<string, unknown> & { error?: string }>(env, body);
 
 export const READER_MODEL = "claude-sonnet-5-5"; // long packages with tables, as on the laptop (ingest/read_package.py)
+export const ASKS_MODEL = "claude-haiku-5-5"; // short answers per BOQ line, as on the laptop (app/ai.py)
 const BUSY = "Being read";
 const STALE_MS = 15 * 60 * 1000; // a reading that started this long ago and never finished may start again
 const asJson = { httpMetadata: { contentType: "application/json" } };
@@ -94,7 +95,25 @@ export async function readRoute(request: Request, env: Env, user: User, path: st
     ).bind(projectId).all();
     const done = await engine(env, { tool: "read_done", code, form, pages, answer, model: message.model, boq: boqLines });
     if (done.error) return json({ error: done.error }, 422); // the validator refused it: nothing is kept
-    const { pkg, boq, row: r } = done as { pkg: unknown; boq: unknown; row: { form_no: string; revision: number; discipline: string; items: string[] } };
+    const { pkg, boq, asks, row: r } = done as {
+      pkg: unknown; boq: Record<string, { text: string; requirements: unknown; read_by?: string; read_on?: string }> | null;
+      asks: { system: string; schema: Anthropic.Tool.InputSchema; texts: string[] };
+      row: { form_no: string; revision: number; discipline: string; items: string[] };
+    };
+    // What each BOQ line asks (ingest/prompts/boq_requirements.md), as the laptop's app/ai.py asks it; AI output,
+    // only an input to the fixed checks. A line the AI does not answer stays "not read yet".
+    const read = await Promise.all(asks.texts.map((line) => ai.messages.create({
+      model: ASKS_MODEL, max_tokens: 4000, system: asks.system, messages: [{ role: "user", content: line }],
+      tools: [{ name: "requirements", description: "What the BOQ line asks for", input_schema: asks.schema }],
+      tool_choice: { type: "tool", name: "requirements" },
+    }).then((m) => {
+      const use = m.content.find((b) => b.type === "tool_use");
+      return use ? { line, model: m.model, requirements: (use.input as { requirements: unknown }).requirements } : null;
+    }).catch(() => null)));
+    for (const ln of Object.values(boq ?? {})) {
+      const got = read.find((a) => a?.line === ln.text);
+      if (got) Object.assign(ln, { requirements: got.requirements, read_by: got.model, read_on: now().slice(0, 10) });
+    }
 
     // RightFit's checks on the new reading, with each item's BOQ line found by position and duty (ingest/boq.py)
     const project = await env.DB.prepare("SELECT country FROM project WHERE id = ?").bind(projectId).first<{ country: string }>();
