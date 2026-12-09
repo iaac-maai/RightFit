@@ -583,7 +583,8 @@ def p_consultant_rules(pkg, ctx):
             verdict, reason, inputs = KINDS[rule["kind"]](item, pkg, rule)
             if verdict == "missing":
                 verdict = "info" if rule["effect"] == "info" else "flag"
-            inputs += [application] if rule["application"] else []
+            # a new list: for a missing document, inputs is the package's own list of documents
+            inputs = inputs + ([application] if rule["application"] else [])
             out.append(result("P", verdict, f"the consultant asks: {rule['text']}; {reason}", inputs, item=item["id"],
                               rules=[rule["rule_id"]], code="P.rule", params={"item": label_of(item), "text": rule["text"]},
                               blocking=rule["effect"] == "C"))

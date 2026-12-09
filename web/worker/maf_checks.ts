@@ -628,11 +628,10 @@ function pConsultant(pkg: O, ctx: Ctx) {
       if (rule.active !== "yes" || !forFamily(rule.family, item.family)) continue;
       const application = val(item, "application");
       if (truthy(rule.application) && !rule.application.split(";").includes(application.value)) continue;
-      let [verdict, reason, inputs] = at(KINDS, rule.kind)(item, pkg, rule) as [string, string, O[]]; // eslint-disable-line prefer-const
+      let [verdict, reason, inputs] = at(KINDS, rule.kind)(item, pkg, rule) as [string, string, O[]];
       if (verdict === "missing") verdict = rule.effect === "info" ? "info" : "flag";
-      // Python's inputs += [...] extends the list in place: for a missing document that list is the package's own
-      // documents, so the application reading ends up among them, as in checks/maf/checks.py
-      if (truthy(rule.application)) inputs.push(application);
+      // a new list: for a missing document, inputs is the package's own list of documents
+      if (truthy(rule.application)) inputs = [...inputs, application];
       out.push(result("P", verdict, `the consultant asks: ${str(rule.text)}; ${reason}`, inputs, {
         item: item.id, rules: [rule.rule_id], code: "P.rule", params: { item: labelOf(item), text: rule.text }, blocking: rule.effect === "C",
       }));

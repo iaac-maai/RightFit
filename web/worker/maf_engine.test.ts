@@ -37,6 +37,7 @@ const RULES: O[] = [
   { ...RULE, rule_id: "CR-96", application: "booster;stormwater", kind: "value", field: "power", operator: "<=", value: "3.5", unit: "kW", text: "small motors" },
   { ...RULE, rule_id: "CR-97", family: "outdoor_unit;ahu", kind: "value", field: "seer", operator: ">=", value: "7", text: "SEER 7" },
   { ...RULE, rule_id: "CR-98", kind: "brand", value: "Wilo", active: "no", text: "switched off" },
+  { ...RULE, rule_id: "CR-99", application: "booster;drainage", kind: "document", field: "epd", text: "an EPD for these pumps" },
 ];
 const ASKS: O[] = [
   { kind: "value", field: "flow", operator: ">=", value: 15, unit: "m3/h", text: "flow at least 15 m3/h", quote: "Q=15 mc/h" },
