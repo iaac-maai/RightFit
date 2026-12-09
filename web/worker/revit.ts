@@ -202,6 +202,7 @@ export async function revitSessionRoute(request: Request, env: Env, user: User, 
     if (m[2] && method === "POST") return answerLink(request, env, user, code, m[2] as "approve" | "deny");
   }
   if (path === "/api/revit/links" && method === "GET") return links(env, user);
+  if (path === "/api/revit/keys" && method === "POST") return newKey(request, env, user);
   m = path.match(/^\/api\/revit\/links\/([\w-]+)\/unlink$/);
   if (m && method === "POST") return unlink(env, user, m[1]);
 
@@ -255,6 +256,22 @@ async function links(env: Env, user: User) {
        FROM revit_token WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC`,
   ).bind(user.id).all();
   return json({ links: results });
+}
+
+// POST /api/revit/keys {computer}: a key made on the site and pasted in Revit, instead of the code. It is the same token
+// as a link gives (hashed, listed with the linked computers, unlinked the same way), shown once, here and nowhere else.
+async function newKey(request: Request, env: Env, user: User) {
+  const body = await readBody(request);
+  const token = newSecret(TOKEN_PREFIX);
+  const id = newId();
+  const computer = computerName(body.computer);
+  const team = env.TEAM_PASSWORD && (await teamUnlocked(request.headers.get("Cookie"), env.TEAM_PASSWORD)) ? await teamToken(env.TEAM_PASSWORD) : null;
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO revit_token (id, user_id, token_hash, computer, team_hash, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(id, user.id, await sha256(token), computer, team, now()),
+    logged(env, user.id, "revit.linked", null, { link: id, computer, by: "key" }),
+  ]);
+  return json({ id, token, computer, lockedProjects: Boolean(team) }, 201);
 }
 
 // POST /api/revit/links/<id>/unlink: the computer's token stops at once
