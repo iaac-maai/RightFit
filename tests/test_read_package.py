@@ -62,3 +62,10 @@ def test_a_duty_point_only_the_form_states_is_quoted_from_the_form():
     assert not [p for p in validate(answer, pages=pages) if p["level"] == "error"]
     flow["quote"] = "Q = 11 mc/h"   # not on the form: refused
     assert [p for p in validate(answer, pages=pages) if p["level"] == "error"]
+
+
+def test_the_reader_is_told_a_primary_circuit_pump_is_not_drinking_water():
+    # Luca on P55: a pump on the primary of the DHW exchanger carries heating water, not drinking water (H1)
+    from pathlib import Path
+    text = Path(__file__).parent.parent.joinpath("ingest/prompts/reader.md").read_text()
+    assert "the primary side of a heat exchanger or DHW tank included" in text
