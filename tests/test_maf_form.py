@@ -34,3 +34,7 @@ def test_keeps_a_product_row_with_no_model():
         pytest.skip("the P23 form is local only")
     rows = read_form(form_file)["items_raw"]
     assert len(rows) == 1 and rows[0]["model"] == "" and rows[0]["name"] == "Cablu FTP CAT 6A"
+
+
+def test_reads_the_form_from_its_bytes_as_online():
+    assert read_form(FORM.read_bytes()) == read_form(FORM)

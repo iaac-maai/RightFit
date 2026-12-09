@@ -108,7 +108,7 @@ export function Packages({ projectId }: { projectId: string }) {
             <span className="count">{plural(all.length, "package", "packages")}, {read.length} read by RightFit</span>
           </div>
           {all.some((p) => !p.letter) && (
-            <p className="sheet-note band">A package waits to be read until RightFit's reader has been through it: the AI reads every value with its page, then the checks run and the review appears here. For now the reader runs on the team's laptop.</p>
+            <p className="sheet-note band">A package waits to be read until RightFit's reader has been through it: the AI reads every value with its page, then the checks run and the review appears here. A package added on the site is read from its own page (Read with RightFit); the others are read on the team's laptop.</p>
           )}
           <div className="table-wrap">
             <table className="table pk-table">

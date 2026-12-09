@@ -13,6 +13,11 @@ on:
       - "app/booster.py"
       - "checks/maf/**"
       - "checks/pumps/**"
+      - "ingest/read_package.py"   # the package reader online (web/worker/read.ts)
+      - "ingest/maf_form.py"
+      - "ingest/validate_reading.py"
+      - "ingest/reader_schema.json"
+      - "ingest/prompts/reader.md"
       - ".github/workflows/online.yml"
   pull_request:
     paths:
@@ -22,6 +27,11 @@ on:
       - "app/booster.py"
       - "checks/maf/**"
       - "checks/pumps/**"
+      - "ingest/read_package.py"   # the package reader online (web/worker/read.ts)
+      - "ingest/maf_form.py"
+      - "ingest/validate_reading.py"
+      - "ingest/reader_schema.json"
+      - "ingest/prompts/reader.md"
       - ".github/workflows/online.yml"
   workflow_dispatch:
 
@@ -42,7 +52,7 @@ jobs:
       - run: npm test
       - run: npm run check
       - name: The engine builds
-        run: python3 engine/build.py
+        run: pip install xlrd && python3 engine/build.py
 
   deploy:
     if: github.event_name != 'pull_request'
@@ -68,7 +78,7 @@ jobs:
       - name: New database migrations
         run: npx wrangler d1 migrations apply rightfit-db --remote
       - name: The checks engine, first, since the site's Worker calls it by name
-        run: npx wrangler deploy -c wrangler.jsonc
+        run: pip install xlrd && npx wrangler deploy -c wrangler.jsonc
         working-directory: web/engine
       - name: The site
         run: npm run deploy

@@ -10,6 +10,7 @@ export interface Env extends AuthEnv {
   BUCKET: R2Bucket; // the private files: the packages' originals and RightFit's draft reviews
   TEAM_PASSWORD?: string; // opens a locked project's data: npx wrangler secret put TEAM_PASSWORD
   ENGINE?: Fetcher; // the checks engine (web/engine/), through a service binding
+  ANTHROPIC_API_KEY?: string; // the AI reader of packages added on the site: npx wrangler secret put ANTHROPIC_API_KEY
 }
 
 // The data processing agreement a consultant accepts for their organisation (web/legal/data-processing.md carries the

@@ -25,7 +25,7 @@ ASKS = {"type": "object", "required": ["requirements"], "properties": {"requirem
                    "kind": {"enum": ["brand", "value", "included", "reminder"]}, "operator": {"enum": ["", ">=", "<=", "="]}}}}}}
 
 
-def ask(prompt_file, text, schema, context=""):
+def ask(prompt_file, text, schema, context="", model=MODEL, timeout=120):
     """One structured answer from Claude, with no tools and no memory. Raises RuntimeError when it can't answer."""
     claude = shutil.which("claude") or str(Path.home() / ".local/bin/claude")
     if not Path(claude).exists():
@@ -33,18 +33,18 @@ def ask(prompt_file, text, schema, context=""):
     system = (PROMPTS / prompt_file).read_text() + (f"\n\n{context}" if context else "")
     with tempfile.TemporaryDirectory() as cwd:   # an empty folder, so no project instructions are read
         try:
-            run = subprocess.run([claude, "-p", "--model", MODEL, "--output-format", "json", "--json-schema", json.dumps(schema),
+            run = subprocess.run([claude, "-p", "--model", model, "--output-format", "json", "--json-schema", json.dumps(schema),
                                   "--no-session-persistence", "--strict-mcp-config", "--disallowedTools", NO_TOOLS,
-                                  "--system-prompt", system], input=text, capture_output=True, text=True, timeout=120, cwd=cwd)
+                                  "--system-prompt", system], input=text, capture_output=True, text=True, timeout=timeout, cwd=cwd)
         except subprocess.TimeoutExpired:   # the callers handle RuntimeError, so the page still answers
-            raise RuntimeError("The AI did not answer within two minutes; try again or fill in the rule by hand.") from None
+            raise RuntimeError(f"The AI did not answer within {timeout} seconds; try again or fill in the rule by hand.") from None
     try:
         answer = json.loads(run.stdout)
     except ValueError:
         raise RuntimeError("The AI did not answer; try again or fill in the rule by hand.") from None
     if answer.get("is_error") or not answer.get("structured_output"):
         raise RuntimeError("The AI could not answer; try again or fill in the rule by hand.")
-    return answer["structured_output"], next(iter(answer.get("modelUsage") or {}), MODEL)
+    return answer["structured_output"], next(iter(answer.get("modelUsage") or {}), model)
 
 
 def rule_from_words(words, families, readings, doc_types):

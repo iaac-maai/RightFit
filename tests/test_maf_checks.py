@@ -193,6 +193,18 @@ def test_e1_heat_recovery_limit_depends_on_the_type():
     assert c.e1_ecodesign(pkg([run_around], []), ctx())[0]["result"] == "pass"  # 68 % for run around coils
 
 
+def test_e1_a_value_read_as_text_is_unclear_not_an_error():
+    results = c.e1_ecodesign(pkg([ahu(hrs_efficiency=v("76/73", "%"), sfp_int=v("868/900", "W/(m3/s)"))], []), ctx())
+    assert [r["result"] for r in results][:2] == ["unclear", "unclear"]
+    assert "76/73" in results[0]["reason"]
+
+
+def test_v1_and_v2_values_read_as_text_are_unclear():
+    pump = item("I8", "pump", "P", duty_flow=v(10, "m3/h"), flow=v("10/12", "m3/h"), max_pressure=v("PN 10", "bar"))
+    assert only(c.v1_duty_point(pkg([pump], []), ctx()))["result"] == "unclear"
+    assert only(c.v2_pressure(pkg([pump], []), ctx(pressure_bar=6)))["result"] == "unclear"
+
+
 def test_e1_flags_sfp_over_limit_and_no_filter_warning():
     results = c.e1_ecodesign(pkg([ahu(sfp_int=v(900, "W/(m3/s)"), filter_warning=v(False))], []), ctx())
     assert [r["result"] for r in results] == ["pass", "flag", "flag"]

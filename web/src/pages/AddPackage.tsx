@@ -46,7 +46,7 @@ export function AddPackage({ projectId, code, open, onClose, onDone }: {
       <form className="stack" onSubmit={(e) => void submit(e)}>
         <p className="fine">
           The MAF form and every attachment: PDF, Excel, Word or images, up to 60 MB each. They go into this project's private
-          storage. The package then waits to be read: RightFit's reader reads it, and its review appears here.
+          storage. The package then waits to be read: open it and press Read with RightFit, and its review appears there.
         </p>
         {!code && (
           <label className="field"><span className="lab">Form number, if you know it</span>
