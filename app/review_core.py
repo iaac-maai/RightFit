@@ -108,7 +108,8 @@ def review(pkg, location="RO", review_date=None, delivery_date=None, dismissed=N
     dismissed = dismissed or {}
     given = {} if data is None else {
         "data": ({r["rule_id"]: r for r in data["rules"]}, data["family_documents"], data["checklist"]),
-        "lib": data["library"], "consultant": data["consultant"], "sustainability": data.get("sustainability")}
+        "lib": data["library"], "consultant": data["consultant"], "sustainability": data.get("sustainability"),
+        "refrigerant_gwp": data.get("refrigerant_gwp")}
     results = run_all(pkg if boq is None else {**pkg, "boq": boq}, context(location, review_date, delivery_date, **given))
     for r in results:
         r["key"] = key_of(r)
