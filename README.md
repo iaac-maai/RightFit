@@ -42,7 +42,9 @@ A project holds its MAF packages, its BOQ and its rules. For each package RightF
 - on a resubmission, shows what changed since the previous revision of the form: the same files (renamed or not), the files that changed, and the new and removed ones;
 - recognises the same file in another package by its fingerprint, and offers what a person already confirmed on it there;
 - drafts the answer, A (approved), B (approved as noted) or C (revise and resubmit), with one comment per issue and the page behind each;
-- marks on the BOQ where each line stands: approved, submitted, returned, or with no form yet.
+- marks on the BOQ where each line stands: approved, submitted, returned, or with no form yet;
+- shows what the package does and does not show for the LEED, BREEAM and VERDE credits (check G), as information only: it never changes the draft letter. When the package names a refrigerant but not its GWP, the value comes from the table of Regulation (EU) 2024/573, labelled as such, and counts only once Luca has confirmed that row;
+- gives every approved pump a handover record with a QR code: the answer and its date, the values a person confirmed and the approved documents, and a pump passport where delivery, installation and warranty are entered by hand and confirmed by the reviewers.
 
 A check passes only on confirmed values. Until then it shows what the result would be.
 
@@ -78,7 +80,7 @@ Everything a reviewer does happens in RightFit online, at https://rightfit.hacka
 | **Packages** | every MAF package, filtered by state and discipline, with RightFit's draft letter, a card for the one picked and a timeline of every answer; a package opens on its review in three steps |
 | **Fit check** | the checks Revit sent, the options board, the right fit drawn on the plan, the way in, and the simulators |
 | **BOQ** | every line of the bill of quantities, with where it stands, a search and filters; the prices stay on the laptop |
-| **Library ▾** | **Rules** (the law's, the reviewers' checklist and the consultant's own), **Product lines** (the knowledge graph) and **Booster sizing** |
+| **Library ▾** | **Rules** (the law's, the reviewers' checklist and the consultant's own), **Product lines** (the knowledge graph), **Booster sizing** and **Handover** (the approved pumps, each with its record, QR code and passport) |
 
 ### Overview and the scoreboard
 
@@ -391,10 +393,10 @@ AI reads, rules decide. The reading is probabilistic, so every AI part is measur
 
 | Job | Done by | Compared with | Result so far |
 |---|---|---|---|
-| What kind of document each PDF page is | Our own classifier, trained from scratch | Keyword search | 62 % of pages right against 35 %, on 184 locked pages of real packages |
+| What kind of document each PDF page is | Our own classifier, trained from scratch | Keyword search | 62 % of pages right against 35 %, on 184 locked pages of real packages; on set A (111 pages of P01 and P02), scored once, 68 % against 27 % |
 | Which product family a form's row belongs to | Our second classifier, trained from scratch on 21 rows | The family's words (keyword rule) | 28 of 37 locked rows right, against 35 for the words: the words win until there are more labelled rows |
 | Which products each document covers | AI matching | Text matching | The same answer on all 51 pairs; the AI also says how a document covers a product |
-| Reading values from the documents | AI reader | A person | Not measured yet: 95 of 116 values confirmed, 21 not stated in the documents |
+| Reading values from the documents | AI reader, whose answer a validator refuses when a quote is not on its page, is too long or claims a value is verified (`ingest/validate_reading.py`) | A person | Not measured yet: 95 of 116 values confirmed, 21 not stated in the documents |
 | Turning a rule typed in words, or a BOQ line, into items to check | AI, labelled as AI output | | Not measured; the reviewer sees each item before it counts |
 | The whole review | RightFit | General AI chatbots | The protocol was written before any run (`eval/chatbot_baseline/`); no run yet |
 
@@ -440,8 +442,11 @@ The terms, privacy policy, data processing agreement, cookie policy and legal no
 | The project's floor plan, the options board, the scoreboard and editing the team | [`ingest/floor_plan.py`](ingest/floor_plan.py), [`web/`](web/) | 1 Dec 2026 |
 | The new look: four tabs and a Library menu, the simulators, AR from a QR code, rules search, the page large beside the review, BOQ search and filters | [`web/`](web/), [`ingest/boq.py`](ingest/boq.py) | 2 Dec 2026 |
 | The way in: the route a set is brought in by, door by door | [`ingest/delivery_route.py`](ingest/delivery_route.py) | 3 Dec 2026 |
+| The AI reader's instructions, the shape of its answer and its validator; check G for the sustainability credits and the GWP table of Regulation (EU) 2024/573 | [`ingest/`](ingest/), [`checks/maf/`](checks/maf/), [`data/maf/`](data/maf/) | 9 Dec 2026 |
+| The handover record with its QR code and the pump passport | [`web/`](web/) | 9 Dec 2026 |
+| The limits and ethics check and the narrative draft | [`docs/limits_and_ethics.md`](docs/limits_and_ethics.md), [`docs/narrative.md`](docs/narrative.md) | 9 Dec 2026 |
 
-## Where we are (3 Dec 2026)
+## Where we are (9 Dec 2026)
 
 - Two packages are read and checked by a person: P01, a set of Grundfos pumps, and P02, an air handling unit with its outdoor units, at revision 4. Luca confirmed 95 of 116 values and all 15 documents; 21 values are not stated in the documents and stay unclear. On those confirmed values RightFit drafts B for both, where Luca's own reference answer is A (`eval/reference_answers/`): the gap is what we study next.
 - 51 packages of the same project are in RightFit online, in a locked project, with their original files and the BOQ lines.
@@ -449,7 +454,8 @@ The terms, privacy policy, data processing agreement, cookie policy and legal no
 - The fit check finds the right fit in the room, has been tried in Revit 2026 on a test room, and draws the room, the options, the way in and the simulators online; its rules were approved by Luca on 26 Nov.
 - RightFit online has been live since 20 Nov, with Google sign-in, and since 21 Nov the reviewers do the review there and only there; the app on the laptop adds a new package and sends it online, and its review screens point to the same package online.
 - Since 21 Nov our two scored models are in a private repository on Hugging Face, with a card for the whole project.
-- 216 tests for the Python part (`pytest`) and 91 for RightFit online (`npm test` in `web/`) pass.
+- Check G, the GWP table, the handover record and the pump passport are in as proposed: Luca still decides whether a B answer counts as approved for the handover, the four questions in `docs/sustainability_values.md`, and each row of the GWP table, which counts only once he has confirmed it.
+- 266 tests for the Python part (`pytest`) and 142 for RightFit online (`npm test` in `web/`) pass.
 - All the packages come from one project, so for now the results are a demonstration, not an evaluation.
 
 The project started as a kitchen hood selector. On 5 Nov 2026 the team moved it to MAF review, and the hood version stays in the Git history.
