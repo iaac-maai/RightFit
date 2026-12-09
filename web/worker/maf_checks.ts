@@ -378,6 +378,14 @@ function d4(pkg: O) {
 
 const DUTY_PAIRS = [["duty_flow", "flow"], ["duty_head", "head"], ["duty_airflow_supply", "airflow_supply"], ["duty_airflow_extract", "airflow_extract"]];
 const TO_BASE: O = { "m3/h": 1.0, "l/s": 3.6, m: 1.0 };
+// The same unit as printed in other spellings (the reader copies units as printed): only the spelling, never the value.
+const UNIT_SPELLINGS: [string, string[]][] = [["m3/h", ["m3/h", "m³/h", "mc/h", "mch", "m3/ora", "mc/ora", "mc/oră"]], ["l/s", ["l/s", "l/sec"]],
+  ["m", ["m", "mca", "mwc", "mh2o", "m.c.a.", "mcolapa"]]];
+
+function unitOf(v: O): string | null {
+  const u = String(v.unit ?? "").trim().toLowerCase().replace(/\s/g, "");
+  return UNIT_SPELLINGS.find(([, spellings]) => spellings.includes(u))?.[0] ?? null;
+}
 
 function tolerance(ctx: Ctx) {
   const rule = ctx.rules.get("ENG-DUTY-TOL");
@@ -392,12 +400,12 @@ function v1(pkg: O, ctx: Ctx) {
       const need = val(item, needKey), got = val(item, gotKey);
       if (!hasValue(need)) continue;
       inputs.push(need, got);
-      if (!(isNum(got) && isNum(need)) || !has(TO_BASE, got.unit) || !has(TO_BASE, need.unit)) {
+      if (!(isNum(got) && isNum(need)) || !unitOf(got) || !unitOf(need)) {
         missing.push(gotKey);
         continue;
       }
       const text = `${gotKey} ${fmt(got)} for ${fmt(need)}`;
-      const enough = compare(times(got.value, TO_BASE[got.unit]), ">=", times(times(need.value, TO_BASE[need.unit]), 1 - tol));
+      const enough = compare(times(got.value, TO_BASE[unitOf(got)!]), ">=", times(times(need.value, TO_BASE[unitOf(need)!]), 1 - tol));
       (enough ? ok : short).push(text);
     }
     if (!inputs.length) continue;

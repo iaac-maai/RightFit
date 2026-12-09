@@ -111,6 +111,12 @@ def test_v1_converts_units_and_compares_exactly():
     assert (r["result"], r["code"]) == ("flag", "V1.below") and "flow" in r["reason"] and "head" in r["reason"]
 
 
+def test_v1_reads_units_as_printed_on_forms_and_data_sheets():
+    pump = item("I6", "pump", "P", duty_flow=v(11, "mc/h"), duty_head=v(5, "mCA"),
+                flow=v(11, "m³/h"), head=v(5, "m"))
+    assert only(c.v1_duty_point(pkg([pump], []), ctx()))["result"] == "pass"
+
+
 def test_v1_uses_the_engineer_tolerance_once_set():
     rules, family_docs, checklist = tables()
     rules["ENG-DUTY-TOL"] = {**rules["ENG-DUTY-TOL"], "value": "5"}
