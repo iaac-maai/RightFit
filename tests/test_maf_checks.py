@@ -506,6 +506,16 @@ def test_control_signal_must_be_one_the_kit_takes():
     assert [r["result"] for r in c.k2_control_signal(pkg([other, kit], []), ctx())] == ["flag"]
 
 
+def test_dx_kit_must_be_listed_for_the_outdoor_unit():
+    unit = item("U", "outdoor_unit", "AVW-54HKFHH2")
+    kit = item("K", "dx_kit", "HZX-6BEJ", compatible_outdoor_units=v("AVW-38HKFHH2, AVW-54HKFHH2"))
+    assert [r["result"] for r in c.k3_kit_pairing(pkg([unit, kit], []), ctx())] == ["pass"]
+    other = item("U", "outdoor_unit", "AVW-54")   # a shorter model is another unit, not a match
+    assert [r["result"] for r in c.k3_kit_pairing(pkg([other, kit], []), ctx())] == ["flag"]
+    no_table = item("K", "dx_kit", "HZX-6BEJ")
+    assert [r["result"] for r in c.k3_kit_pairing(pkg([unit, no_table], []), ctx())] == ["unclear"]
+
+
 def test_outdoor_casing_states_its_corrosion_class():
     none = item("A", "ahu", "AHU", installed_outdoors=v(True), casing_corrosion_class=v(None))
     assert c.o2_corrosion_class(pkg([none], []), ctx())[0]["result"] == "flag"

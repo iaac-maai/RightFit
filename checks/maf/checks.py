@@ -872,6 +872,29 @@ def k2_control_signal(pkg, ctx):
     return out
 
 
+def k3_kit_pairing(pkg, ctx):
+    """The DX kit is listed as compatible with the outdoor unit submitted with it (Luca, issue #36). Reading: the
+    kit's compatible_outdoor_units, the models the maker's table or selection report pairs it with; no list is
+    unclear, never a fail."""
+    units = [i for i in pkg["items"] if i["family"] == "outdoor_unit"]
+    out = []
+    for kit in pkg["items"]:
+        if kit["family"] != "dx_kit":
+            continue
+        listed = val(kit, "compatible_outdoor_units")
+        models = {norm(m) for m in re.split(r"[,;/]", str(listed["value"] or "")) if norm(m)}
+        for unit in units:
+            params = {"item": label_of(kit), "unit": label_of(unit), "got": listed["value"]}
+            if not (models and unit["model"]):
+                out.append(result("K3", "unclear", "the kit's compatible outdoor units or the unit's model not found",
+                                  [listed], item=kit["id"], code="K3.missing", params=params))
+                continue
+            ok = norm(unit["model"]) in models
+            out.append(result("K3", "pass" if ok else "flag", f"kit pairs with {fmt(listed)}; unit is {unit['model']}",
+                              [listed], item=kit["id"], code="K3.pair", params=params))
+    return out
+
+
 CORROSION = ("C1", "C2", "C3", "C4", "C5", "CX")   # ISO 12944-2, mildest first
 
 
@@ -902,7 +925,7 @@ def o2_corrosion_class(pkg, ctx):
 CHECKS = (d1_required_documents, d2_declarations_match, d3_in_date, d4_documents_as_listed, v1_duty_point,
           v2_pressure, v3_liquid_temperature, e1_ecodesign, h1_drinking_water, c_checklist, p_consultant_rules,
           q_boq_lines, r_reminders, g_sustainability, k1_refrigerant_match, o1_outdoor_components,
-          k2_control_signal, o2_corrosion_class)
+          k2_control_signal, o2_corrosion_class, k3_kit_pairing)
 
 
 def run_all(pkg, ctx):

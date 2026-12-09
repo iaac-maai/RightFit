@@ -74,7 +74,10 @@ function variant(rnd: () => number, base: { packages: O[]; tables: O }): O {
       set("dx_refrigerant", ["R32", "R410A", null]);
     }
     if (item.family === "outdoor_unit") set("refrigerant", ["R410A", "R32", "r-32", null]);
-    if (item.family === "dx_kit") set("control", ["0-10 V; 4-20 mA", "Modbus", null]);
+    if (item.family === "dx_kit") {
+      set("control", ["0-10 V; 4-20 mA", "Modbus", null]);
+      set("compatible_outdoor_units", ["AVW-54HKFHH2", "AVW-38HKFHH2, AVW-54HKFHH2", "AVW-54", " ; ", null, 54]);
+    }
     if (item.family === "pump") {
       set("controller_included", [true, false, null]);
       set("float_switch", [true, false]);
