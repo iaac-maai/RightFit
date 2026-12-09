@@ -21,6 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+DISCIPLINES = {"IS": "Plumbing", "IT": "Heating", "IV": "HVAC", "IE": "Electrical", "ICS": "Low current"}  # as app/review_server.py
 READER_MODEL = "sonnet"   # long packages with tables; haiku is kept for the short answers in app/ai.py
 
 
@@ -45,13 +46,24 @@ def page_texts(path):
 
 def the_form(folder):
     """The form of the package: the first .xls in the folder that reads as a MAF."""
+    return form_of(folder.name, [(f.name, f) for f in sorted(folder.glob("*.xls"))])
+
+
+def form_of(code, files):
+    """The first of (name, path or bytes) that reads as a MAF form; online the files come as bytes."""
     from ingest.maf_form import read_form
-    for f in sorted(folder.glob("*.xls")):
+    for name, f in files:
         try:
-            return {"source": f.name, **read_form(f)}
+            return {"source": name, **read_form(f)}
         except Exception:   # an .xls that is not the form (a selection table, a price list)
             continue
-    raise ValueError(f"{folder.name}: no MAF form (.xls) found")
+    raise ValueError(f"{code}: no MAF form (.xls) found")
+
+
+def system_prompt():
+    """The reader's instructions and the shape of its answer, for an AI asked without the command line (online)."""
+    return ((ROOT / "ingest/prompts/reader.md").read_text() + "\n\nThe JSON schema of your answer:\n"
+            + (ROOT / "ingest/reader_schema.json").read_text())
 
 
 def prompt_text(form, pages):
@@ -65,7 +77,6 @@ def prompt_text(form, pages):
 
 def read_package(code, folder, names=(), ask=None):
     """The reading of one package, or ValueError with the validator's errors. `ask` is app.ai.ask (a stand-in in tests)."""
-    from ingest.validate_reading import validate
     if ask is None:
         from app.ai import ask
     form = the_form(folder)
@@ -75,6 +86,12 @@ def read_package(code, folder, names=(), ask=None):
     schema = json.loads((ROOT / "ingest/reader_schema.json").read_text())
     schema.pop("$schema", None)
     answer, model = ask("reader.md", prompt_text(form, pages), schema, model=READER_MODEL, timeout=900)
+    return reading_of(code, form, pages, answer, model, names)
+
+
+def reading_of(code, form, pages, answer, model, names=()):
+    """The AI's answer as a reading, or ValueError when the validator refuses it (nothing is kept then)."""
+    from ingest.validate_reading import validate
     errors = [p for p in validate(answer, pages=pages, names=names) if p["level"] == "error"]
     if errors:
         raise ValueError(f"{code}: the AI's answer was refused, nothing written:\n"

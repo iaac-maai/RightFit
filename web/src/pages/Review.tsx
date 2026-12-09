@@ -83,8 +83,21 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
       <>
         {back}
         <p className="band-note">{v ? "This draft is being updated from the laptop: open it again in a minute."
+          : p.label === "Being read" ? "RightFit is reading this package: open it again in a few minutes."
           : "RightFit has not read this package yet: its files are here, the review comes once RightFit's reader has read it."}</p>
-        {data.mayAdd && <p><button type="button" className="btn" onClick={() => setAdding(true)}>Add more files</button></p>}
+        {data.mayRead && (
+          <p>
+            <button type="button" className="btn p" disabled={busy} onClick={() => {
+              setBusy(true);
+              setProblem("");
+              post(`/api/projects/${projectId}/packages/${code}/read`).then(() => window.location.reload(),
+                (e: Error) => { setProblem(e.message); setBusy(false); });
+            }}>{busy ? "Reading the package…" : "Read with RightFit"}</button>{" "}
+            <span className="sub" style={{ display: "inline" }}>{busy ? "A few minutes: keep this page open." : "The AI reads every value with its page; you confirm them after."}</span>
+          </p>
+        )}
+        {problem && <p className="err" role="alert">{problem}</p>}
+        {data.mayAdd && <p><button type="button" className="btn" disabled={busy} onClick={() => setAdding(true)}>Add more files</button></p>}
         <AddPackage projectId={projectId} code={code} open={adding} onClose={() => setAdding(false)}
           onDone={() => { setAdding(false); window.location.reload(); }} />
         <Files projectId={projectId} code={code} files={files} docs={[]} />

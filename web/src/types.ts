@@ -111,7 +111,7 @@ export interface PackageExtra {
   marks: Record<string, Record<string, Record<string, [number, number, number, number][]>>>;
 }
 export interface PackageData {
-  package: PackageRow; files: PackageFile[]; review: PackageReview | null; mayEdit?: boolean; extra?: PackageExtra | null; mayAdd?: boolean;
+  package: PackageRow; files: PackageFile[]; review: PackageReview | null; mayEdit?: boolean; extra?: PackageExtra | null; mayAdd?: boolean; mayRead?: boolean;
   answer?: FormAnswer | null; mayAnswer?: boolean;
 }
 // The answer the form got, as a reviewer recorded it (MAF-36c), apart from RightFit's draft letter

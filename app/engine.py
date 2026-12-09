@@ -15,6 +15,9 @@ is dated as the form, as on the laptop.
 
 A request with "tool" instead runs one of the engineering tools that need no package: "booster_sets", the
 catalogue's booster sets, and "booster" with "args" (flats, floors, submitted, mains_m), the booster set sizing.
+Reading a package added on the site takes two: "read_prompt" (the package's .xls files in base64 and the text of
+each page of its PDFs) reads the form and gives what to ask the AI reader; the site asks it, then "read_done" (the
+form, the pages, the AI's answer and model) checks the answer with ingest/validate_reading.py and gives the reading.
 """
 from datetime import date
 
@@ -39,7 +42,24 @@ def tool(body):
     if body["tool"] == "booster":
         a = body.get("args") or {}
         return booster_view(int(a["flats"]), int(a["floors"]), a.get("submitted") or None, float(a.get("mains_m") or 0))
+    if body["tool"] in ("read_prompt", "read_done"):
+        return read(body)
     raise ValueError(f"unknown tool {body['tool']!r}")
+
+
+def read(body):
+    """The laptop's reader (ingest/read_package.py) for a package added on the site; the AI is asked by the site."""
+    from base64 import b64decode
+    from ingest.read_package import DISCIPLINES, form_of, prompt_text, reading_of, system_prompt
+    code = body["code"]
+    if body["tool"] == "read_prompt":
+        form = form_of(code, [(f["name"], b64decode(f["b64"])) for f in body["forms"]])
+        return {"form": form, "system": system_prompt(), "text": prompt_text(form, body["pages"])}
+    pkg = reading_of(code, body["form"], body["pages"], body["answer"], body["model"])
+    f = pkg["form"]
+    return {"pkg": pkg, "row": {"form_no": f["form_no"], "revision": f["revision"],
+                                "discipline": DISCIPLINES.get(f["form_no"].split()[0], "") if f["form_no"] else "",
+                                "items": [i["name"] for i in pkg["items"]]}}
 
 
 def handle(body):

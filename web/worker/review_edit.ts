@@ -114,11 +114,11 @@ async function booster(request: Request, env: Env, user: User, projectId: string
   return json(answer, answer.error ? 400 : 200);
 }
 
-async function engine(env: Env, body: unknown): Promise<Answer> {
+export async function engine<T extends { error?: string } = Answer>(env: Env, body: unknown): Promise<T> {
   const response = await env.ENGINE!.fetch("https://engine.internal/", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
-  return response.json<Answer>().catch(() => ({ error: `The checks engine answered ${response.status}.` }));
+  return response.json<T>().catch(() => ({ error: `The checks engine answered ${response.status}.` }) as T);
 }
 
 // The new review goes where the package's page reads it, and its letter and counts to the list of packages

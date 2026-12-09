@@ -10,6 +10,7 @@ import { editRoute } from "./review_edit";
 import { revitOpenRoute, revitSessionRoute } from "./revit";
 import { surveyOpenRoute, surveyRoute } from "./survey";
 import { uploadRoute } from "./upload";
+import { readRoute } from "./read";
 import { planRoute } from "./plan";
 import { handoverRoute } from "./handover";
 import { googleOn, makeAuth } from "./auth";
@@ -114,6 +115,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (plan) return plan;
   const upload = await uploadRoute(request, env, user, path, method);
   if (upload) return upload;
+  const read = await readRoute(request, env, user, path, method);
+  if (read) return read;
   const handover = await handoverRoute(request, env, user, path, method);
   if (handover) return handover;
   const data = await dataRoute(request, env, user, path, method);

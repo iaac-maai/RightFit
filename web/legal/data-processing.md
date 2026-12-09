@@ -148,3 +148,4 @@ Each party's liability under this Agreement is subject to Article 82 GDPR and to
 |---|---|---|---|
 | Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, United States | hosting, database (D1) and file storage (R2), network security | database in Western Europe; global network | EU-US Data Privacy Framework; Standard Contractual Clauses |
 | Render Services, Inc., San Francisco, CA, United States | running RightFit's checks, without storing content, once the checks run online | Frankfurt, Germany | Standard Contractual Clauses |
+| Anthropic, PBC, San Francisco, CA, United States | the AI reader of packages added on the site (Claude through Anthropic's commercial API, which does not train on the content) | United States | Standard Contractual Clauses |

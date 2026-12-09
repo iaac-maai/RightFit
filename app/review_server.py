@@ -38,7 +38,7 @@ RAW = ROOT / "data/raw"   # the original PDFs, on the laptop only (git-ignored)
 # shortcut: one reviewer name for every confirmation; add a login when more reviewers use it.
 REVIEWER = "Luca"   # kept next to every confirmation and decision; --reviewer "Name" when someone else reviews
 LOCAL = {"127.0.0.1", "localhost"}   # the only hosts the app answers (local_request)
-DISCIPLINES = {"IS": "Plumbing", "IT": "Heating", "IV": "HVAC", "IE": "Electrical", "ICS": "Low current"}
+from ingest.read_package import DISCIPLINES  # noqa: E402  (one list, also used online)
 
 
 

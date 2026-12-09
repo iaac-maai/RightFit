@@ -96,3 +96,33 @@ def test_the_booster_sizing_is_the_laptops():
     from app.booster import booster_view
     assert handle({"tool": "booster", "args": {"flats": 40, "floors": 10, "submitted": "GHV20/5SV16"}}) == booster_view(40, 10, "GHV20/5SV16")
     assert len(handle({"tool": "booster_sets"})["sets"]) > 100
+
+
+# Reading a package added on the site (tool read_prompt, then read_done): the engine never asks the AI itself
+READ_PAGES = {"sheet.pdf": ["Pump data. Rated flow 15 m3/h at 50 mCA."]}
+READ_FORM = {"source": "form.xls", "form_no": "IS 052", "revision": 0}
+
+
+def read_answer(quote):
+    from tests.test_read_package import answer
+    return answer(quote)
+
+
+def test_a_read_answer_the_validator_accepts_becomes_a_reading_and_a_row():
+    out = handle({"tool": "read_done", "code": "P52", "form": READ_FORM, "pages": READ_PAGES,
+                  "answer": read_answer("Rated flow 15 m3/h"), "model": "claude-sonnet-5-5"})
+    assert out["pkg"]["package"] == "P52" and "claude-sonnet-5-5" in out["pkg"]["read_by"]
+    assert out["row"] == {"form_no": "IS 052", "revision": 0, "discipline": "Plumbing", "items": ["Pump"]}
+
+
+def test_a_read_answer_with_a_quote_not_on_its_page_is_refused():
+    with pytest.raises(ValueError, match="refused"):
+        handle({"tool": "read_done", "code": "P52", "form": READ_FORM, "pages": READ_PAGES,
+                "answer": read_answer("Rated flow 25 m3/h"), "model": "claude-sonnet-5-5"})
+
+
+def test_the_read_prompt_needs_a_form():
+    import base64
+    with pytest.raises(ValueError, match="no MAF form"):
+        handle({"tool": "read_prompt", "code": "P52", "pages": READ_PAGES,
+                "forms": [{"name": "prices.xls", "b64": base64.b64encode(b"not a workbook").decode()}]})

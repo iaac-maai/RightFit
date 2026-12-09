@@ -53,7 +53,9 @@ def _date(text):
 
 
 def read_form(path):
-    sheet = xlrd.open_workbook(path).sheet_by_index(0)
+    """path: the .xls file, or its bytes (RightFit online reads a form straight from storage)."""
+    book = xlrd.open_workbook(file_contents=path) if isinstance(path, bytes) else xlrd.open_workbook(path)
+    sheet = book.sheet_by_index(0)
 
     def right_of(label):
         r, c = _find(sheet, label, col=11)
