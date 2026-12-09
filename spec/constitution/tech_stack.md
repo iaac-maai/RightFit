@@ -21,7 +21,7 @@ We work in Python, with Git and GitHub (`iaac-maai/RightFit`, a public repositor
 | Cloudflare Workers, D1 and R2, with Wrangler | RightFit online (`web/`, `spec/features/rightfit_online.md`): the Worker serves the page and answers the API, D1 keeps the accounts, projects, members and invitations, R2 the package files; free plan, on Luca's account |
 | React, with Vite and TypeScript | The page of RightFit online |
 | Better Auth | Sign-in to RightFit online, with Google or with an email and a password; sessions in D1 |
-| Cloudflare Python Workers | The engine of RightFit online (MAF-33, since 21 Nov 2026): the laptop's own review code (`app/engine.py`, `app/review_core.py`, `checks/maf/`) in a Worker that only the site's Worker calls; standard library only, no package to install |
+| Cloudflare Python Workers | The engine of RightFit online (MAF-33, since 21 Nov 2026), now only the booster sizing: since 9 Dec 2026 the site's Worker runs the MAF checks itself, ported to TypeScript and compared with the Python on every push (`web/worker/maf_engine.test.ts`) |
 | Render | Kept for later: a server for reading new packages online (OCR, the AI, our models), which a Worker cannot run |
 
 The hood version also planned SigLIP/CLIP image matching, a BM25 keyword baseline and a vision model for tagging finishes. The MAF review doesn't need any of them.

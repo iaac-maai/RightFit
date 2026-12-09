@@ -22,8 +22,9 @@ It is built like the app of the AI Methods hackathon: one Cloudflare Worker serv
 | `migrations/0006_revit_command.sql` | Preview in Revit: a message from the Fit check page for the person's own linked Revit (`spec/features/revit_link.md` §9) |
 | `src/pages/FitCheck.tsx`, `src/pages/RevitLink.tsx` | the project's Fit check page, and the page that approves a computer with Revit (`/revit?code=...`) |
 | `worker/upload.ts` | a package added on the site: its files into the private bucket, one at a time; the package waits to be read |
-| `worker/review_edit.ts` | a review changed online: ticks on readings, decisions on findings and AI suggestions, the review dates, the consultant's rules; each change goes to the engine; and the booster sizing |
-| `engine/` | the checks engine: a Python Worker with no address of its own that runs the laptop's review code (`app/engine.py`); `build.py` copies that code in before Wrangler bundles it |
+| `worker/review_edit.ts` | a review changed online: ticks on readings, decisions on findings and AI suggestions, the review dates, the consultant's rules; each change runs the checks again here; and the booster sizing, sent to the engine |
+| `worker/maf_checks.ts`, `worker/maf_review.ts`, `worker/py.ts` | the MAF checks and the review, ported line by line from `checks/maf/`, `app/review_core.py` and `app/engine.py`; `worker/maf_engine.test.ts` runs both on the same requests and fails on any difference (it needs `python3`) |
+| `engine/` | the Python engine, now only for the booster sizing: a Python Worker with no address of its own that runs the laptop's code (`app/engine.py`); `build.py` copies that code in before Wrangler bundles it; `parity.py` answers the test that compares it with the TypeScript checks |
 | `scripts/import_project.py` | puts the project the review app has open online: files in the private bucket, rows in D1, the BOQ without prices; an import again keeps what was confirmed or decided online, unless `--replace-online-work`; with the files or `--pages` it also draws every page of the read packages for the marks |
 | `worker/reuse.ts` | The same file in another package (MAF-36b): readings a person confirmed on a file with the same fingerprint, offered on the Readings step for a reviewer to confirm; `worker/reuse.test.ts` tests it |
 | `worker/register.ts` | The BOQ register (MAF-36c): where each BOQ line stands, from the knowledge graph, the read packages' BOQ matches and the answers recorded on packages; shown on the BOQ page; `worker/register.test.ts` tests it |
@@ -43,7 +44,7 @@ npm run db:local
 npm run dev
 ```
 
-The page opens at the address Vite prints. Google sign-in shows only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set in `.dev.vars`; Management opens only for the addresses in `ADMIN_EMAILS`, signed in with Google. `npm test` runs the rules' tests, and `npm run check` the TypeScript check. On the laptop too, a change to a review is checked by the engine on Cloudflare (`remote` in `wrangler.jsonc`): the checks need nothing of the laptop's.
+The page opens at the address Vite prints. Google sign-in shows only when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set in `.dev.vars`; Management opens only for the addresses in `ADMIN_EMAILS`, signed in with Google. `npm test` runs the rules' tests, and `npm run check` the TypeScript check. A change to a review is checked in the site's own Worker; only the booster sizing goes to the engine on Cloudflare (`remote` in `wrangler.jsonc`).
 
 ## Online (Luca's Cloudflare account)
 

@@ -27,7 +27,7 @@ flowchart LR
   W --> D[(D1: accounts, projects, members, invitations, forms)]
   W --> R[(R2: the package files)]
   W --> G[Google: sign-in]
-  W -->|service binding| E[engine, a Python Worker on Cloudflare: RightFit's checks]
+  W -->|service binding| E[engine, a Python Worker on Cloudflare: the booster sizing]
   H[Hugging Face, a private repository: our page and family classifiers] -.->|later, for reading new packages online| E
 ```
 
@@ -37,7 +37,7 @@ flowchart LR
 | The Worker | Cloudflare | the API, sign-in and the rules of who may do what (`web/worker/`) |
 | D1 | Cloudflare | accounts, projects, members, invitations, and later the forms and their steps |
 | R2 | Cloudflare | the files of the packages (MAF-32) |
-| The engine | Cloudflare, a Python Worker with no address of its own (`web/engine/`) | nothing: it runs the laptop's own review code (`app/engine.py`, `app/review_core.py`, `checks/maf/`) on what the Worker sends and answers (MAF-33) |
+| The engine | the site's Worker runs the checks itself since 9 Dec 2026 (`web/worker/maf_checks.ts`, `web/worker/maf_review.ts`), a port of the laptop's review code (`app/engine.py`, `app/review_core.py`, `checks/maf/`) tested against it on every push (`web/worker/maf_engine.test.ts`); a Python Worker with no address of its own (`web/engine/`) keeps the booster sizing | nothing: the checks keep nothing between requests (MAF-33) |
 | Our models | Hugging Face, private | the page classifier and the family classifier, each with its model card; private because they learned from the real packages and their words can carry names from the forms |
 
 ## 4. Roles, and who invites whom
