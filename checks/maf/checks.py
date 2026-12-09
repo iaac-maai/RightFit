@@ -1,7 +1,7 @@
 """Deterministic MAF checks (spec/features/maf_checker.md, section 6). No AI here.
 
 Each check returns result dicts:
-  check     D1, D2, D3, D4, V1, V2, V3, E1, H1, C, P, Q or R
+  check     D1, D2, D3, D4, V1, V2, V3, E1, H1, C, P, Q, R or G (sustainability, info only)
   item/doc  what the result is about
   result    pass, flag, unclear or info (what the reviewer sees)
   would_be  the verdict on the values as they are, before anyone verified them
@@ -12,6 +12,7 @@ Each check returns result dicts:
 import re
 from datetime import date
 
+from checks.maf.refrigerants import SOURCE_LABEL, gwp as table_gwp
 from checks.maf.rules import CHAINS, active_ids, documents_for, for_family, library, load, rules_for, tables
 
 DECL = "eu_declaration_of_conformity"
@@ -23,6 +24,7 @@ DOC_LABELS = {
     "product_certificate": "product certificate",
     "other_certificate": "other certificate",
     "selection_report": "selection report",
+    "epd": "environmental product declaration (EPD)",
     "drinking_water_approval": "approval for contact with drinking water",
     "declaration_quality_certificate_guarantee": "declaration of performance or conformity, quality certificate "
                                                  "and guarantee",
@@ -31,14 +33,17 @@ DOC_LABELS = {
 }
 
 
-def context(location, review_date, delivery_date, requirements=None, data=None, lib=None, consultant=None):
+def context(location, review_date, delivery_date, requirements=None, data=None, lib=None, consultant=None,
+            sustainability=None, refrigerant_gwp=None):
     """Everything a check needs besides the package. data = (rules, family_docs, checklist), lib and consultant
-    (the consultant's rules) for tests."""
+    (the consultant's rules) for tests; sustainability and refrigerant_gwp: the rows of those tables when they come
+    from elsewhere."""
     rules, family_docs, checklist = data or tables()
     return {"location": location, "review_date": review_date, "delivery_date": delivery_date,
             "requirements": requirements or {}, "rules": rules, "family_docs": family_docs,
             "checklist": checklist, "library": lib if lib is not None else library(),
-            "consultant": consultant if consultant is not None else load("consultant_rules.csv")}
+            "consultant": consultant if consultant is not None else load("consultant_rules.csv"),
+            "sustainability": sustainability, "refrigerant_gwp": refrigerant_gwp}
 
 
 def result(check, verdict, reason, inputs=(), item=None, doc=None, rules=(), code=None, params=None,
@@ -641,9 +646,133 @@ def r_reminders(pkg, ctx):
     return out
 
 
+# ---------------------------------------------------------------- G: sustainability (info only)
+# What the package shows for the LEED, BREEAM and VERDE credits (docs/sustainability_values.md).
+# Every result is info: it informs the reviewer and the LEED consultant and never changes the draft status.
+# Project-level sums (LEED's weighted refrigerant formula, BREEAM's DELC) belong to the dossier (MAF-12).
+
+EPM1 = re.compile(r"ePM1\s*(\d+)\s*%", re.I)
+MERV = re.compile(r"MERV\s*(\d+)", re.I)
+
+
+def number(v):
+    try:
+        return float(str(v["value"]).replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+
+
+def refrigerant_values(item):
+    """(refrigerant, gwp, odp, charge) for a family that holds refrigerant, or None. An AHU only with a DX coil."""
+    if item["family"] == "ahu":
+        ref = val(item, "dx_refrigerant")
+        return (ref, val(item, "dx_gwp"), val(item, "dx_odp"), None) if has(ref) else None
+    if item["family"] == "outdoor_unit":
+        return val(item, "refrigerant"), val(item, "gwp"), val(item, "odp"), val(item, "refrigerant_charge")
+    return None
+
+
+def _sus1(item, pkg, ctx):
+    v = val(item, "filter_supply")
+    if not has(v):
+        return "missing", "supply filter class not stated", [v]
+    text = str(v["value"])
+    epm1, merv = [int(x) for x in EPM1.findall(text)], [int(x) for x in MERV.findall(text)]
+    if not epm1 and not merv:
+        return "unclear", f"{text}: not an ISO 16890 or MERV class, compare by hand", [v]
+    met = (epm1 and max(epm1) >= 50) or (merv and max(merv) >= 13)
+    return ("met" if met else "not met"), text, [v]
+
+
+def _sus2(item, pkg, ctx):
+    ref, _, odp, _ = refrigerant_values(item)
+    if not has(odp):
+        return "missing", f"{ref['value']}: ODP not stated", [ref, odp]
+    return ("met" if number(odp) == 0 else "not met"), f"{ref['value']}: ODP {odp['value']}", [ref, odp]
+
+
+def num_text(x):
+    return f"{x:g}"
+
+
+def looked_up_gwp(name, ctx):
+    """(counted, would_be): the table's GWP for a refrigerant the package names, counted only once Luca verified
+    the rows behind it (issue #35); would_be is shown alongside until then. (None, None) without the table."""
+    rows = ctx.get("refrigerant_gwp")
+    if rows is None:
+        try:
+            rows = load("refrigerant_gwp.csv")
+        except OSError:
+            return None, None   # online, a project imported before the table existed
+    return table_gwp(name, rows)[0], table_gwp(name, rows, verified_only=False)[0]
+
+
+def _sus3(item, pkg, ctx):
+    ref, gwp, _, _ = refrigerant_values(item)
+    if not has(gwp):
+        counted, would_be = looked_up_gwp(ref["value"], ctx)
+        if counted is not None:
+            return ("met" if counted <= 10 else "not met"), \
+                f"{ref['value']}: GWP {num_text(counted)} {SOURCE_LABEL}", [ref]
+        if would_be is not None:
+            return "missing", f"{ref['value']}: GWP not stated; the regulation table gives {num_text(would_be)} " \
+                              f"once Luca confirms the table", [ref, gwp]
+        return "missing", f"{ref['value']}: GWP not stated", [ref, gwp]
+    g = number(gwp)
+    if g is None:
+        return "unclear", f"{ref['value']}: GWP '{gwp['value']}' is not a number", [ref, gwp]
+    return ("met" if g <= 10 else "not met"), f"{ref['value']}: GWP {gwp['value']}" + \
+        ("" if g <= 10 else ", so BREEAM's DELC calculation is needed"), [ref, gwp]
+
+
+def _sus4(item, pkg, ctx):
+    names = ("refrigerant", "GWP", "ODP", "charge")
+    values = [v for v in refrigerant_values(item) if v is not None]
+    gaps = [n for n, v in zip(names, refrigerant_values(item)) if v is not None and not has(v)]
+    if gaps:
+        return "missing", f"not stated: {', '.join(gaps)}", values
+    return "met", "all stated", values
+
+
+def _sus5(item, pkg, ctx):
+    in_package = [d for d in pkg["documents"] if d["doc_type"] == "epd" and covers(d, item)]
+    if in_package:
+        return "met", f"EPD in the package: {in_package[0]['file']}", in_package
+    published = [e for e in ctx["library"]["documents"]
+                 if e["doc_type"] == "epd" and same_brand(e, item) and covers(e, item)]
+    if published:
+        return "met", f"the maker publishes an EPD: {published[0]['title']}", published
+    return "missing", "no EPD in the package or the library", []
+
+
+SUSTAINABILITY = {"SUS-1": _sus1, "SUS-2": _sus2, "SUS-3": _sus3, "SUS-4": _sus4, "SUS-5": _sus5}
+REFRIGERANT_ROWS = ("SUS-2", "SUS-3", "SUS-4")
+
+
+def g_sustainability(pkg, ctx):
+    rows = ctx.get("sustainability")
+    if rows is None:
+        try:
+            rows = load("sustainability.csv")
+        except OSError:
+            return []   # a project imported online before the table existed: no G results until it is imported again
+    out = []
+    for item in pkg["items"]:
+        for row in rows:
+            if not for_family(row["family"], item["family"]):
+                continue
+            if row["id"] in REFRIGERANT_ROWS and refrigerant_values(item) is None:
+                continue   # an AHU without a DX coil holds no refrigerant
+            state, detail, inputs = SUSTAINABILITY[row["id"]](item, pkg, ctx)
+            out.append(result("G", "info", f"{row['id']} {row['item']} ({row['scheme']}): {state}, {detail}",
+                              inputs, item=item["id"], rules=[row["id"]], code=f"G.{row['id']}",
+                              params={"item": label_of(item), "state": state, "credit": row["credit"]}))
+    return out
+
+
 CHECKS = (d1_required_documents, d2_declarations_match, d3_in_date, d4_documents_as_listed, v1_duty_point,
           v2_pressure, v3_liquid_temperature, e1_ecodesign, h1_drinking_water, c_checklist, p_consultant_rules,
-          q_boq_lines, r_reminders)
+          q_boq_lines, r_reminders, g_sustainability)
 
 
 def run_all(pkg, ctx):
