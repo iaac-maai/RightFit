@@ -37,6 +37,8 @@ A project holds its MAF packages, its BOQ and its rules. For each package RightF
 - reads the form (.xls) and every attachment, and keeps each value with its file, page, a short quote and a status. A value stays `extracted` until a person confirms it;
 - checks the documents: the ones the law asks for, whether a declaration names the product, whether a certificate is still valid on the review date and at delivery, the approval for contact with drinking water where a pump needs one, and whether each attachment is what the form says it is;
 - checks the values: the duty point, the pressure rating, the liquid temperature and the ecodesign limits of air handling units;
+- checks how the parts work together: whether a pump needs a separate control panel (then BMS and the starting method come with the panel and are not flagged on the pump), whether the refrigerant of a DX coil matches its outdoor units (K1), whether the AHU's control signal matches the DX kit (K2), whether the parts of an AHU outdoors stand the project's lowest outdoor temperature (O1), and whether an outdoor casing has a declared corrosion class (O2);
+- on a reviewer's request, looks on the makers' sites for the papers a package leaves out (the EU declaration, the drinking water approval, whether PED or ATEX applies) and brings each one back as an AI suggestion with its link, page and quote, to accept or reject;
 - checks the reviewers' checklist, the consultant's own rules and what the product's BOQ line asks for;
 - follows the law in force on the review date. In Romania that is Law 10/1995 until 24 Aug 2026 and the construction Code (Law 169/2026) from 25 Aug 2026;
 - on a resubmission, shows what changed since the previous revision of the form: the same files (renamed or not), the files that changed, and the new and removed ones;
@@ -164,14 +166,16 @@ flowchart LR
         R["pyRevit add-in<br/>Check Pump, Next Option,<br/>Swap · S1 to S6 in Python"]
     end
     subgraph cf["Cloudflare"]
-        W["Site Worker<br/>TypeScript · Better Auth<br/>accounts, roles, team password"]
-        E["Checks engine<br/>a Python Worker<br/>the laptop's checks, no AI"]
+        W["Site Worker<br/>TypeScript · Better Auth<br/>accounts, roles, team password,<br/>the MAF checks, no AI"]
+        E["Python engine<br/>a Python Worker<br/>form reader, validator,<br/>booster sizing, no AI"]
+        AIW["AI reader and finder<br/>a language model<br/>through the Anthropic API"]
         D[("D1 · SQL<br/>projects, people,<br/>packages, BOQ lines")]
         S[("R2 · private bucket<br/>files, page images,<br/>reviews, graph")]
     end
     U -->|"Google or email"| W
     PH -.->|"public /ar link,<br/>no project data"| W
-    W <-->|"each change,<br/>the new review"| E
+    W <-->|"the form, the reader's<br/>prompt and its validator"| E
+    W -->|"PDF text, prompts"| AIW
     W --> D
     W --> S
     L --> AI
@@ -183,14 +187,14 @@ flowchart LR
     classDef ai fill:#ece9fb,stroke:#6250d6,color:#1b1446
     classDef rule fill:#e3efe8,stroke:#1e5a3c,color:#0f2e1f
     classDef person fill:#fdeee4,stroke:#eb6834,color:#3d1a09
-    class AI,M ai
+    class AI,M,AIW ai
     class E,R,MCP rule
     class U,PH,A person
 ```
 
-The site is one Cloudflare Worker that serves the React page and answers `/api/...`. Before it reads D1 or R2 it checks the account, that the terms were accepted, the person's role in the project and, for a locked project, the team password. The checks engine is a second Worker, in Python, with no address of its own: only the site's Worker can call it. It holds the same code as the laptop's review (`app/engine.py`, `app/review_core.py`, `checks/maf/`), so a package gets the same answer on both, every time. A package can be added on the site too, its files going into the project's private storage, and waits there to be read. Reading it is the one step still done on the laptop, because it needs the AI reader and the original PDFs: there a package is read, and the Packages and BOQs screen puts the project online with one button (`web/scripts/import_project.py`), sending only what is new and keeping what was confirmed or decided online. Agents reach the same checks through the MCP server (`app/mcp_server.py`), which only reads.
+The site is one Cloudflare Worker that serves the React page and answers `/api/...`. Before it reads D1 or R2 it checks the account, that the terms were accepted, the person's role in the project and, for a locked project, the team password. Since 9 Dec the MAF checks run in that Worker: `web/worker/maf_checks.ts` and `maf_review.ts` are `checks/maf/`, `app/review_core.py` and `app/engine.py` ported line by line to TypeScript. The Python stays the original, and a test (`web/worker/maf_engine.test.ts`) runs both on P01, P02 and 400 made-up variants on every push and fails on any difference. The Python engine is a second Worker with no address of its own, which only the site's Worker can call: it keeps the booster sizing, reads the form (.xls) and checks the AI reader's answer. A package can be added on the site and read there too: **Read with RightFit** takes the text of each PDF page with pdf.js, asks the AI reader (Sonnet, through the Anthropic API) and refuses any answer the validator rejects; every value stays `extracted` or `unclear` until a person ticks it. Scans that need OCR, the BOQ match, the page marks and the page images still come from the laptop, which reads a package with the Claude command line and puts the project online with one button (`web/scripts/import_project.py`), sending only what is new and keeping what was confirmed or decided online. **Find what's missing** on a package asks the same model, with web search, for the papers the package leaves out (`web/worker/find.ts`). Agents reach the same checks through the MCP server (`app/mcp_server.py`), which only reads.
 
-It is built like the AI Methods hackathon app, a Cloudflare Worker with a React page, Better Auth and D1, on Luca's Cloudflare account. On the laptop it runs with `npm run dev` in `web/`, and `npm test` there runs its 91 tests; [`web/README.md`](web/README.md) has the steps.
+It is built like the AI Methods hackathon app, a Cloudflare Worker with a React page, Better Auth and D1, on Luca's Cloudflare account. On the laptop it runs with `npm run dev` in `web/`, and `npm test` there runs its 147 tests; [`web/README.md`](web/README.md) has the steps.
 
 ### One tick, there and back
 
@@ -202,7 +206,7 @@ sequenceDiagram
     actor Rev as Reviewer
     participant P as Page (React)
     participant W as Site Worker
-    participant E as Checks engine (Python)
+    participant E as MAF checks (TypeScript, in the Worker)
     participant DB as D1 and R2
     Rev->>P: ticks a reading, or keeps a finding
     P->>W: POST the change
@@ -227,6 +231,7 @@ flowchart TB
         R3["Family classifier<br/>which product family"]
         R4["Rule in words<br/>to a rule row"]
         R5["What a BOQ line asks<br/>to items to check"]
+        R6["Find what's missing<br/>papers on the makers'<br/>sites, web search"]
     end
     subgraph gate["A person"]
         G1["confirms each reading:<br/>extracted to verified"]
@@ -238,6 +243,7 @@ flowchart TB
         C2["V1 to V3, E1<br/>values, ecodesign"]
         C3["C, P, Q<br/>checklist, consultant,<br/>BOQ"]
         C4["H1<br/>drinking water"]
+        C6["Control panel, K1, K2,<br/>O1, O2<br/>parts working together"]
         C5["S1 to S6, K1 to K3<br/>fit check in Revit"]
         ST["draft_status<br/>A, B or C"]
     end
@@ -245,16 +251,17 @@ flowchart TB
     R2 --> G1
     R3 --> G1
     R5 --> G1
+    R6 --> G1
     R4 --> G2
     G1 --> decide
     G2 --> decide
-    C1 & C2 & C3 & C4 --> ST
+    C1 & C2 & C3 & C4 & C6 --> ST
     ST --> H["The reviewer decides and signs"]
     classDef ai fill:#ece9fb,stroke:#6250d6,color:#1b1446
     classDef rule fill:#e3efe8,stroke:#1e5a3c,color:#0f2e1f
     classDef person fill:#fdeee4,stroke:#eb6834,color:#3d1a09
-    class R1,R2,R3,R4,R5 ai
-    class C1,C2,C3,C4,C5,ST rule
+    class R1,R2,R3,R4,R5,R6 ai
+    class C1,C2,C3,C4,C5,C6,ST rule
     class G1,G2,H person
 ```
 
@@ -283,7 +290,7 @@ flowchart LR
 
 Training finds one weight per n-gram for each page type, balanced so a rare type counts as much as a common one. Character n-grams let it read words cut by a bad PDF text layer, or written with and without diacritics. Each model is scored once, on locked pages it never saw, against the plain way (keyword search, or the family's own words); the scores are in [where AI is used](#where-ai-is-used). The trained files are not in Git, because they keep words learned from real documents; they are in a private repository on Hugging Face.
 
-The AI reader is a different thing: a general language model (through the Claude command line on the laptop), asked for each value with its unit, the file, the page and the quoted line, as JSON. Its answers are kept as `extracted` and count only once a person confirms them; a stricter schema and validator for it are in review.
+The AI reader is a different thing: a general language model (through the Claude command line on the laptop, or the Anthropic API online), asked for each value with its unit, the file, the page and the quoted line, as JSON. Its answers are kept as `extracted` and count only once a person confirms them; a stricter schema and validator for it are in review.
 
 ### How a value travels
 
@@ -397,8 +404,9 @@ AI reads, rules decide. The reading is probabilistic, so every AI part is measur
 | Which product family a form's row belongs to | Our second classifier, trained from scratch on 21 rows | The family's words (keyword rule) | 28 of 37 locked rows right, against 35 for the words: the words win until there are more labelled rows |
 | Which products each document covers | AI matching | Text matching | The same answer on all 51 pairs; the AI also says how a document covers a product |
 | Reading values from the documents | AI reader, whose answer a validator refuses when a quote is not on its page, is too long or claims a value is verified (`ingest/validate_reading.py`) | A person | Not measured yet: 95 of 116 values confirmed, 21 not stated in the documents |
+| Finding the papers a package leaves out | AI with web search (Find what's missing), labelled as AI output | A reviewer searching the makers' sites | Not measured; each paper found is accepted or rejected by a person |
 | Turning a rule typed in words, or a BOQ line, into items to check | AI, labelled as AI output | | Not measured; the reviewer sees each item before it counts |
-| The whole review | RightFit | General AI chatbots | The protocol was written before any run (`eval/chatbot_baseline/`); no run yet |
+| The whole review | RightFit | General AI chatbots | The protocol was written before any run (`eval/chatbot_baseline/`). Run by hand on P01 and P02 and judged blind by Luca on 9 Dec, not scored yet; five checks of 9 Dec (control panel, K1, K2, O1, O2) came from what the chatbots found |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/models-dark.svg">
@@ -444,6 +452,7 @@ The terms, privacy policy, data processing agreement, cookie policy and legal no
 | The way in: the route a set is brought in by, door by door | [`ingest/delivery_route.py`](ingest/delivery_route.py) | 3 Dec 2026 |
 | The AI reader's instructions, the shape of its answer and its validator; check G for the sustainability credits and the GWP table of Regulation (EU) 2024/573 | [`ingest/`](ingest/), [`checks/maf/`](checks/maf/), [`data/maf/`](data/maf/) | 9 Dec 2026 |
 | The handover record with its QR code and the pump passport | [`web/`](web/) | 9 Dec 2026 |
+| Reading a package online, Find what's missing, the MAF checks in TypeScript in the site's Worker, and the checks for the control panel, K1, K2, O1 and O2 | [`web/worker/`](web/worker/), [`checks/maf/`](checks/maf/) | 9 Dec 2026 |
 | The limits and ethics check and the narrative draft | [`docs/limits_and_ethics.md`](docs/limits_and_ethics.md), [`docs/narrative.md`](docs/narrative.md) | 9 Dec 2026 |
 
 ## Where we are (9 Dec 2026)
@@ -452,10 +461,11 @@ The terms, privacy policy, data processing agreement, cookie policy and legal no
 - 51 packages of the same project are in RightFit online, in a locked project, with their original files and the BOQ lines.
 - All 28 legal rules in `data/maf/rules.csv` were read in the official text, and each rule's dates pick the law in force on the review date. The other four rules are reviewers' practice and one engineer's input, and each rule shows which it is. Since 17 Nov the rule watch asks the official sources whether the act behind a rule changed (all 28 unchanged on its first run).
 - The fit check finds the right fit in the room, has been tried in Revit 2026 on a test room, and draws the room, the options, the way in and the simulators online; its rules were approved by Luca on 26 Nov.
-- RightFit online has been live since 20 Nov, with Google sign-in, and since 21 Nov the reviewers do the review there and only there; the app on the laptop adds a new package and sends it online, and its review screens point to the same package online.
+- RightFit online has been live since 20 Nov, with Google sign-in, and since 21 Nov the reviewers do the review there and only there; the app on the laptop adds a new package, reads the scans and sends it online, and its review screens point to the same package online.
 - Since 21 Nov our two scored models are in a private repository on Hugging Face, with a card for the whole project.
 - Check G, the GWP table, the handover record and the pump passport are in as proposed: Luca still decides whether a B answer counts as approved for the handover, the four questions in `docs/sustainability_values.md`, and each row of the GWP table, which counts only once he has confirmed it.
-- 266 tests for the Python part (`pytest`) and 142 for RightFit online (`npm test` in `web/`) pass.
+- Since 9 Dec a package can be read online, Find what's missing looks for the papers a package leaves out, and the MAF checks run in TypeScript in the site's Worker, checked against the Python on every push. Five new checks (control panel, K1, K2, O1, O2) came from Luca's reading of what the chatbots found; with them P01 goes from 13 flags to 8, still B. Their new readings stay unclear until a person confirms them.
+- 282 tests for the Python part (`pytest`, 9 skipped) and 147 for RightFit online (`npm test` in `web/`) pass.
 - All the packages come from one project, so for now the results are a demonstration, not an evaluation.
 
 The project started as a kitchen hood selector. On 5 Nov 2026 the team moved it to MAF review, and the hood version stays in the Git history.
