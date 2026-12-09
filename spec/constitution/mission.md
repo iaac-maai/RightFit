@@ -35,6 +35,8 @@ AI reads, rules decide, a person signs.
 
 The prototype covers MEP equipment at the MAF stage of Design & Pre-Construction, after the design is done and before anything is ordered. We start with pumps and air handling units (with their outdoor units and DX kits), because those are the two complete packages we hold. Each package is checked against the law in force on the review date, the project's bill of quantities, the reviewers' checklist and the consultant's own rules. Since 12 Nov nine families of the second batch (fire dampers, radiators, pipe insulation, fire detection and voice alarm equipment, cables) also have rules for the documents they need; none of their packages is read yet.
 
+Proposed on 3 Dec 2026, pending Luca: after approval, a handover record shows what was approved for each pump (`spec/features/handover_record.md`). It records and checks nothing on site.
+
 It runs for Romania, where the packages come from, and for Spain, the provisional testing context of the course. EU product rules are the same for both. Luca checks which national rules apply; until a rule is verified on the official text, nothing in RightFit is presented as regulatory compliance, and every rule shows its status next to the result.
 
 Out of scope: choosing products, visual search, finishes, checking whether equipment physically fits in the room, and approving anything on the reviewer's behalf.

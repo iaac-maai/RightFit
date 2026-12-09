@@ -1,0 +1,43 @@
+/* The handover record's pages (spec/features/handover_record.md) and the printed QR labels */
+.ho-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px; border-top: 1px solid var(--line-soft); }
+.ho-qr { display: block; width: 88px; height: 88px; }
+.ho-what { flex: 1 1 200px; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.ho-print { display: none; }
+.ho-pad { padding: 14px 16px; }
+.ho-answer { display: flex; gap: 14px; align-items: center; }
+.ho-answer div { display: grid; gap: 2px; }
+.ho-value, .ho-doc { display: grid; gap: 2px; justify-items: start; padding: 10px 16px; border-top: 1px solid var(--line-soft); overflow-wrap: anywhere; }
+.ho-doc { min-height: 44px; text-decoration: none; color: var(--ink); }
+.ho-doc:hover { background: var(--pale); }
+.ho-ink { border-bottom: 1.5px solid var(--ink); } /* confirmed by a person (DESIGN.md) */
+.ho-ai { color: var(--carbon); font-size: 13px; border-bottom: 1.5px dashed var(--carbon); } /* the AI's, not confirmed */
+.ho-warn { background: var(--ochre-wash, #FAF1DF); color: var(--ochre, #8A5A00); border-radius: 4px; padding: 10px 12px; }
+.ho-soon { display: grid; gap: 4px; padding: 14px 16px; border: 1.5px dashed var(--rule); border-radius: 14px; color: var(--label); }
+
+/* everything a finger taps is at least 44 px high */
+.ho a.back, .ho-open, .ho-value .meta a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+.ho a.back { justify-self: start; }
+.ho .btn { min-height: 44px; }
+.ho-view { margin-top: 8px; }
+.ho-value .meta a { display: flex; }
+.ho-form .sheet-head { flex-wrap: wrap; }
+.ho-form .sheet-head .typed { white-space: nowrap; }
+
+/* a phone: the form's answer on its own line, and Open record as a full-width button */
+@media screen and (max-width: 560px) {
+  .ho-form .sheet-head > span:not(.count) { order: 1; flex-basis: 100%; }
+  .ho-form .sheet-head .count { white-space: nowrap; }
+  .ho-open { flex-basis: 100%; justify-content: center; border: 1.5px solid var(--green); border-radius: 999px; font-weight: 600; text-decoration: none; }
+}
+
+/* printing the list gives the labels alone, two to a row */
+@media print {
+  .app { display: block; background: #fff; }
+  .app .rail, .ho-screen { display: none !important; }
+  .app .screen.ho { display: block; padding: 0; max-width: none; }
+  .app .screen.ho > * { animation: none; }
+  .app .ho-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; margin: 0 0 6mm; border: 0; box-shadow: none; background: none; }
+  .ho-row { break-inside: avoid; border: 1px solid #000; padding: 4mm; align-content: start; }
+  .ho-qr { width: 34mm; height: 34mm; }
+  .ho-print { display: block; font-size: 12px; }
+}

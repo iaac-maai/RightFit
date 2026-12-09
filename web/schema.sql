@@ -113,6 +113,23 @@ create table if not exists form_answer (
   answered_at text not null,
   primary key (project_id, code)
 );
+-- The pump passport (MAF-43): what a person records about an approved pump, one row per change of a field; apart
+-- from package, so an import from the laptop never loses it
+create table if not exists passport_entry (
+  id integer primary key autoincrement,
+  project_id text not null references project (id) on delete cascade,
+  code text not null,                -- the package: P01, P02 ...
+  item_id text not null,             -- the pump on that form
+  unit integer not null default 1,   -- several physical pumps of one product are later; 1 for now
+  field text not null,
+  value text not null,               -- empty: the field was cleared
+  product text not null,             -- the product's name and model when it was entered
+  recorded_by text references "user" ("id") on delete set null,
+  recorded_at text not null,
+  confirmed_by text references "user" ("id") on delete set null,
+  confirmed_at text
+);
+create index if not exists passport_entry_pump_idx on passport_entry (project_id, code, item_id);
 create table if not exists boq_line (
   project_id text not null references project (id) on delete cascade,
   file text not null,
