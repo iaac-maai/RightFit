@@ -163,8 +163,14 @@ def outbox_dir(base=None):
 def keep_for_later(project_id, payload, base=None):
     """A check the site could not take now: kept with its project, sent with the next one. Returns the file."""
     d = outbox_dir(base)
-    name = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f") + u".json"
-    path = os.path.join(d, name)
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    # Windows' clock moves in steps, so two checks can get the same time: each is numbered, never written over.
+    # The number is padded so that the names still sort oldest first
+    n = 0
+    path = os.path.join(d, u"{}-{:03d}.json".format(stamp, n))
+    while os.path.exists(path):
+        n += 1
+        path = os.path.join(d, u"{}-{:03d}.json".format(stamp, n))
     _write(path, {"project": project_id, "payload": payload})
     return path
 
