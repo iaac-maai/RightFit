@@ -196,13 +196,15 @@ function Flip({ book, path, details }: { book: Book; path: string; details: stri
         <span className="bk-where" aria-live="polite">{where}</span>
         <button type="button" className="btn" disabled={at >= LAST} onClick={() => turner.current(1)}>Next</button>
       </div>
-      {book.prompt && (
+      {/* one way to the detailed view: the prompt's button, or the plain link when there is no prompt */}
+      {book.prompt ? (
         <div className="bk-todo">
           <p>{book.prompt}</p>
           <a className="btn p" href={details} onClick={go(details)}>Open detailed view</a>
         </div>
+      ) : (
+        <a className="bk-details" href={details} onClick={go(details)}>Detailed view</a>
       )}
-      <a className="bk-details" href={details} onClick={go(details)}>Detailed view</a>
       <button type="button" className="link bk-printit" onClick={() => window.print()}>Print the passport</button>
       <div ref={source} className="bk-source">
         <Cover book={book} />
