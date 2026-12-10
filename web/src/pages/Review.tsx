@@ -162,7 +162,8 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
     <Edit.Provider value={edit}>
       {back}
       <header className="project-head">
-        <div className="fld title"><span className="lab">Form</span><h2 className="typed big-title">MAF {v.form.form_no} rev {v.form.revision}</h2></div>
+        <div className="fld title"><span className="lab">Form</span><h2 className="typed big-title">MAF {v.form.form_no} rev {v.form.revision}</h2>
+          {mayEdit && <FormFix formNo={v.form.form_no} revision={v.form.revision} edit={edit} />}</div>
         <div className="fld"><span className="lab">Package</span><span className="typed">{plural(v.items.length, "product", "products")}, {files.length} files, {pages} pages</span></div>
         <div className="fld"><span className="lab">Discipline</span><span className="typed">{p.discipline || "—"}</span></div>
       </header>
@@ -760,5 +761,23 @@ function Files({ projectId, code, files, docs }: { projectId: string; code: stri
         {!files.length && <p className="empty">No file of this package is online.</p>}
       </div>
     </details>
+  );
+}
+
+// A reviewer corrects the form number or revision the reader took from the form; the checks run again with it
+function FormFix({ formNo, revision, edit }: { formNo: string; revision: number; edit: EditApi }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button type="button" className="link" onClick={() => setOpen(true)}>Correct</button>;
+  return (
+    <form className="actions" onSubmit={(e) => {
+      e.preventDefault();
+      const f = new FormData(e.currentTarget);
+      void edit.change({ op: "form", form_no: f.get("form_no"), revision: f.get("revision") }).then((ok) => ok && setOpen(false));
+    }}>
+      <input name="form_no" defaultValue={formNo} maxLength={12} aria-label="Form number" size={10} />
+      <input name="revision" type="number" min={0} max={99} defaultValue={revision} aria-label="Revision" style={{ width: "4em" }} />
+      <button type="submit" className="btn small p" disabled={edit.busy}>Save</button>
+      <button type="button" className="link" onClick={() => setOpen(false)}>Cancel</button>
+    </form>
   );
 }
