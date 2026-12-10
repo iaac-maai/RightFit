@@ -44,6 +44,11 @@ def tool(body):
         return booster_view(int(a["flats"]), int(a["floors"]), a.get("submitted") or None, float(a.get("mains_m") or 0))
     if body["tool"] in ("read_prompt", "read_done"):
         return read(body)
+    if body["tool"] == "boq_lines":   # a BOQ added on the site: its lines, never its prices (ingest/boq.py)
+        from base64 import b64decode
+        from ingest.boq import read_boq
+        data = b64decode(body["b64"]) if body.get("b64") else None
+        return {"lines": read_boq(body["name"], data, body.get("sheets"))}
     raise ValueError(f"unknown tool {body['tool']!r}")
 
 
@@ -57,9 +62,9 @@ def read(body):
         return {"form": form, "system": system_prompt(), "text": prompt_text(form, body["pages"])}
     pkg = reading_of(code, body["form"], body["pages"], body["answer"], body["model"])
     f = pkg["form"]
-    from ingest.boq import links_online
+    from ingest.boq import asks_online, links_online
     boq = links_online(pkg, body["boq"]) if body.get("boq") else None
-    return {"pkg": pkg, "boq": boq, "row": {"form_no": f["form_no"], "revision": f["revision"],
+    return {"pkg": pkg, "boq": boq, "asks": asks_online(pkg, boq), "row": {"form_no": f["form_no"], "revision": f["revision"],
                                 "discipline": DISCIPLINES.get(f["form_no"].split()[0], "") if f["form_no"] else "",
                                 "items": [i["name"] for i in pkg["items"]]}}
 

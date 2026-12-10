@@ -17,11 +17,11 @@ DUTY = re.compile(r"(?:Q\s*=|debit(?:ul)?\s*(?:de\s*apa\s*)?[:=]?)\s*([\d.,]+)\s
                   r"(?:H\s*=|presiune\s*[:=]?|inaltime(?:\s*de\s*pompare)?\s*[:=]?)\s*([\d.,]+)", re.I)
 
 
-def _rows(path):
-    """(sheet name, rows as lists) for every sheet of an .xlsx or .xls file."""
+def _rows(path, data=None):
+    """(sheet name, rows as lists) for every sheet of an .xlsx or .xls file (data: an .xls file's bytes, online)."""
     if Path(path).suffix.lower() == ".xls":
         import xlrd
-        book = xlrd.open_workbook(path)
+        book = xlrd.open_workbook(file_contents=data) if data else xlrd.open_workbook(path)
         return [(s.name, [[c.value for c in s.row(r)] for r in range(s.nrows)]) for s in book.sheets()]
     import openpyxl
     book = openpyxl.load_workbook(path, read_only=True, data_only=True)
@@ -108,12 +108,13 @@ def _nr(value):
     return value
 
 
-def read_boq(path):
+def read_boq(path, data=None, sheets=None):
     """Every line of work: file, sheet, row (as in Excel), its number, text, unit, quantity, producer, standards and the
     section heading it sits under. A row with neither unit nor quantity is a heading, not a line; a line written
-    "IDEM" is read whole, with the words of the line it repeats."""
+    "IDEM" is read whole, with the words of the line it repeats. Online, an .xls comes as its bytes (data) and an
+    .xlsx as its sheets, read by the site (web/worker/xlsx.ts)."""
     out = []
-    for sheet, rows in _rows(path):
+    for sheet, rows in sheets if sheets is not None else _rows(path, data):
         start, cols = _header(rows)
         if start is None:
             continue
@@ -213,10 +214,27 @@ def _code(text):
     return re.sub(r"[^A-Z0-9]", "", str(text).upper())
 
 
+# What the AI answers for one BOQ line (prompts/boq_requirements.md): the laptop's app/ai.py and the site both ask it
+TEXT = {"type": "string"}
+ASKS = {"type": "object", "required": ["requirements"], "properties": {"requirements": {"type": "array", "items": {
+    "type": "object", "required": ["text", "kind", "field", "operator", "value", "unit", "quote"],
+    "properties": {"text": TEXT, "field": TEXT, "value": TEXT, "unit": TEXT, "quote": TEXT,
+                   "kind": {"enum": ["brand", "value", "included", "reminder"]}, "operator": {"enum": ["", ">=", "<=", "="]}}}}}}
+
+
+def asks_online(pkg, links):
+    """What the site asks the AI for the BOQ lines found online: the prompt with the package's readings, the
+    answer's schema and each line's text once. The site fills in each line's requirements from the answers."""
+    from pathlib import Path
+    readings = sorted({k for i in pkg["items"] for k in i["values"]})
+    system = (Path(__file__).parent / "prompts/boq_requirements.md").read_text() + f"\n\nReadings: {', '.join(readings)}."
+    return {"system": system, "schema": ASKS, "texts": sorted({ln["text"] for ln in (links or {}).values()})}
+
+
 def links_online(pkg, lines):
-    """The BOQ line of each item of a package read on the site, without the AI step that reads what a line asks
-    (requirements stay None: "not read yet"). shortcut: the Python Worker has no scikit-learn, so an item that only
-    the closeness of text would place gets no line online; bring the text match online after 17 Dec."""
+    """The BOQ line of each item of a package read on the site; what each line asks is read after, by the site
+    (asks_online). shortcut: the Python Worker has no scikit-learn, so an item that only the closeness of text
+    would place gets no line online; bring the text match online after 17 Dec."""
     out = {}
     for item in pkg["items"]:
         try:

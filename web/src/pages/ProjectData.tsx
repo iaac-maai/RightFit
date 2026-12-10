@@ -1,7 +1,7 @@
 // A project's own data: its MAF packages and the BOQ lines (a package's review is in Review.tsx, the rules in Rules.tsx).
 // Imported from the laptop (web/scripts/import_project.py); a locked project opens with the team password.
 import { Timeline } from "./Sheets";
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api, go, navigate, post } from "../api";
 import { AddPackage } from "./AddPackage";
 import { TimingSummary } from "./Timing";
@@ -180,7 +180,7 @@ const STATUS: [Status, string, string][] = [
 ];
 
 export function Boq({ projectId }: { projectId: string }) {
-  const { data, error } = useData<{ lines: BoqLine[]; note?: string; register?: Record<string, Entry>; graph?: boolean; earlier?: boolean }>(`/api/projects/${projectId}/boq`);
+  const { data, error } = useData<{ lines: BoqLine[]; note?: string; register?: Record<string, Entry>; graph?: boolean; earlier?: boolean; mayUpload?: boolean }>(`/api/projects/${projectId}/boq`);
   const [f, setF] = useState<Filters>(() => fromQuery(window.location.search));
   const set = (change: Partial<Filters>) => setF((old) => ({ ...old, ...change }));
   useEffect(() => {   // the filters stay in the address: a reload keeps them and a link sends them
@@ -216,8 +216,9 @@ export function Boq({ projectId }: { projectId: string }) {
     <section className="sheet" aria-label="The BOQ">
       <div className="sheet-head">
         <span className="lab">The bill of quantities</span>
-        <span className="count">{plural(lines.length, "line", "lines")} in {plural(tally((l) => `${l.file}|${l.sheet}`, lines).length, "chapter", "chapters")}; prices stay on the laptop</span>
+        <span className="count">{plural(lines.length, "line", "lines")} in {plural(tally((l) => `${l.file}|${l.sheet}`, lines).length, "chapter", "chapters")}; prices are never kept online</span>
       </div>
+      {data.mayUpload && <BoqUpload projectId={projectId} />}
       <p className="sheet-note band">
         Each line shows whether a form covers it, and the answer that form got. RightFit finds the forms with fixed rules, no AI:
         cables, pipes, valves and boilers by their product line, and the products of the packages it has read by their BOQ line.
@@ -301,5 +302,25 @@ export function Boq({ projectId }: { projectId: string }) {
       </div>
       {!shown.length && <p className="empty">No line matches. {(filtered || f.zero) && <button type="button" className="link" onClick={() => setF(NO_FILTERS)}>Clear the filters</button>}</p>}
     </section>
+  );
+}
+
+// A BOQ file added on the site: its lines replace those of the file with the same name; the prices are not kept
+function BoqUpload({ projectId }: { projectId: string }) {
+  const [state, setState] = useState("");
+  const pick = useRef<HTMLInputElement>(null);
+  const send = async (file: File) => {
+    setState(`Reading ${file.name}…`);
+    const res = await fetch(`/api/projects/${projectId}/boq/${encodeURIComponent(file.name)}`, { method: "PUT", body: file, credentials: "same-origin" });
+    const answer = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) return setState(answer.error ?? `The server answered ${res.status}.`);
+    window.location.reload();
+  };
+  return (
+    <p className="sheet-note">
+      <button type="button" className="btn" onClick={() => pick.current?.click()}>Add or replace a BOQ file (.xls, .xlsx)</button>
+      <input ref={pick} type="file" accept=".xls,.xlsx" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void send(f); }} />{" "}
+      <span className="sub" style={{ display: "inline" }}>{state || "A file with the same name replaces its old lines."}</span>
+    </p>
   );
 }

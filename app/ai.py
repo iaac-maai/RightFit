@@ -19,10 +19,7 @@ RULE = {"type": "object", "required": ["family", "application", "kind", "field",
         "properties": {"family": TEXT, "application": TEXT, "field": TEXT, "value": TEXT, "unit": TEXT, "text": TEXT,
                        "kind": {"enum": ["brand", "value", "document", "included", "reminder"]},
                        "operator": {"enum": ["", ">=", "<=", "="]}, "effect": {"enum": ["B", "C", "info"]}}}
-ASKS = {"type": "object", "required": ["requirements"], "properties": {"requirements": {"type": "array", "items": {
-    "type": "object", "required": ["text", "kind", "field", "operator", "value", "unit", "quote"],
-    "properties": {"text": TEXT, "field": TEXT, "value": TEXT, "unit": TEXT, "quote": TEXT,
-                   "kind": {"enum": ["brand", "value", "included", "reminder"]}, "operator": {"enum": ["", ">=", "<=", "="]}}}}}}
+from ingest.boq import ASKS  # noqa: E402  the same schema the site asks with
 
 
 def ask(prompt_file, text, schema, context="", model=MODEL, timeout=120):

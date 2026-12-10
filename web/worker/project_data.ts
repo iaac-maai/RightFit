@@ -109,7 +109,7 @@ async function onePackage(env: Env, projectId: string, code: string, me: MemberR
   if (!seesForms(me)) return json({ error: "No such package." }, 404);
   const row = await env.DB.prepare(
     `SELECT code, form_no AS formNo, revision, discipline, items, files, pages, letter, label, problems, questions,
-            to_confirm AS toConfirm, readings, reviewed_at AS reviewedAt, uploaded_at AS uploadedAt
+            to_confirm AS toConfirm, readings, reviewed_at AS reviewedAt, uploaded_at AS uploadedAt, uploaded_by AS uploadedBy
        FROM package WHERE project_id = ? AND code = ?`,
   ).bind(projectId, code).first<{ items: string }>();
   if (!row) return json({ error: "No such package." }, 404);
@@ -124,11 +124,14 @@ async function onePackage(env: Env, projectId: string, code: string, me: MemberR
   const extra = more ? await more.json() : null;
   // the reviewers change a review once its readings are online (they come with an import from the laptop)
   const mayEdit = mayChangeReview(me.role) && Boolean(state);
-  const mayAdd = mayAddPackage(me.role) && Boolean((row as { uploadedAt?: string | null }).uploadedAt) && !review;
+  // a package added on the site keeps changing (files added, removed or replaced, read again) until its answer is recorded
+  const mayAdd = mayAddPackage(me.role) && Boolean((row as { uploadedAt?: string | null }).uploadedAt) && !answer;
   // a package added on the site is read online once it holds its form and attachments (worker/read.ts)
   const names = (files as { name: string }[]).map((f) => f.name);
   const mayRead = mayAdd && Boolean(env.ANTHROPIC_API_KEY) && names.some((n) => /\.xls$/i.test(n)) && names.some((n) => /\.pdf$/i.test(n));
   return json({ package: { ...row, items: JSON.parse(row.items || "[]") }, files, review, mayEdit, extra, mayAdd, mayRead, mayFind: mayEdit && Boolean(env.ANTHROPIC_API_KEY), answer,
+    mayDelete: mayAddPackage(me.role) && Boolean((row as { uploadedAt?: string | null }).uploadedAt) && !answer
+      && (REVIEWERS.includes(me.role) || (row as { uploadedBy?: string | null }).uploadedBy === me.user_id),
     mayAnswer: mayChangeReview(me.role) });
 }
 
@@ -273,7 +276,7 @@ async function boq(env: Env, projectId: string, me: MemberRow) {
   return json({
     lines: results,
     register: register(results, graph, Object.fromEntries(answered.results.map((a) => [a.code, a.answer])), links, earlier),
-    graph: stored !== null, earlier,
+    graph: stored !== null, earlier, mayUpload: REVIEWERS.includes(me.role),
   });
 }
 

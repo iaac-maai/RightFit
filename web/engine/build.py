@@ -17,7 +17,8 @@ FILES = [HERE / "entry.py", ROOT / "app/engine.py", ROOT / "app/review_core.py",
          *sorted((ROOT / "checks/maf").glob("*.py")), PUMPS / "scripts/booster_check.py", PUMPS / "scripts/rules.py",
          PUMPS / "data/curves_booster_sets.csv", PUMPS / "data/cte_hs4_fixture_flows.csv", PUMPS / "rules/rules.json",
          ROOT / "ingest/read_package.py", ROOT / "ingest/maf_form.py", ROOT / "ingest/boq.py", ROOT / "ingest/validate_reading.py",
-         ROOT / "ingest/reader_schema.json", ROOT / "ingest/prompts/reader.md"]
+         ROOT / "ingest/reader_schema.json", ROOT / "ingest/prompts/reader.md",
+         ROOT / "ingest/prompts/boq_requirements.md"]
 for source in FILES:
     target = OUT / source.relative_to(HERE if source.parent == HERE else ROOT)
     target.parent.mkdir(parents=True, exist_ok=True)

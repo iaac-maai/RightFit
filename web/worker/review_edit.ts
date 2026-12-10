@@ -7,11 +7,12 @@ import { run } from "./maf_review.ts";
 import { access, keys, rulesView, type Tables } from "./project_data";
 import { mayChangeReview, mayChangeRules } from "./roles";
 import { secondLooks } from "./score_rules";
+import { formFix } from "./form_fix.ts";
 
-const PACKAGE_CHANGES = new Set(["confirm", "decide", "decisions", "settings"]);
+const PACKAGE_CHANGES = new Set(["confirm", "decide", "decisions", "settings", "form"]);
 const RULE_CHANGES = new Set(["new_rule", "rule_active"]);
 const EVENT: Record<string, string> = {
-  confirm: "review.confirmed", decide: "review.ai_decided", decisions: "review.decided", settings: "review.dated",
+  confirm: "review.confirmed", decide: "review.ai_decided", decisions: "review.decided", settings: "review.dated", form: "review.form_corrected",
   new_rule: "rules.added", rule_active: "rules.switched",
 };
 const TRIES = 3; // two people changing the same thing at once: the later one starts again from the other's change
@@ -57,14 +58,23 @@ async function changePackage(env: Env, projectId: string, code: string, change: 
       settings = { review: date(change.review), delivery: date(change.delivery) };
       if (Object.values(settings).some((d) => d !== null && !DATE.test(d))) return json({ error: "A date is written like 2026-03-16." }, 400);
     }
+    let pkg = state.pkg as { form?: Record<string, unknown> };
+    const fix = change.op === "form" ? formFix(change) : null;
+    if (typeof fix === "string") return json({ error: fix }, 400);
+    if (fix) pkg = { ...pkg, form: { ...pkg.form, form_no: fix.form_no, revision: fix.revision } };
     const answer = checks({
-      ...state, tables: data, location, reviewer: user.name, change: change.op === "settings" ? undefined : change, ...settings,
+      ...state, pkg, tables: data, location, reviewer: user.name,
+      change: change.op === "settings" || change.op === "form" ? undefined : change, ...settings,
     });
     if (answer.error || !answer.view) return json({ error: answer.error ?? "The checks engine did not answer." }, 400);
     const saved = await env.BUCKET.put(k.state, JSON.stringify({ ...state, pkg: answer.pkg, decisions: answer.decisions, settings }),
       { ...asJson, onlyIf: { etagMatches: stored.etag } });
     if (!saved) continue; // someone else changed this package meanwhile: start again from their change
     await publish(env, projectId, code, answer.view);
+    if (fix) {
+      await env.DB.prepare("UPDATE package SET form_no = ?, revision = ?, discipline = ? WHERE project_id = ? AND code = ?")
+        .bind(fix.form_no, fix.revision, fix.discipline, projectId, code).run();
+    }
     await logged(env, user.id, EVENT[change.op], projectId, { code, ...detail(change) }).run();
     if (change.op === "decisions" && change.decisions && typeof change.decisions === "object") {
       // the change is saved: a failure here only loses the scoreboard's count
@@ -140,6 +150,7 @@ function detail(change: Change): Record<string, unknown> {
   if (change.op === "decisions") return { findings: change.decisions && typeof change.decisions === "object" ? Object.keys(change.decisions).length : 0 };
   if (change.op === "decide") return { status: String(change.status) };
   if (change.op === "settings") return { review: change.review ?? null, delivery: change.delivery ?? null };
+  if (change.op === "form") return { form_no: change.form_no ?? null, revision: change.revision ?? null };
   if (change.op === "rule_active") return { rule: String(change.rule_id), active: Boolean(change.active) };
   return {};
 }
