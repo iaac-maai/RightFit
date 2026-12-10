@@ -132,3 +132,25 @@ test("the gold logo on the cover has the shapes of the favicon, nothing redrawn"
   assert.ok(svg.includes(`<rect x="${c.x}" y="${c.y}" width="${c.width}" height="${c.height}" rx="${c.rx}"`));
   assert.ok(svg.includes(`<circle cx="${d.cx}" cy="${d.cy}" r="${d.r}"`));
 });
+
+// what stands under the booklet: the server says what this person may do (mayEdit, toConfirm); nobody else is asked
+const asked = (change: (sections: any[]) => void) => {
+  const r = record();
+  for (const s of r.passport.sections) { s.mayEdit = false; s.toConfirm = []; }
+  change(r.passport.sections);
+  return booklet(r)!.prompt;
+};
+
+test("no prompt for someone who may neither enter nor confirm", () => {
+  assert.equal(asked(() => {}), null);
+});
+
+test("values awaiting this person's confirmation are counted over all sections", () => {
+  assert.equal(asked((s) => { s[1].toConfirm = [2]; }), "1 value awaits your confirmation");
+  assert.equal(asked((s) => { s[1].toConfirm = [2]; s[2].toConfirm = [3, 4]; s[3].mayEdit = true; }), "3 values await your confirmation");
+});
+
+test("otherwise the first section this person may enter that holds nothing", () => {
+  assert.equal(asked((s) => { for (const x of s) x.mayEdit = true; }), "Nothing entered yet for Warranty");
+  assert.equal(asked((s) => { s[1].mayEdit = true; s[2].mayEdit = true; }), null); // both hold something already
+});

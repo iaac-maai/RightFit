@@ -71,10 +71,13 @@ A D1 table, `passport_entry` (`web/migrations/0010_pump_passport.sql`), like `fo
 
 ## 8. The booklet (proposed, pending Luca and Jeff)
 
-On the record of an approved pump, **View as passport** opens `/p/:id/handover/:code/:item/passport`: cover, six pages (identity and approval, manufacturer, delivery, installation, warranty, maintenance: later) and back cover with the record's QR code.
+A pump's record address, `/p/:id/handover/:code/:item` (the one on its QR labels and on the back cover), opens the booklet (the default view since 10 Dec 2026): cover, six pages (identity and approval, manufacturer, delivery, installation, warranty, maintenance: later) and back cover with the record's QR code.
 
-- It shows the answer of `GET …/handover/:code/:item`, nothing else. Viewing only: entering and confirming stay on the record page.
-- Only for an approved pump whose passport is available. Otherwise the page says why there is no booklet.
+- It shows the answer of `GET …/handover/:code/:item`, nothing else. Viewing only: entering and confirming stay in the detailed view.
+- The **detailed view**, `/p/:id/handover/:code/:item/details`, is the full record: answer, confirmed values, documents and the sections of section 2. A "Detailed view" link under the booklet opens it, or, when there is a prompt (below), the prompt's button instead; "Back to passport" at its top returns. After saving or confirming, it stays open. The booklet is read again on the way back.
+- Under the booklet, only for someone who may act: "N values await your confirmation" (their count over all sections), or, with nothing to confirm, "Nothing entered yet for <section>" (the first section they may enter that holds nothing), with the button "Open detailed view". Others see no prompt.
+- The Handover list opens the booklet. The former address `…/passport` still opens it.
+- Only for an approved pump whose passport is available. Otherwise the page says why there is no booklet and links to the detailed view.
 - Values look as in section 5. The product's name, maker and model come from the approval form and carry no underline.
 - **A stamp means confirmed.** Page 1 carries APPROVED, from the recorded answer. On the other pages: while anything entered is not confirmed, only a faint dashed "awaiting confirmation"; once all of it is, DELIVERED or INSTALLED if that date is recorded, and CONFIRMED only if every value of the page is entered too. Nothing entered: no stamp.
 - Pages curl on drag, click, Next, Back and the arrow keys. With reduced motion they fade.
