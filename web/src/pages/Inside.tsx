@@ -109,23 +109,21 @@ function Path({ p, v }: { p: PackageRow; v: PackageReview }) {
   const steps: Step[] = [
     { name: "The package", who: "person", figure: `${p.files} files`, caption: `${p.pages ?? 0} pages`, code: "web/worker/upload.ts, web/scripts/import_project.py",
       more: "The form and its attachments, as the contractor sends them: added on the site or put online from the laptop, kept in the project's private storage." },
-    { name: "The pages", who: "ai", figure: "62 %", caption: "of 184 locked pages", code: "model/page_classifier.py",
-      more: "Our own model, trained by the team, says what each page is: a declaration, a data sheet, a certificate, a manual. On the locked test it gets 115 of 184 pages right, against 64 for a keyword search." },
     { name: "The readings", who: "ai", figure: `${c.readings}`, caption: `${c.readings - c.to_confirm} confirmed by a person`, code: "spec/features/maf_checker.md, section 3",
       more: "The AI reader writes every value with its file, its page and a short quote. A value stays violet and dashed until a person ticks it; a check passes only on confirmed values." },
     { name: "The checks", who: "rules", figure: `${c.problems + c.questions + c.passed + c.would_pass}`,
       caption: `${c.problems} problems, ${c.questions} questions, ${c.passed} passed, ${c.would_pass} pass once confirmed`, code: "checks/maf, app/review_core.py",
-      more: `${CHECKS.length} checks in plain Python, with no AI: the same package always gets the same result, and every result names its rule. The same code runs on the laptop and in the engine on Cloudflare.` },
+      more: `${CHECKS.length} checks in plain Python, with no AI: the same package always gets the same result, and every result names its rule. Online they run in the site's Worker, ported to TypeScript and compared with the Python on every push.` },
     { name: "The rules", who: "rules", figure: `${used.size}`, caption: `rules used, ${official} read in the official journal`, code: "data/maf/rules.csv, ingest/rule_watch.py",
       more: "Each rule keeps its article, the dates it is in force and where it stands. The rule watch asks the official journals whether the act behind a rule changed since it was read." },
     { name: "The draft", who: "rules", figure: v.status.letter, caption: `${v.status.label}, ${plural(v.answer.lines.length, "comment", "comments")}`, code: "checks/maf/status.py, checks/maf/comments.py",
       more: "The letter follows a fixed rule: C when a product has no data sheet that names it or a blocking item is missing, B when a problem or a question is open, A otherwise. Each comment is written from the result, never invented." },
     { name: "The reviewer", who: "person", figure: `${decided}`, caption: `${plural(decided, "decision", "decisions")} so far`, code: "web/worker/review_edit.ts, web/engine",
-      more: "The reviewer ticks the readings, keeps or dismisses each finding with its reason and decides on the AI's suggestions. Each change runs the checks again in the engine, in about a tenth of a second." },
+      more: "The reviewer ticks the readings, keeps or dismisses each finding with its reason and decides on the AI's suggestions. Each change runs the checks again, in a fraction of a second." },
     { name: "The answer", who: "person", figure: "1", caption: "signature: the reviewer's, never RightFit's", code: "",
       more: "RightFit drafts; the reviewer decides and signs. The tool certifies nothing, and every answer says what was and was not checked." },
   ];
-  const [open, setOpen] = useState(3);
+  const [open, setOpen] = useState(2);
   const s = steps[open];
   return (
     <div className="path">
@@ -157,15 +155,15 @@ function Path({ p, v }: { p: PackageRow; v: PackageReview }) {
 function Tools({ graph, packages, read }: { graph: Graph | null; packages: number; read: number }) {
   const lines = graph ? Object.values(graph.summary.product_lines).reduce((a, b) => a + b, 0) : 0;
   const cards: { name: string; who: Who; text: string; figure: string; code: string }[] = [
-    { name: "The checks engine", who: "rules", text: "The laptop's own review code, in a Python Worker on Cloudflare that only the site can call. It keeps nothing.", figure: "≈ 0.1 s a review", code: "web/engine, app/engine.py" },
+    { name: "The checks engine", who: "rules", text: "The laptop's review code, ported to TypeScript in the site's Worker and checked against the Python on every push. The Python Worker keeps the form reader, the validator and booster sizing.", figure: "no AI", code: "web/worker/maf_checks.ts, web/engine" },
     { name: "The checks", who: "rules", text: CHECKS.join(" · "), figure: `${CHECKS.length} checks`, code: "checks/maf" },
-    { name: "The AI reader", who: "ai", text: "Reads each value of a package with its page and a short quote. Run as an agent for now; a person confirms what it read.", figure: `${read} of ${packages} packages read`, code: "spec/features/maf_checker.md" },
-    { name: "Our page classifier", who: "ai", text: "What kind of document each page is. Trained by the team on public and real pages.", figure: "62 % vs 35 % for keywords", code: "model/page_classifier.py" },
-    { name: "Our family classifier", who: "ai", text: "A product's family from its form row. The family words still beat it, so the checks use the words.", figure: "28 vs 35 of 37 rows", code: "model/family_classifier.py" },
+    { name: "The AI reader", who: "ai", text: "Reads each value of a package with its page and a short quote, online or on the laptop; a person confirms what it read.", figure: `${read} of ${packages} packages read`, code: "spec/features/maf_checker.md" },
+    { name: "Our page classifier", who: "ai", text: "What kind of document each page is. Trained by the team on public and real pages. Not used online: the AI reader reads the pages there; kept as a tool for agents on the laptop.", figure: "62 % vs 35 % for keywords", code: "model/page_classifier.py" },
+    { name: "Our family classifier", who: "ai", text: "A product's family from its form row. The family words beat it, so it is not used and is to be retired.", figure: "28 vs 35 of 37 rows", code: "model/family_classifier.py" },
     { name: "Booster sizing", who: "rules", text: "A building's need by DIN 1988-300 and CTE HS4, the submitted set on its real curve, and the sets that fit.", figure: "289 catalogue sets", code: "app/booster.py" },
     { name: "Since the previous revision", who: "rules", text: "File by file: the same file, the closest by text, or by the look of the pages for a scan.", figure: "no AI", code: "ingest/revisions.py" },
     { name: "The rule watch", who: "rules", text: "Asks the EU Publications Office, Spain's BOE and Romania's Portal Legislativ whether an act changed.", figure: "no AI", code: "ingest/rule_watch.py" },
-    { name: "Tools for agents", who: "rules", text: "The checks as MCP tools any agent can call, read only: no tool confirms or approves.", figure: "6 tools", code: "app/mcp_server.py" },
+    { name: "Tools for agents", who: "rules", text: "The checks as MCP tools any agent can call, read only: no tool confirms or approves.", figure: "7 tools", code: "app/mcp_server.py" },
     { name: "The knowledge graph", who: "rules", text: "Product lines that come back from project to project, with their forms, answers, documents and BOQ lines.", figure: graph ? `${lines} product lines` : "after the import", code: "ingest/products.py, ingest/graph.py" },
   ];
   return (
