@@ -80,6 +80,26 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
   const { package: p, files, mayEdit } = data;
   const v = edited ?? data.review;
   const back = <a className="back" href={`/p/${projectId}/packages`} onClick={go(`/p/${projectId}/packages`)}>All packages</a>;
+  const readIt = (again: boolean) => data.mayRead && (
+    <p>
+      <button type="button" className={again ? "btn" : "btn p"} disabled={busy} onClick={() => {
+        setBusy(true);
+        setProblem("");
+        post(`/api/projects/${projectId}/packages/${code}/read`).then(() => window.location.reload(),
+          (e: Error) => { setProblem(e.message); setBusy(false); });
+      }}>{busy ? "Reading the package…" : again ? "Read again" : "Read with RightFit"}</button>{" "}
+      <span className="sub" style={{ display: "inline" }}>{busy ? "A few minutes: keep this page open."
+        : again ? "From the files as they are now; what you confirmed stays where the value is the same."
+        : "The AI reads every value with its page; you confirm them after."}</span>
+    </p>
+  );
+  const more = data.mayAdd && (
+    <>
+      <p><button type="button" className="btn" disabled={busy} onClick={() => setAdding(true)}>Add more files</button></p>
+      <AddPackage projectId={projectId} code={code} open={adding} onClose={() => setAdding(false)}
+        onDone={() => { setAdding(false); window.location.reload(); }} />
+    </>
+  );
   const remove = data.mayDelete && (
     <p>
       <button type="button" className="btn" disabled={busy} onClick={() => {
@@ -97,23 +117,11 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
         <p className="band-note">{v ? "This draft is being updated from the laptop: open it again in a minute."
           : p.label === "Being read" ? "RightFit is reading this package: open it again in a few minutes."
           : "RightFit has not read this package yet: its files are here, the review comes once RightFit's reader has read it."}</p>
-        {data.mayRead && (
-          <p>
-            <button type="button" className="btn p" disabled={busy} onClick={() => {
-              setBusy(true);
-              setProblem("");
-              post(`/api/projects/${projectId}/packages/${code}/read`).then(() => window.location.reload(),
-                (e: Error) => { setProblem(e.message); setBusy(false); });
-            }}>{busy ? "Reading the package…" : "Read with RightFit"}</button>{" "}
-            <span className="sub" style={{ display: "inline" }}>{busy ? "A few minutes: keep this page open." : "The AI reads every value with its page; you confirm them after."}</span>
-          </p>
-        )}
+        {readIt(false)}
         {problem && <p className="err" role="alert">{problem}</p>}
-        {data.mayAdd && <p><button type="button" className="btn" disabled={busy} onClick={() => setAdding(true)}>Add more files</button></p>}
-        <AddPackage projectId={projectId} code={code} open={adding} onClose={() => setAdding(false)}
-          onDone={() => { setAdding(false); window.location.reload(); }} />
+        {more}
         {remove}
-        <Files projectId={projectId} code={code} files={files} docs={[]} />
+        <Files projectId={projectId} code={code} files={files} docs={[]} mayChange={Boolean(data.mayAdd)} />
       </>
     );
   }
@@ -225,8 +233,10 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
           image={(no, page) => `/api/projects/${projectId}/pages/${code}/${no}/${page}.png`} />}
       </div>
 
-      <Files projectId={projectId} code={code} files={files} docs={v.documents} />
+      <Files projectId={projectId} code={code} files={files} docs={v.documents} mayChange={Boolean(data.mayAdd)} />
       {problem && <p className="err" role="alert">{problem}</p>}
+      {more}
+      {readIt(true)}
       {remove}
     </Edit.Provider>
     </Pane.Provider>
@@ -743,7 +753,14 @@ function Document({ v, step, place, url, extra, image, onPlace }: {
   return max ? createPortal(pane, document.querySelector(".app") ?? document.body) : pane;
 }
 
-function Files({ projectId, code, files, docs }: { projectId: string; code: string; files: PackageFile[]; docs: ReviewDoc[] }) {
+function Files({ projectId, code, files, docs, mayChange }: { projectId: string; code: string; files: PackageFile[]; docs: ReviewDoc[]; mayChange?: boolean }) {
+  const [problem, setProblem] = useState("");
+  // a file out of a package added on the site; a file added with the same name replaces the old one
+  const removeFile = (name: string) => {
+    if (!window.confirm(`Take ${name} out of the package?`)) return;
+    api(`/api/projects/${projectId}/packages/${code}/upload/${encodeURIComponent(name)}`, { method: "DELETE" })
+      .then(() => window.location.reload(), (e: Error) => setProblem(e.message));
+  };
   return (
     <details className="sheet answer-text">
       <summary className="sheet-head"><span className="lab">The package's files</span><span className="count">{files.length}</span></summary>
@@ -751,14 +768,16 @@ function Files({ projectId, code, files, docs }: { projectId: string; code: stri
         {files.map((f) => {
           const listed = docs.find((d) => d.file === f.name);
           return (
-            <a key={f.name} className="row file-row" href={fileUrl(projectId, code, f.name)} target="_blank" rel="noreferrer">
-              <span className="typed grow">{f.name}</span>
+            <div key={f.name} className="row file-row">
+              <a className="typed grow" href={fileUrl(projectId, code, f.name)} target="_blank" rel="noreferrer">{f.name}</a>
               {listed && <span className="meta">{listed.type}</span>}
               <span className="meta">{f.pages ? plural(f.pages, "page", "pages") : `${Math.max(1, Math.round(f.size / 1024))} KB`}</span>
-            </a>
+              {mayChange && <button type="button" className="btn" onClick={() => removeFile(f.name)} aria-label={`Remove ${f.name}`}>Remove</button>}
+            </div>
           );
         })}
         {!files.length && <p className="empty">No file of this package is online.</p>}
+        {problem && <p className="err" role="alert">{problem}</p>}
       </div>
     </details>
   );

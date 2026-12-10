@@ -16,12 +16,13 @@ export async function uploadRoute(request: Request, env: Env, user: User, path: 
   const add = path.match(/^\/api\/projects\/([\w-]+)\/packages\/new$/);
   const put = path.match(/^\/api\/projects\/([\w-]+)\/packages\/(P\d+)\/upload\/([^/]+)$/);
   const del = path.match(/^\/api\/projects\/([\w-]+)\/packages\/(P\d+)$/);
-  if (!(add && method === "POST") && !(put && method === "PUT") && !(del && method === "DELETE")) return null;
+  if (!(add && method === "POST") && !(put && (method === "PUT" || method === "DELETE")) && !(del && method === "DELETE")) return null;
   const projectId = (add ?? put ?? del)![1];
   const me = await access(request, env, projectId, user);
   if (me instanceof Response) return me;
   if (!mayAddPackage(me.role)) return json({ error: "The reviewers and the contractor add packages." }, 403);
   if (del) return deletePackage(env, projectId, del[2], me, user);
+  if (method === "DELETE") return removeFile(env, projectId, put![2], put![3], user);
   return add ? newPackage(request, env, projectId, me, user) : putFile(request, env, projectId, put![2], put![3]);
 }
 
@@ -74,11 +75,8 @@ async function newPackage(request: Request, env: Env, projectId: string, me: Mem
 
 // PUT /api/projects/:id/packages/:code/upload/:name, the file as the body: one file of a package added on the site
 async function putFile(request: Request, env: Env, projectId: string, code: string, encoded: string) {
-  const row = await env.DB.prepare("SELECT uploaded_by AS byWhom, letter FROM package WHERE project_id = ? AND code = ?")
-    .bind(projectId, code).first<{ byWhom: string | null; letter: string | null }>();
-  if (!row) return json({ error: "No such package." }, 404);
-  if (!row.byWhom) return json({ error: "This package came from the laptop: its files are added there." }, 403);
-  if (row.letter) return json({ error: "RightFit has read this package already: a new revision is a new package." }, 409);
+  const stop = await mayChangeFiles(env, projectId, code);
+  if (stop) return stop;
   let name: string;
   try {
     name = decodeURIComponent(encoded).trim();
@@ -100,6 +98,40 @@ async function putFile(request: Request, env: Env, projectId: string, code: stri
       .bind(projectId, code, projectId, code),
   ]);
   return json({ name, size: body.byteLength });
+}
+
+// A package's files change while it is a package added on the site with no answer recorded; a file with the same
+// name replaces the old one, and "Read with RightFit" reads the package again from its files as they are now
+async function mayChangeFiles(env: Env, projectId: string, code: string) {
+  const row = await env.DB.prepare(
+    `SELECT p.uploaded_by AS byWhom, a.answer FROM package p
+       LEFT JOIN form_answer a ON a.project_id = p.project_id AND a.code = p.code WHERE p.project_id = ? AND p.code = ?`,
+  ).bind(projectId, code).first<{ byWhom: string | null; answer: string | null }>();
+  if (!row) return json({ error: "No such package." }, 404);
+  if (!row.byWhom) return json({ error: "This package came from the laptop: its files are changed there." }, 403);
+  if (row.answer) return json({ error: "This package has its answer: a new revision is a new package." }, 409);
+  return null;
+}
+
+// DELETE /api/projects/:id/packages/:code/upload/:name: one file out of a package added on the site
+async function removeFile(env: Env, projectId: string, code: string, encoded: string, user: User) {
+  const stop = await mayChangeFiles(env, projectId, code);
+  if (stop) return stop;
+  let name: string;
+  try {
+    name = decodeURIComponent(encoded);
+  } catch {
+    return json({ error: "That file name cannot be read." }, 400);
+  }
+  const gone = await env.DB.prepare("DELETE FROM package_file WHERE project_id = ? AND code = ? AND name = ?").bind(projectId, code, name).run();
+  if (!gone.meta.changes) return json({ error: "No such file in this package." }, 404);
+  await env.BUCKET.delete(`projects/${projectId}/packages/${code}/${name}`);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE package SET files = (SELECT COUNT(*) FROM package_file WHERE project_id = ? AND code = ?) WHERE project_id = ? AND code = ?")
+      .bind(projectId, code, projectId, code),
+    logged(env, user.id, "package.file_removed", projectId, { code, name }),
+  ]);
+  return json({ removed: name });
 }
 
 // The first 16 characters of the file's SHA-256, as ingest/graph.py makes it on the laptop: the same file in two packages
