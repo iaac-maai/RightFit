@@ -17,11 +17,11 @@ DUTY = re.compile(r"(?:Q\s*=|debit(?:ul)?\s*(?:de\s*apa\s*)?[:=]?)\s*([\d.,]+)\s
                   r"(?:H\s*=|presiune\s*[:=]?|inaltime(?:\s*de\s*pompare)?\s*[:=]?)\s*([\d.,]+)", re.I)
 
 
-def _rows(path):
-    """(sheet name, rows as lists) for every sheet of an .xlsx or .xls file."""
+def _rows(path, data=None):
+    """(sheet name, rows as lists) for every sheet of an .xlsx or .xls file (data: an .xls file's bytes, online)."""
     if Path(path).suffix.lower() == ".xls":
         import xlrd
-        book = xlrd.open_workbook(path)
+        book = xlrd.open_workbook(file_contents=data) if data else xlrd.open_workbook(path)
         return [(s.name, [[c.value for c in s.row(r)] for r in range(s.nrows)]) for s in book.sheets()]
     import openpyxl
     book = openpyxl.load_workbook(path, read_only=True, data_only=True)
@@ -108,12 +108,13 @@ def _nr(value):
     return value
 
 
-def read_boq(path):
+def read_boq(path, data=None, sheets=None):
     """Every line of work: file, sheet, row (as in Excel), its number, text, unit, quantity, producer, standards and the
     section heading it sits under. A row with neither unit nor quantity is a heading, not a line; a line written
-    "IDEM" is read whole, with the words of the line it repeats."""
+    "IDEM" is read whole, with the words of the line it repeats. Online, an .xls comes as its bytes (data) and an
+    .xlsx as its sheets, read by the site (web/worker/xlsx.ts)."""
     out = []
-    for sheet, rows in _rows(path):
+    for sheet, rows in sheets if sheets is not None else _rows(path, data):
         start, cols = _header(rows)
         if start is None:
             continue

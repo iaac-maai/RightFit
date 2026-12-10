@@ -31,3 +31,16 @@ test("Read again keeps a confirmation only where the new reading says the same",
   assert.equal(now.documents[0].status, "verified");
   assert.equal(now.documents[1].status, "extracted");
 });
+
+test("an .xlsx BOQ opens as its sheets' rows, cells at their columns", async () => {
+  const { zipSync, strToU8 } = await import("fflate");
+  const { xlsxSheets } = await import("./xlsx.ts");
+  const bytes = zipSync({
+    "xl/workbook.xml": strToU8('<workbook><sheets><sheet name="IS06 &amp; T01" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+    "xl/_rels/workbook.xml.rels": strToU8('<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>'),
+    "xl/sharedStrings.xml": strToU8('<sst><si><t>Pompa</t></si><si><r><t>Q=11 </t></r><r><t xml:space="preserve">mc/h</t></r></si></sst>'),
+    "xl/worksheets/sheet1.xml": strToU8('<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1"><v>2.5</v></c></row>'
+      + '<row r="3"><c r="B3" t="s"><v>1</v></c><c r="D3" t="inlineStr"><is><t>buc</t></is></c></row></sheetData></worksheet>'),
+  });
+  assert.deepEqual(xlsxSheets(bytes), [["IS06 & T01", [["Pompa", null, 2.5], [], [null, "Q=11 mc/h", null, "buc"]]]]);
+});

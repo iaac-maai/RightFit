@@ -4,6 +4,8 @@
 import { json, logged, now, readBody, type Env, type MemberRow, type User } from "./data";
 import { access, keys } from "./project_data";
 import { REVIEWERS, mayAddPackage } from "./roles";
+import { engine } from "./review_edit";
+import { xlsxSheets } from "./xlsx";
 
 const MAX = 60 * 1024 * 1024; // the largest file, as on the laptop
 const TYPES: Record<string, string> = {
@@ -16,6 +18,14 @@ export async function uploadRoute(request: Request, env: Env, user: User, path: 
   const add = path.match(/^\/api\/projects\/([\w-]+)\/packages\/new$/);
   const put = path.match(/^\/api\/projects\/([\w-]+)\/packages\/(P\d+)\/upload\/([^/]+)$/);
   const del = path.match(/^\/api\/projects\/([\w-]+)\/packages\/(P\d+)$/);
+  const boq = path.match(/^\/api\/projects\/([\w-]+)\/boq\/([^/]+)$/);
+  if (boq && method === "PUT") {
+    const me = await access(request, env, boq[1], user);
+    if (me instanceof Response) return me;
+    if (!REVIEWERS.includes(me.role)) return json({ error: "The reviewers add the project's BOQ." }, 403);
+    if (!env.ENGINE) return json({ error: "The checks engine is not connected." }, 503);
+    return putBoq(request, env, boq[1], boq[2], user);
+  }
   if (!(add && method === "POST") && !(put && (method === "PUT" || method === "DELETE")) && !(del && method === "DELETE")) return null;
   const projectId = (add ?? put ?? del)![1];
   const me = await access(request, env, projectId, user);
@@ -132,6 +142,51 @@ async function removeFile(env: Env, projectId: string, code: string, encoded: st
     logged(env, user.id, "package.file_removed", projectId, { code, name }),
   ]);
   return json({ removed: name });
+}
+
+// PUT /api/projects/:id/boq/:name, the .xls or .xlsx file as the body: a BOQ file added on the site. Its lines replace
+// the lines of the file with the same name; only the text, unit, quantity, producer, standards and section are kept,
+// never the prices, as the laptop's import does (ingest/boq.py read_boq). The file itself is not stored.
+async function putBoq(request: Request, env: Env, projectId: string, encoded: string, user: User) {
+  let name: string;
+  try {
+    name = decodeURIComponent(encoded).trim();
+  } catch {
+    return json({ error: "That file name cannot be read." }, 400);
+  }
+  const ext = name.split(".").pop()?.toLowerCase();
+  if (!name || name.length > 200 || /[\\/]/.test(name) || (ext !== "xls" && ext !== "xlsx")) {
+    return json({ error: "The BOQ is an Excel file: .xls or .xlsx." }, 400);
+  }
+  const body = new Uint8Array(await request.arrayBuffer());
+  if (!body.byteLength) return json({ error: "That file is empty." }, 400);
+  if (body.byteLength > MAX) return json({ error: "A file is at most 60 MB." }, 413);
+  let sheets: unknown;
+  try {
+    sheets = ext === "xlsx" ? xlsxSheets(body) : undefined;
+  } catch {
+    return json({ error: "That .xlsx file cannot be opened." }, 400);
+  }
+  const read = await engine<{ error?: string; lines?: Record<string, unknown>[] }>(env,
+    ext === "xlsx" ? { tool: "boq_lines", name, sheets } : { tool: "boq_lines", name, b64: base64(body) });
+  if (read.error || !read.lines) return json({ error: read.error ?? "The BOQ could not be read." }, 400);
+  const lines = read.lines;
+  if (!lines.length) return json({ error: "No BOQ line found: the sheets need a header row with the description, unit and quantity." }, 400);
+  const cell = (v: unknown) => (v === null || v === undefined ? null : typeof v === "number" ? v : String(v));
+  const insert = env.DB.prepare(`INSERT OR REPLACE INTO boq_line (project_id, file, sheet, row, nr, text, unit, qty, producer, standards, section)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const statements = [env.DB.prepare("DELETE FROM boq_line WHERE project_id = ? AND file = ?").bind(projectId, name),
+    ...lines.map((l) => insert.bind(projectId, name, String(l.sheet), Number(l.row), cell(l.nr), String(l.text), cell(l.unit), cell(l.qty),
+      cell(l.producer), cell(l.standards), cell(l.section))),
+    logged(env, user.id, "boq.uploaded", projectId, { file: name, lines: lines.length })];
+  await env.DB.batch(statements); // one batch: the file's old lines go only if all the new ones are in
+  return json({ file: name, lines: lines.length });
+}
+
+function base64(bytes: Uint8Array) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
 }
 
 // The first 16 characters of the file's SHA-256, as ingest/graph.py makes it on the laptop: the same file in two packages

@@ -44,6 +44,11 @@ def tool(body):
         return booster_view(int(a["flats"]), int(a["floors"]), a.get("submitted") or None, float(a.get("mains_m") or 0))
     if body["tool"] in ("read_prompt", "read_done"):
         return read(body)
+    if body["tool"] == "boq_lines":   # a BOQ added on the site: its lines, never its prices (ingest/boq.py)
+        from base64 import b64decode
+        from ingest.boq import read_boq
+        data = b64decode(body["b64"]) if body.get("b64") else None
+        return {"lines": read_boq(body["name"], data, body.get("sheets"))}
     raise ValueError(f"unknown tool {body['tool']!r}")
 
 

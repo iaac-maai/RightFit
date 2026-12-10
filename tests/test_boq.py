@@ -142,3 +142,10 @@ def test_the_site_asks_each_found_line_once_with_the_packages_readings():
     assert asks["texts"] == ["Pompa 1"] and asks["schema"] is ASKS
     assert asks["system"].endswith("Readings: flow, head, power.")
     assert asks_online(pkg, None)["texts"] == []
+
+
+def test_a_boq_added_on_the_site_reads_from_its_sheets_as_from_the_file():
+    from ingest.boq import read_boq
+    sheets = [["IS06", [["Nr", "Denumire", "UM", "Cant"], [1, "Pompa circulatie Q=11 mc/h H=5 mCA", "buc", 2]]]]
+    (line,) = read_boq("BOQ.xlsx", sheets=sheets)
+    assert (line["file"], line["sheet"], line["row"], line["qty"]) == ("BOQ.xlsx", "IS06", 2, 2)

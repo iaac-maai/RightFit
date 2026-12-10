@@ -276,7 +276,7 @@ async function boq(env: Env, projectId: string, me: MemberRow) {
   return json({
     lines: results,
     register: register(results, graph, Object.fromEntries(answered.results.map((a) => [a.code, a.answer])), links, earlier),
-    graph: stored !== null, earlier,
+    graph: stored !== null, earlier, mayUpload: REVIEWERS.includes(me.role),
   });
 }
 
