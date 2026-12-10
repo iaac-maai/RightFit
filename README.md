@@ -8,8 +8,7 @@ IAAC MaAI01 · Operable Futures · 2026–27
 
 <p align="center">
 <a href="checks/"><img alt="Checks in plain Python, with no AI" src="https://img.shields.io/badge/checks-plain_Python,_no_AI-0E3B2E?style=flat-square&logo=python&logoColor=white"></a>
-<a href="model/"><img alt="Our own models, trained with scikit-learn" src="https://img.shields.io/badge/own_models-scikit--learn-0E3B2E?style=flat-square&logo=scikitlearn&logoColor=white"></a>
-<a href="model/README.md"><img alt="The models on Hugging Face, in a private repository" src="https://img.shields.io/badge/models-Hugging_Face,_private-0E3B2E?style=flat-square&logo=huggingface&logoColor=white"></a>
+<a href="#where-ai-is-used"><img alt="An AI reader reads, a person confirms" src="https://img.shields.io/badge/reading-AI_reader,_a_person_confirms-0E3B2E?style=flat-square"></a>
 <a href="#for-agents"><img alt="The checks as MCP tools for agents" src="https://img.shields.io/badge/agents-MCP_tools-0E3B2E?style=flat-square"></a>
 <a href="web/"><img alt="RightFit online on Cloudflare Workers, with D1 and R2" src="https://img.shields.io/badge/online-Cloudflare_Workers-0E3B2E?style=flat-square&logo=cloudflareworkers&logoColor=white"></a>
 <a href="web/"><img alt="The page in React and TypeScript" src="https://img.shields.io/badge/page-React_%2B_TypeScript-0E3B2E?style=flat-square&logo=react&logoColor=white"></a>
@@ -18,7 +17,7 @@ IAAC MaAI01 · Operable Futures · 2026–27
 
 RightFit checks a material approval form (MAF) for MEP equipment before the consultant signs it. It reads the documents attached to the form and checks them against the law in force, the project's bill of quantities (BOQ), a checklist built from past reviewers' comments and the consultant's own rules. Then it drafts the answer, with the page behind every finding. The reviewer decides and signs.
 
-**[Open RightFit online](https://rightfit.hackathon-team6-cubicasa-app.workers.dev)** · [add a package on the laptop](#running-it) · [the tools for agents](#for-agents) · [the fit check in Revit](#the-fit-check-in-revit) · [how it works: the backend](#how-it-works-the-backend)
+**[Open RightFit online](https://rightfit.hackathon-team6-cubicasa-app.workers.dev)** · [the tools for agents](#for-agents) · [the fit check in Revit](#the-fit-check-in-revit) · [how it works: the backend](#how-it-works-the-backend)
 
 ![RightFit at work: a material approval form and its PDFs come in, a violet line reads the data sheet and marks the product number, the duty point and the BMS module, the findings appear one by one with their page, a red B stamp lands, approved as noted, and a person signs](docs/images/hero.svg)
 
@@ -74,7 +73,7 @@ Violet is AI, green is fixed rules, orange is a person. The same three colours a
 
 ![A walk through RightFit online on the example project: the Overview with its numbers and the forms waiting, the scoreboard, the Packages list with RightFit's draft letter for each, a package's problems beside its page, confirming what the AI read, the answer ready to copy, an air handling unit at its fourth revision, and the rules searched for drinking water](docs/images/tour.gif)
 
-<sub>Recorded on the example project, P01 and P02, the two packages whose readings are in Git. The PDF pages are stand-ins drawn from those readings: the real files stay on our laptops.</sub>
+<sub>Recorded on the example project, P01 and P02, the two packages whose readings are in Git. The PDF pages are stand-ins drawn from those readings: the real files stay out of Git.</sub>
 
 Everything a reviewer does happens in RightFit online, at https://rightfit.hackathon-team6-cubicasa-app.workers.dev. A project opens on four tabs and a Library menu:
 
@@ -83,7 +82,7 @@ Everything a reviewer does happens in RightFit online, at https://rightfit.hacka
 | **Overview** | the numbers that matter (packages read, forms waiting for an answer, BOQ lines, fit checks), the forms waiting for you, the activity, the team, and a scoreboard |
 | **Packages** | every MAF package, filtered by state and discipline, with RightFit's draft letter, a card for the one picked and a timeline of every answer; a package opens on its review in three steps |
 | **Fit check** | the checks Revit sent, the options board, the right fit drawn on the plan, the way in, and the simulators |
-| **BOQ** | every line of the bill of quantities, with where it stands, a search and filters; the prices stay on the laptop |
+| **BOQ** | every line of the bill of quantities, with where it stands, a search and filters; prices are never put online |
 | **Library ▾** | **Rules** (the law's, the reviewers' checklist and the consultant's own), **Product lines** (the knowledge graph), **Booster sizing** and **Handover** (the approved pumps, each with its record, QR code and passport) |
 
 ### Overview and the scoreboard
@@ -158,8 +157,8 @@ flowchart LR
         U["Consultant, reviewers,<br/>contractor, subcontractors"]
         PH["A phone<br/>AR, from a QR code"]
     end
-    subgraph laptop["A laptop"]
-        L["Laptop app<br/>app/review_server.py<br/>reads a new package"]
+    subgraph laptop["A laptop, for development"]
+        L["Laptop app<br/>app/review_server.py<br/>scans with OCR"]
         AI["AI reader<br/>a language model,<br/>through the Claude<br/>command line"]
         M["Our two models<br/>scikit-learn,<br/>page type and family"]
         MCP["MCP server<br/>app/mcp_server.py<br/>7 read-only tools"]
@@ -272,7 +271,7 @@ Everything in `checks/` is plain Python with no AI and no network: the same pack
 ### How our own models work
 
 RightFit has two models of its own, trained from scratch with scikit-learn on real packages (`model/`). They are not neural networks: each is a TF-IDF text representation followed by a logistic regression, which is a single linear layer with a softmax at its end. We chose that on purpose. With the few labelled examples we have (21 form rows for 13 families, for the family model), a deep network would learn them by heart; a linear model trains in seconds on a laptop, and its weights show which words made it choose.
-
+ Neither is used online: since 9 Dec the AI reader reads every page there, and the page classifier is left only as a tool for agents on the laptop.
 ```mermaid
 flowchart LR
     T["The text of one PDF page<br/>(or one form row)"] --> N["normalize<br/>lower case, no diacritics,<br/>single spaces"]
@@ -464,7 +463,7 @@ The terms, privacy policy, data processing agreement, cookie policy and legal no
 - 51 packages of the same project are in RightFit online, in a locked project, with their original files and the BOQ lines.
 - All 28 legal rules in `data/maf/rules.csv` were read in the official text, and each rule's dates pick the law in force on the review date. The other four rules are reviewers' practice and one engineer's input, and each rule shows which it is. Since 17 Nov the rule watch asks the official sources whether the act behind a rule changed (all 28 unchanged on its first run).
 - The fit check finds the right fit in the room, has been tried in Revit 2026 on a test room, and draws the room, the options, the way in and the simulators online; its rules were approved by Luca on 26 Nov.
-- RightFit online has been live since 20 Nov, with Google sign-in, and since 21 Nov the reviewers do the review there and only there; the app on the laptop adds a new package, reads the scans and sends it online, and its review screens point to the same package online.
+- RightFit online has been live since 20 Nov, with Google sign-in, and since 21 Nov the reviewers do the review there and only there. Since 9 Dec a package is also added and read there, so a reviewer needs nothing but a browser; the laptop app is kept for development and for scanned pages that need OCR.
 - Since 21 Nov our two scored models are in a private repository on Hugging Face, with a card for the whole project. Neither is used online; the page classifier stays only as a tool for agents on the laptop, and the family classifier, beaten by the family's words, is to be marked retired.
 - Check G, the GWP table, the handover record and the pump passport are in as proposed: Luca still decides whether a B answer counts as approved for the handover, the four questions in `docs/sustainability_values.md`, and each row of the GWP table, which counts only once he has confirmed it.
 - Since 9 Dec a package can be read online, Find what's missing looks for the papers a package leaves out, and the MAF checks run in TypeScript in the site's Worker, checked against the Python on every push. Five new checks (control panel, K1, K2, O1, O2) came from Luca's reading of what the chatbots found; with them P01 goes from 13 flags to 8, still B. Their new readings stay unclear until a person confirms them.
@@ -476,21 +475,21 @@ The terms, privacy policy, data processing agreement, cookie policy and legal no
 
 The project started as a kitchen hood selector. On 5 Nov 2026 the team moved it to MAF review, and the hood version stays in the Git history.
 
-## Running it
+## For developers: running it on a laptop
 
-Tested with Python 3.14 on macOS.
+A reviewer needs none of this: adding a package, reading it, the review and the answer all happen in [RightFit online](https://rightfit.hackathon-team6-cubicasa-app.workers.dev). This section is for working on the code. Tested with Python 3.14 on macOS.
 
 ```
 pip install -r requirements.txt
 brew install tesseract           # OCR for scanned pages when a pump package is added (macOS)
 pytest
-python app/review_server.py      # the laptop app, where a new package is added and read: http://127.0.0.1:8520
+python app/review_server.py      # the laptop app, for development and OCR of scans: http://127.0.0.1:8520
 python3 web/scripts/import_project.py --project-id <the project online> --remote   # puts it online
 python app/mcp_server.py         # the checks as MCP tools; an agent starts it from .mcp.json
 python -m ingest.rule_watch      # has the act behind each legal rule changed since it was read?
 ```
 
-Reviewing happens in RightFit online. The laptop app adds a new package to a project, reads it with the AI and the standby test, and `web/scripts/import_project.py` puts it online; an import never overwrites what was confirmed or decided online, and the app's review screens open the same package online. The app works on one project at a time, picked in the left rail. Each project is a folder in `data/projects/` (not in Git): its packages, their original files and its BOQs. To share projects, point the app at a shared folder, for example on Google Drive: `python app/review_server.py --projects "<the shared folder>"`. With no project, the app shows P01 and P02 from `data/maf/extracted/`, which is in Git; their original PDFs and forms stay on our laptops in `data/raw/`. Each person starts it with their own name, `python app/review_server.py --reviewer "Jeff"`, which is kept next to every confirmation and decision (Luca when no name is given). The app answers only its own page, so another site open in the same browser can neither read the packages nor confirm or decide anything.
+The laptop app can still add a package to a project, read it with the AI (including scans, with OCR) and the standby test, and `web/scripts/import_project.py` puts it online; an import never overwrites what was confirmed or decided online, and the app's review screens open the same package online. The app works on one project at a time, picked in the left rail. Each project is a folder in `data/projects/` (not in Git): its packages, their original files and its BOQs. To share projects, point the app at a shared folder, for example on Google Drive: `python app/review_server.py --projects "<the shared folder>"`. With no project, the app shows P01 and P02 from `data/maf/extracted/`, which is in Git; their original PDFs and forms stay on our laptops in `data/raw/`. Each person starts it with their own name, `python app/review_server.py --reviewer "Jeff"`, which is kept next to every confirmation and decision (Luca when no name is given). The app answers only its own page, so another site open in the same browser can neither read the packages nor confirm or decide anything.
 
 The AI parts on the laptop (reading a package, a rule typed in words, what a BOQ line asks) use the Claude command line (`claude`) installed and signed in there. Online, a consultant's rule is written by hand for now.
 
@@ -520,7 +519,7 @@ flowchart LR
 
 | Folder | What is in it |
 |---|---|
-| [`app/`](app/) | the laptop app that adds and reads new packages, the review code RightFit online runs as well (`review_core.py`, `engine.py`, `booster.py`), and the checks as tools for AI agents |
+| [`app/`](app/) | the laptop app, for development and scans, the review code RightFit online runs as well (`review_core.py`, `engine.py`, `booster.py`), and the checks as tools for AI agents |
 | [`web/`](web/) | RightFit online: the project space where the consultant, the contractor and the subcontractors meet, with Google sign-in, roles, invitations, the project's review and rules, edited by the reviewers, Management and the legal documents |
 | [`checks/`](checks/) | every check, in plain Python with no AI |
 | [`ingest/`](ingest/) | reading the forms, the BOQs, the official sources of the rules and the revisions, and the product lines of the knowledge graph |
