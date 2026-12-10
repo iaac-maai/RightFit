@@ -665,8 +665,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 10 and 21 (printed per fan and per opening; not mapped to supply or extract yet); Luca on 2026-11-27: confirmed not stated, to be found by extrapolation"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 10 and 21 (printed per fan and per opening; not mapped to supply or extract yet); Luca on 2026-11-27: confirmed not stated, to be found by extrapolation",
+          "verified_on": "2026-11-27"
         },
         "voltage": {
           "value": "3 x 400 V, 50 Hz",
@@ -861,8 +862,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in page 1 (range table) and both DX reports; Luca on 2026-11-27: confirmed not stated, the tool could look up the refrigerant's GWP when the documents do not give it, or use a database"
+          "checked_by": "Luca",
+          "note": "not found; looked in page 1 (range table) and both DX reports; Luca on 2026-11-27: confirmed not stated, the tool could look up the refrigerant's GWP when the documents do not give it, or use a database",
+          "verified_on": "2026-11-27"
         },
         "seer": {
           "value": 8.0,
@@ -1002,8 +1004,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in page 1; Luca on 2026-11-27: confirmed not stated, such kits usually come with the wiring they need"
+          "checked_by": "Luca",
+          "note": "not found; looked in page 1; Luca on 2026-11-27: confirmed not stated, such kits usually come with the wiring they need",
+          "verified_on": "2026-11-27"
         },
         "voltage": {
           "value": "1~ 220-240 V, 50/60 Hz",

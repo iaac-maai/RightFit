@@ -183,7 +183,7 @@ def review(pkg, location="RO", review_date=None, delivery_date=None, dismissed=N
                    "would_pass": sum(r["would_be"] == "pass" and r["result"] != "pass" and not r.get("dismissed")
                                      for r in results),
                    "dismissed": sum(bool(r.get("dismissed")) for r in results),
-                   "to_confirm": sum(x["status"] != "verified" for x in readings), "readings": len(readings),
+                   "to_confirm": sum(not confirmed(x) for x in readings), "readings": len(readings),
                    "ai_to_decide": sum(f["status"] == "suggested" for f in ai)},
         "items": [{"id": i["id"], "name": i["name"], "brand": i["brand"], "model": i["model"],
                    "values": [{"key": k, "what": value_name(k), **x} for k, x in i["values"].items()]}
@@ -199,12 +199,18 @@ def review(pkg, location="RO", review_date=None, delivery_date=None, dismissed=N
     }
 
 
+def confirmed(entry):
+    """A person confirmed the reading: as read, or that the documents do not state it (unclear, with checked_by)."""
+    return entry["status"] == "verified" or bool(entry.get("checked_by"))
+
+
 def set_verified(entry, verified, reviewer):
     """Mark a value, document or match as confirmed by the reviewer, or put it back to what the AI left."""
-    if verified == (entry["status"] == "verified"):
+    if verified == confirmed(entry):
         return
     has_value = entry.get("value") not in (None, "") if "value" in entry else True
-    entry["status"] = "verified" if verified else ("extracted" if has_value else "unclear")
+    # a value confirmed as not stated stays unclear (AGENTS.md rule 3), with who confirmed it
+    entry["status"] = "verified" if verified and has_value else ("extracted" if has_value else "unclear")
     entry["checked_by"] = reviewer if verified else None
     entry["verified_on"] = date.today().isoformat() if verified else None
     entry.pop("confirmed_in", None)

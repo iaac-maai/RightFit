@@ -41,6 +41,20 @@ def test_a_tick_confirms_one_reading_under_the_reviewers_name():
     assert out["view"]["counts"]["to_confirm"] == before - 1
 
 
+def test_a_value_confirmed_as_not_stated_stays_unclear_and_is_not_to_confirm():
+    # P01 holds 18 values Luca confirmed as not stated: unclear, with checked_by
+    assert ask()["view"]["counts"]["to_confirm"] == 0
+    pkg = copy.deepcopy(P01)
+    item, key = next((i, k) for i in pkg["items"] for k, v in i["values"].items() if v["value"] in (None, ""))
+    item["values"][key].update(checked_by=None, verified_on=None)
+    assert ask(pkg=pkg)["view"]["counts"]["to_confirm"] == 1
+    out = ask({"op": "confirm", "targets": [{"kind": "value", "item": item["id"], "key": key, "verified": True}]}, pkg=pkg)
+    entry = next(i for i in out["pkg"]["items"] if i["id"] == item["id"])["values"][key]
+    assert (entry["status"], entry["checked_by"], out["view"]["counts"]["to_confirm"]) == ("unclear", "Ana Test", 0)
+    off = ask({"op": "confirm", "targets": [{"kind": "value", "item": item["id"], "key": key, "verified": False}]}, pkg=out["pkg"])
+    assert off["view"]["counts"]["to_confirm"] == 1
+
+
 def test_a_reading_confirmed_from_another_package_keeps_where_and_loses_it_when_unticked():
     pkg = copy.deepcopy(P01)
     doc = pkg["documents"][0]

@@ -383,7 +383,7 @@ function Finding({ v, row, first }: { v: PackageReview; row: Row; first: boolean
         {r.evidence.map((e) => (
           <div key={`${e.item}|${e.key}`} className="f"><span className="lab">{e.what}</span><Typed value={e.value} unit={e.unit} ok={e.status === "verified"} />
             <PageLink file={e.source} page={e.page} quotes={quotesOf(r.evidence)} />
-            <Tick target={{ kind: "value", item: e.item, key: e.key }} ok={e.status === "verified"} by={e.checked_by} label={`${e.what} is correct`} /></div>
+            <Tick target={{ kind: "value", item: e.item, key: e.key }} ok={e.status === "verified" || !!e.checked_by} by={e.checked_by} label={`${e.what} is correct`} /></div>
         ))}
         {sources.map((s) => {
           const m = /^(.*), p\. (\S+)$/.exec(s);
@@ -477,10 +477,10 @@ function Readings({ v, projectId, code }: { v: PackageReview; projectId: string;
   const { docs, form, missing } = readingPages(v);
   const valueLine = (x: Reading) => (
     <div key={`${x.item}|${x.key}`} className="v">
-      <Tick target={{ kind: "value", item: x.item, key: x.key }} ok={x.status === "verified"} by={x.checked_by} label={`${x.what} is correct`} />
+      <Tick target={{ kind: "value", item: x.item, key: x.key }} ok={x.status === "verified" || !!x.checked_by} by={x.checked_by} label={`${x.what} is correct`} />
       <span>{x.what}<small>{x.product}</small></span>
       <span><Typed value={x.value} unit={x.unit} ok={x.status === "verified"} />
-        {x.status === "verified" && <span className="by">{x.checked_by || "reviewer"}{x.verified_on ? `, ${day(x.verified_on)}` : ""}</span>}
+        {(x.status === "verified" || x.checked_by) && <span className="by">{x.checked_by || "reviewer"}{x.verified_on ? `, ${day(x.verified_on)}` : ""}</span>}
         {x.status === "verified" && x.confirmed_in && <span className="by">first in {x.confirmed_in}</span>}</span>
     </div>
   );

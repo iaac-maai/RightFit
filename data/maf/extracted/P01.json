@@ -632,8 +632,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-10 (a panel wiring diagram is shown on pages 5 and 10, not stated as supplied; the form lists no panel); Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-10 (a panel wiring diagram is shown on pages 5 and 10, not stated as supplied; the form lists no panel); Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration",
+          "verified_on": "2026-11-27"
         },
         "bms_protocol": {
           "value": null,
@@ -642,8 +643,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-10; Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-10; Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration",
+          "verified_on": "2026-11-27"
         },
         "bms_included": {
           "value": null,
@@ -652,8 +654,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-10; Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-10; Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration",
+          "verified_on": "2026-11-27"
         },
         "motor_efficiency_class": {
           "value": null,
@@ -662,8 +665,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 2 and 6 (motor efficiency 86.6 % given, no IE class); Luca on 2026-11-27: confirmed not stated, the motor efficiency class is probably not relevant for drainage, stormwater and fire pumps; still to be checked"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 2 and 6 (motor efficiency 86.6 % given, no IE class); Luca on 2026-11-27: confirmed not stated, the motor efficiency class is probably not relevant for drainage, stormwater and fire pumps; still to be checked",
+          "verified_on": "2026-11-27"
         }
       }
     },
@@ -781,8 +785,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-6; Luca on 2026-11-27: confirmed not stated, the starting method is not stated"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-6; Luca on 2026-11-27: confirmed not stated, the starting method is not stated",
+          "verified_on": "2026-11-27"
         },
         "max_pressure": {
           "value": null,
@@ -791,8 +796,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-6 (maximum installation depth 7 m given); Luca on 2026-11-27: confirmed not stated, normal for a submersible pump: a check valve follows each pump, so the pump body sees at most the water column of the sump"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-6 (maximum installation depth 7 m given); Luca on 2026-11-27: confirmed not stated, normal for a submersible pump: a check valve follows each pump, so the pump body sees at most the water column of the sump",
+          "verified_on": "2026-11-27"
         },
         "liquid_temp_range": {
           "value": "0 .. 55",
@@ -812,8 +818,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-6 (built-in motor protection: none; thermal protection: external, page 4); Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-6 (built-in motor protection: none; thermal protection: external, page 4); Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration",
+          "verified_on": "2026-11-27"
         },
         "float_switch": {
           "value": null,
@@ -822,8 +829,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-6 (no float or level switch mentioned); Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-6 (no float or level switch mentioned); Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration",
+          "verified_on": "2026-11-27"
         },
         "bms_protocol": {
           "value": null,
@@ -832,8 +840,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-6; Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-6; Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration",
+          "verified_on": "2026-11-27"
         },
         "bms_included": {
           "value": null,
@@ -842,8 +851,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-6; Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-6; Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration",
+          "verified_on": "2026-11-27"
         },
         "motor_efficiency_class": {
           "value": null,
@@ -852,8 +862,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-6; Luca on 2026-11-27: confirmed not stated, the motor efficiency class is probably not relevant for drainage, stormwater and fire pumps; still to be checked"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-6; Luca on 2026-11-27: confirmed not stated, the motor efficiency class is probably not relevant for drainage, stormwater and fire pumps; still to be checked",
+          "verified_on": "2026-11-27"
         }
       }
     },
@@ -971,8 +982,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-7; Luca on 2026-11-27: confirmed not stated, the starting method is not stated"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-7; Luca on 2026-11-27: confirmed not stated, the starting method is not stated",
+          "verified_on": "2026-11-27"
         },
         "max_pressure": {
           "value": null,
@@ -981,8 +993,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-7 (maximum installation depth 7 m given); Luca on 2026-11-27: confirmed not stated, normal for a submersible pump: a check valve follows each pump, so the pump body sees at most the water column of the sump"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-7 (maximum installation depth 7 m given); Luca on 2026-11-27: confirmed not stated, normal for a submersible pump: a check valve follows each pump, so the pump body sees at most the water column of the sump",
+          "verified_on": "2026-11-27"
         },
         "liquid_temp_range": {
           "value": "0 .. 55",
@@ -1002,8 +1015,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-7 (built-in motor protection: none; thermal protection: external, page 4); Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-7 (built-in motor protection: none; thermal protection: external, page 4); Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration",
+          "verified_on": "2026-11-27"
         },
         "float_switch": {
           "value": null,
@@ -1012,8 +1026,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-7 (no float or level switch mentioned); Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-7 (no float or level switch mentioned); Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration",
+          "verified_on": "2026-11-27"
         },
         "bms_protocol": {
           "value": null,
@@ -1022,8 +1037,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-7; Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-7; Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration",
+          "verified_on": "2026-11-27"
         },
         "bms_included": {
           "value": null,
@@ -1032,8 +1048,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-7; Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-7; Luca on 2026-11-27: confirmed not stated, the pump itself has no controller; a separate control panel carries the controller and the BMS integration",
+          "verified_on": "2026-11-27"
         },
         "motor_efficiency_class": {
           "value": null,
@@ -1042,8 +1059,9 @@
           "page": null,
           "quote": null,
           "status": "unclear",
-          "checked_by": null,
-          "note": "not found; looked in pages 1-7; Luca on 2026-11-27: confirmed not stated, the motor efficiency class is probably not relevant for drainage, stormwater and fire pumps; still to be checked"
+          "checked_by": "Luca",
+          "note": "not found; looked in pages 1-7; Luca on 2026-11-27: confirmed not stated, the motor efficiency class is probably not relevant for drainage, stormwater and fire pumps; still to be checked",
+          "verified_on": "2026-11-27"
         }
       }
     }

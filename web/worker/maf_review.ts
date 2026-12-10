@@ -158,7 +158,7 @@ export function review(pkg: O, location: string, reviewDate: string | null, deli
       passed: results.filter((r) => r.result === "pass" && !truthy(get(r, "dismissed"))).length,
       would_pass: results.filter((r) => r.would_be === "pass" && r.result !== "pass" && !truthy(get(r, "dismissed"))).length,
       dismissed: results.filter((r) => truthy(get(r, "dismissed"))).length,
-      to_confirm: readings.filter((x: O) => x.status !== "verified").length, readings: readings.length,
+      to_confirm: readings.filter((x: O) => !confirmed(x)).length, readings: readings.length,
       ai_to_decide: ai.filter((f) => f.status === "suggested").length,
     },
     items: [...items.values()].map((i) => ({
@@ -182,10 +182,14 @@ export function review(pkg: O, location: string, reviewDate: string | null, deli
 
 // ---------------------------------------------------------------- a person's changes
 
+// A person confirmed the reading: as read, or that the documents do not state it (unclear, with checked_by)
+const confirmed = (entry: O) => entry.status === "verified" || truthy(get(entry, "checked_by"));
+
 function setVerified(entry: O, verified: boolean, reviewer: string) {
-  if (verified === (entry.status === "verified")) return;
+  if (verified === confirmed(entry)) return;
   const hasValue = has(entry, "value") ? ![null, ""].includes(entry.value) : true;
-  entry.status = verified ? "verified" : hasValue ? "extracted" : "unclear";
+  // a value confirmed as not stated stays unclear (AGENTS.md rule 3), with who confirmed it
+  entry.status = verified && hasValue ? "verified" : hasValue ? "extracted" : "unclear";
   entry.checked_by = verified ? reviewer : null;
   entry.verified_on = verified ? today() : null;
   delete entry.confirmed_in;
