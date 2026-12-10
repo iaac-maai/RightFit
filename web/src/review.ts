@@ -128,3 +128,7 @@ export function matches(find: string, ...text: (string | undefined | null)[]) {
   const all = plainText(text.filter(Boolean).join(" "));
   return plainText(find).split(/\s+/).filter(Boolean).every((w) => all.includes(w));
 }
+
+// The status box ticked on the filled form: the answer a reviewer recorded, otherwise RightFit's draft, said to be one
+export const formStatus = (v: PackageReview, recorded: { answer: "A" | "B" | "C" } | null) =>
+  recorded ? { letter: recorded.answer, draft: false } : { letter: v.status.letter, draft: true };

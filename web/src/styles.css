@@ -1080,3 +1080,22 @@ main { min-width: 0; }
 .sh-what { font: 700 9.5px system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; fill: #66736c; }
 .sh-sankey svg { width: 100%; height: auto; display: block; padding: 8px 14px 14px; box-sizing: border-box; }
 .photo-pick { display: flex; gap: 12px; align-items: center; } .photo-pick .mono { width: 56px; height: 56px; font-size: 18px; }
+
+/* The MAF form filled in with the answer (Review.tsx, FormSheet): hidden on screen, the only thing printed */
+.maf-print { display: none; }
+@media print {
+  body:has(> .maf-print) > :not(.maf-print) { display: none !important; }
+  body > .maf-print { display: block; color: #000; background: #fff; font: 11pt/1.4 system-ui, sans-serif; }
+  .maf-print h1 { font-size: 16pt; margin: 0 0 4mm; }
+  .maf-print h2 { font-size: 11pt; margin: 6mm 0 2mm; text-transform: uppercase; letter-spacing: .04em; }
+  .maf-print table { width: 100%; border-collapse: collapse; }
+  .maf-print th, .maf-print td { border: 1px solid #000; padding: 2mm 3mm; text-align: left; vertical-align: top; }
+  .maf-print th { width: 1%; white-space: nowrap; font-weight: 600; }
+  .maf-print ol, .maf-print ul { margin: 0; padding-left: 6mm; }
+  .maf-print li { margin-bottom: 1.5mm; break-inside: avoid; overflow-wrap: anywhere; }
+  .maf-boxes { display: flex; gap: 8mm; border: 1px solid #000; padding: 3mm; }
+  .maf-boxes .on { font-weight: 700; }
+  .maf-sign { margin-top: 10mm; break-inside: avoid; }
+  .maf-sign td { height: 14mm; }
+  .maf-fine { font-size: 8pt; margin-top: 4mm; }
+}

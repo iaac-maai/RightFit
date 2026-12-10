@@ -1,7 +1,7 @@
 // Tests for how a package's review is arranged on the page. Run with `npm test`.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { csv, groups, matches, notAProblem, passed, placeOf, readingPages, why } from "./review.ts";
+import { csv, formStatus, groups, matches, notAProblem, passed, placeOf, readingPages, why } from "./review.ts";
 import type { CheckResult, PackageReview } from "./types.ts";
 
 // A made-up package: one pump, one data sheet, a problem, a question, a finding marked not a problem, a pass
@@ -67,4 +67,9 @@ test("a search finds a row by every word typed, in any order, without accents", 
   assert.ok(matches("nominala", "Presiune nominală"));
   assert.ok(!matches("pump 25", "Pumps: the pressure is at least 16 bar"));
   assert.ok(matches("ecodesign", undefined, "Regulation 547/2012 (ecodesign)"));
+});
+
+test("the filled form ticks the answer a reviewer recorded, otherwise RightFit's draft, marked as a draft", () => {
+  assert.deepEqual(formStatus(view, null), { letter: "B", draft: true });
+  assert.deepEqual(formStatus(view, { answer: "C" }), { letter: "C", draft: false });
 });

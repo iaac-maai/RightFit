@@ -9,7 +9,7 @@ import { api, go, post } from "../api";
 import { day, plural } from "../format";
 import {
   RULE_STATUS, STATUS_RULE, confirmedValues, groups, notAProblem, passed, placeOf, plainReason, quotesOf, readingPages, shown, why, type Place,
-  type Quote, type Row,
+  formStatus, type Quote, type Row,
 } from "../review";
 import type { AiFinding, CheckResult, FormAnswer, Match, PackageData, PackageExtra, PackageFile, PackageReview, Reading, ReviewDoc } from "../types";
 import type { Offer } from "../../worker/reuse";
@@ -76,6 +76,7 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const [adding, setAdding] = useState(false);
+  const [recorded, setRecorded] = useState<FormAnswer | null | undefined>(undefined); // undefined: as loaded
   if (error) return <p className="err" role="alert">{error}</p>;
   if (!data) return <span className="spinner" aria-label="Loading" />;
   const { package: p, files, mayEdit } = data;
@@ -170,7 +171,7 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
             </span>
           </div>
         </div>
-        <Answered projectId={projectId} code={code} answer={data.answer ?? null} may={Boolean(data.mayAnswer)} />
+        <Answered projectId={projectId} code={code} answer={data.answer ?? null} may={Boolean(data.mayAnswer)} onChange={setRecorded} />
         {data.mayFind && (
           <p>
             <button type="button" className="btn" disabled={busy} onClick={() => {
@@ -210,7 +211,7 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
         <div className="review-list">
           {step === "problems" && <Problems v={v} />}
           {step === "readings" && <Readings v={v} projectId={projectId} code={code} />}
-          {step === "answer" && <Answer v={v} projectId={projectId} code={code} />}
+          {step === "answer" && <Answer v={v} projectId={projectId} code={code} recorded={recorded === undefined ? data.answer ?? null : recorded} />}
         </div>
         {open && <Document v={v} step={step} place={open} url={url} extra={data.extra ?? null} onPlace={setPlace}
           image={(no, page) => `/api/projects/${projectId}/pages/${code}/${no}/${page}.png`} />}
@@ -225,7 +226,7 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
 // The answer the form got, recorded by a reviewer once it is signed (MAF-36c): the BOQ register shows it on the lines
 // the form covers. RightFit's draft letter above stays as it is.
 const ANSWERS: [FormAnswer["answer"], string][] = [["A", "Approved"], ["B", "Approved with comments"], ["C", "Revise and resubmit"]];
-function Answered({ projectId, code, answer, may }: { projectId: string; code: string; answer: FormAnswer | null; may: boolean }) {
+function Answered({ projectId, code, answer, may, onChange }: { projectId: string; code: string; answer: FormAnswer | null; may: boolean; onChange: (a: FormAnswer | null) => void }) {
   const [now, setNow] = useState(answer);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -233,7 +234,9 @@ function Answered({ projectId, code, answer, may }: { projectId: string; code: s
     setBusy(true);
     setProblem("");
     try {
-      setNow((await post<{ answer: FormAnswer | null }>(`/api/projects/${projectId}/packages/${code}/answer`, { answer: value })).answer);
+      const { answer: saved } = await post<{ answer: FormAnswer | null }>(`/api/projects/${projectId}/packages/${code}/answer`, { answer: value });
+      setNow(saved);
+      onChange(saved);
     } catch (err) {
       setProblem((err as Error).message);
     } finally {
@@ -553,7 +556,7 @@ function Reuse({ v, projectId, code }: { v: PackageReview; projectId: string; co
 }
 
 // ------------------------------------------------------------------ step 3, the draft answer and what was checked
-function Answer({ v, projectId, code }: { v: PackageReview; projectId: string; code: string }) {
+function Answer({ v, projectId, code, recorded }: { v: PackageReview; projectId: string; code: string; recorded: FormAnswer | null }) {
   const [copied, setCopied] = useState("");
   const c = v.counts;
   const used = new Map(v.results.flatMap((r) => r.rules).map((u) => [u.id, u.status]));
@@ -572,11 +575,14 @@ function Answer({ v, projectId, code }: { v: PackageReview; projectId: string; c
         {v.answer.lines.length ? <ol>{v.answer.lines.map((line, i) => <li key={i}><Linked text={line} /></li>)}</ol> : <p className="empty">No comments.</p>}
         <p className="sign">Drafted by RightFit from the checks and the reviewer's decisions. A person checks it and signs it; the tool certifies nothing.</p>
         <div className="btns">
+          <button type="button" className="btn p" onClick={() => printForm(code)}>Download the form as PDF</button>
           <button type="button" className="btn" onClick={() => save(`${code}_answer.txt`, v.answer.text, "text/plain")}>Download the draft</button>
           <button type="button" className="btn" onClick={() => save(`${code}_confirmed_values.csv`, confirmedValues(v), "text/csv")}>The confirmed values</button>
           <button type="button" className="btn" onClick={() => save(`${code}_not_a_problem.csv`, notAProblem(v), "text/csv")}>What was marked not a problem</button>
         </div>
+        <p className="fine">The PDF is the form filled in with {recorded ? "the answer recorded above" : "RightFit's draft status, marked as a draft until a reviewer records the answer"} and these comments; in the print window choose Save as PDF.</p>
       </article>
+      {createPortal(<FormSheet v={v} code={code} recorded={recorded} />, document.body)}
       <section className="sheet checked" aria-label="What RightFit checked">
         <div className="sheet-head"><span className="lab">What RightFit checked</span></div>
         <div className="checked-body">
@@ -628,6 +634,44 @@ function Since({ extra }: { extra: PackageExtra | null }) {
       <ul>{r.attachments.map((a, i) => <li key={i}>{line(a)}</li>)}</ul>
     </details>
   );
+}
+
+// The form filled in with the answer, for the reviewer to sign and send. It sits under <body>, hidden on screen;
+// printing shows only it (styles.css), and the browser's Save as PDF makes the file.
+function FormSheet({ v, code, recorded }: { v: PackageReview; code: string; recorded: FormAnswer | null }) {
+  const s = formStatus(v, recorded);
+  return (
+    <article className="maf-print" aria-hidden="true">
+      <header>
+        <h1>Material approval form: answer</h1>
+        <table>
+          <tbody>
+            <tr><th>Form</th><td>MAF {v.form.form_no}</td><th>Revision</th><td>{v.form.revision}</td></tr>
+            <tr><th>Package</th><td>{code}</td><th>Review date</th><td>{day(recorded?.answeredAt ?? v.review)}</td></tr>
+          </tbody>
+        </table>
+      </header>
+      <h2>Products</h2>
+      <ul>{v.items.map((i) => <li key={i.id}>{i.name}{i.model ? `, ${i.model}` : ""}</li>)}</ul>
+      <h2>Status{s.draft ? " (draft, not recorded by a reviewer yet)" : ""}</h2>
+      <div className="maf-boxes">
+        {ANSWERS.map(([a, label]) => <span key={a} className={a === s.letter ? "on" : ""}><b>{a === s.letter ? "☒" : "☐"}</b> {a}, {label}</span>)}
+      </div>
+      <h2>Comments</h2>
+      {v.answer.lines.length ? <ol>{v.answer.lines.map((line, i) => <li key={i}>{line}</li>)}</ol> : <p>No comments.</p>}
+      <table className="maf-sign">
+        <tbody><tr><th>Reviewer</th><td>{recorded?.answeredBy ?? ""}</td><th>Date</th><td>{recorded ? day(recorded.answeredAt) : ""}</td><th>Signature</th><td /></tr></tbody>
+      </table>
+      <p className="maf-fine">Drafted by RightFit from the checks and the reviewer's decisions. A person checks it and signs it; the tool certifies nothing.</p>
+    </article>
+  );
+}
+// The file name the browser offers for Save as PDF comes from the page title
+function printForm(code: string) {
+  const title = document.title;
+  document.title = `${code}_answer`;
+  window.print();
+  document.title = title;
 }
 
 // A file the browser saves, made here from the review on the page
