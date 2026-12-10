@@ -2,8 +2,8 @@
 // next to the packages imported from the laptop, and the package waits there until RightFit's reader has read it.
 // The reviewers and the contractor add packages; an import from the laptop leaves a package added here as it is.
 import { json, logged, now, readBody, type Env, type MemberRow, type User } from "./data";
-import { access } from "./project_data";
-import { mayAddPackage } from "./roles";
+import { access, keys } from "./project_data";
+import { REVIEWERS, mayAddPackage } from "./roles";
 
 const MAX = 60 * 1024 * 1024; // the largest file, as on the laptop
 const TYPES: Record<string, string> = {
@@ -15,12 +15,44 @@ const TYPES: Record<string, string> = {
 export async function uploadRoute(request: Request, env: Env, user: User, path: string, method: string): Promise<Response | null> {
   const add = path.match(/^\/api\/projects\/([\w-]+)\/packages\/new$/);
   const put = path.match(/^\/api\/projects\/([\w-]+)\/packages\/(P\d+)\/upload\/([^/]+)$/);
-  if (!(add && method === "POST") && !(put && method === "PUT")) return null;
-  const projectId = (add ?? put)![1];
+  const del = path.match(/^\/api\/projects\/([\w-]+)\/packages\/(P\d+)$/);
+  if (!(add && method === "POST") && !(put && method === "PUT") && !(del && method === "DELETE")) return null;
+  const projectId = (add ?? put ?? del)![1];
   const me = await access(request, env, projectId, user);
   if (me instanceof Response) return me;
   if (!mayAddPackage(me.role)) return json({ error: "The reviewers and the contractor add packages." }, 403);
+  if (del) return deletePackage(env, projectId, del[2], me, user);
   return add ? newPackage(request, env, projectId, me, user) : putFile(request, env, projectId, put![2], put![3]);
+}
+
+// DELETE /api/projects/:id/packages/:code: a package added on the site, while no answer is recorded on it, goes
+// with its files, its reading and its review; the log keeps who deleted it. A package from the laptop stays, and the
+// contractor deletes only their own.
+async function deletePackage(env: Env, projectId: string, code: string, me: MemberRow, user: User) {
+  const row = await env.DB.prepare(
+    `SELECT p.uploaded_by AS byWhom, p.form_no AS formNo, a.answer FROM package p
+       LEFT JOIN form_answer a ON a.project_id = p.project_id AND a.code = p.code WHERE p.project_id = ? AND p.code = ?`,
+  ).bind(projectId, code).first<{ byWhom: string | null; formNo: string; answer: string | null }>();
+  if (!row) return json({ error: "No such package." }, 404);
+  if (!row.byWhom) return json({ error: "This package came from the laptop: it stays." }, 403);
+  if (!REVIEWERS.includes(me.role) && row.byWhom !== user.id) return json({ error: "The contractor deletes only the packages they added." }, 403);
+  if (row.answer) return json({ error: "This package has its answer: it stays, as the record of what was answered." }, 409);
+  const prefix = `projects/${projectId}/packages/${code}/`;
+  for (let more = true, cursor: string | undefined; more;) {
+    const page = await env.BUCKET.list({ prefix, cursor });
+    if (page.objects.length) await env.BUCKET.delete(page.objects.map((o) => o.key));
+    more = page.truncated;
+    cursor = page.truncated ? page.cursor : undefined;
+  }
+  const k = keys(projectId, code);
+  await env.BUCKET.delete([k.state, k.view, k.extra]);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM package_file WHERE project_id = ? AND code = ?").bind(projectId, code),
+    env.DB.prepare("DELETE FROM passport_entry WHERE project_id = ? AND code = ?").bind(projectId, code),
+    env.DB.prepare("DELETE FROM package WHERE project_id = ? AND code = ?").bind(projectId, code),
+    logged(env, user.id, "package.deleted", projectId, { code, form: row.formNo }),
+  ]);
+  return json({ deleted: code });
 }
 
 // POST /api/projects/:id/packages/new {form}: a new package, numbered after the project's others (P52, P53 ...)

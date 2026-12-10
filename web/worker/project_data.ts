@@ -109,7 +109,7 @@ async function onePackage(env: Env, projectId: string, code: string, me: MemberR
   if (!seesForms(me)) return json({ error: "No such package." }, 404);
   const row = await env.DB.prepare(
     `SELECT code, form_no AS formNo, revision, discipline, items, files, pages, letter, label, problems, questions,
-            to_confirm AS toConfirm, readings, reviewed_at AS reviewedAt, uploaded_at AS uploadedAt
+            to_confirm AS toConfirm, readings, reviewed_at AS reviewedAt, uploaded_at AS uploadedAt, uploaded_by AS uploadedBy
        FROM package WHERE project_id = ? AND code = ?`,
   ).bind(projectId, code).first<{ items: string }>();
   if (!row) return json({ error: "No such package." }, 404);
@@ -129,6 +129,8 @@ async function onePackage(env: Env, projectId: string, code: string, me: MemberR
   const names = (files as { name: string }[]).map((f) => f.name);
   const mayRead = mayAdd && Boolean(env.ANTHROPIC_API_KEY) && names.some((n) => /\.xls$/i.test(n)) && names.some((n) => /\.pdf$/i.test(n));
   return json({ package: { ...row, items: JSON.parse(row.items || "[]") }, files, review, mayEdit, extra, mayAdd, mayRead, mayFind: mayEdit && Boolean(env.ANTHROPIC_API_KEY), answer,
+    mayDelete: mayAddPackage(me.role) && Boolean((row as { uploadedAt?: string | null }).uploadedAt) && !answer
+      && (REVIEWERS.includes(me.role) || (row as { uploadedBy?: string | null }).uploadedBy === me.user_id),
     mayAnswer: mayChangeReview(me.role) });
 }
 

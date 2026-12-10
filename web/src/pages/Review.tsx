@@ -5,7 +5,7 @@
 import { AskedOffered, IdCards } from "./Sheets";
 import { createContext, useContext, useEffect, useId, useState, type MouseEvent, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
-import { api, go, post } from "../api";
+import { api, go, navigate, post } from "../api";
 import { day, plural } from "../format";
 import {
   RULE_STATUS, STATUS_RULE, confirmedValues, groups, notAProblem, passed, placeOf, plainReason, quotesOf, readingPages, shown, why, type Place,
@@ -80,6 +80,16 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
   const { package: p, files, mayEdit } = data;
   const v = edited ?? data.review;
   const back = <a className="back" href={`/p/${projectId}/packages`} onClick={go(`/p/${projectId}/packages`)}>All packages</a>;
+  const remove = data.mayDelete && (
+    <p>
+      <button type="button" className="btn" disabled={busy} onClick={() => {
+        if (!window.confirm(`Delete ${code} with its files and its reading? This cannot be undone.`)) return;
+        setBusy(true);
+        api(`/api/projects/${projectId}/packages/${code}`, { method: "DELETE" }).then(() => navigate(`/p/${projectId}/packages`),
+          (e: Error) => { setProblem(e.message); setBusy(false); });
+      }}>Delete package</button>
+    </p>
+  );
   if (!v || !v.results) {
     return (
       <>
@@ -102,6 +112,7 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
         {data.mayAdd && <p><button type="button" className="btn" disabled={busy} onClick={() => setAdding(true)}>Add more files</button></p>}
         <AddPackage projectId={projectId} code={code} open={adding} onClose={() => setAdding(false)}
           onDone={() => { setAdding(false); window.location.reload(); }} />
+        {remove}
         <Files projectId={projectId} code={code} files={files} docs={[]} />
       </>
     );
@@ -214,6 +225,8 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
       </div>
 
       <Files projectId={projectId} code={code} files={files} docs={v.documents} />
+      {problem && <p className="err" role="alert">{problem}</p>}
+      {remove}
     </Edit.Provider>
     </Pane.Provider>
   );
