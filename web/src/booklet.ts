@@ -11,7 +11,10 @@ export interface BookPage {
   note: string | null; // said once for the page
   long: boolean;       // so much text that the values are set smaller, to stay on the page
 }
-export interface Book { name: string; maker: string; form: string; pages: BookPage[]; warnings: string[] }
+export interface Book {
+  name: string; maker: string; form: string; pages: BookPage[]; warnings: string[];
+  prompt: string | null; // what waits for this person; null for someone with nothing to do
+}
 
 // web/public/favicon.svg, shape by shape, for the cover's one-colour gold version (booklet.test.ts compares them)
 export const LOGO = {
@@ -57,6 +60,15 @@ function sectionPage(s: Section): BookPage {
   return { title: s.title, stamps, awaiting, note, long: long(fields), fields: note ? fields.map((f) => ({ ...f, note: null })) : fields };
 }
 
+// What the Worker says this person may do (toConfirm, mayEdit): values to confirm first, else the first section they
+// may enter that holds nothing
+function waiting(sections: Section[]) {
+  const n = sections.reduce((sum, s) => sum + s.toConfirm.length, 0);
+  if (n) return `${n} ${n === 1 ? "value awaits" : "values await"} your confirmation`;
+  const empty = sections.find((s) => s.mayEdit && s.fields.every((f) => !f.entry));
+  return empty ? `Nothing entered yet for ${empty.title}` : null;
+}
+
 // The booklet of one pump, or null: only an approved pump whose passport is available has one
 export function booklet(r: HandoverOne): Book | null {
   if (!r.approved || !r.passport) return null;
@@ -75,7 +87,7 @@ export function booklet(r: HandoverOne): Book | null {
     r.passport.productChanged ? "Something here was entered when this entry of the form named another product. Check it before relying on it." : "",
   ].filter(Boolean);
   return {
-    name, maker: [brand, model].filter(Boolean).join(" · "), form: `${r.formNo} rev ${r.revision}`, warnings,
+    name, maker: [brand, model].filter(Boolean).join(" · "), form: `${r.formNo} rev ${r.revision}`, warnings, prompt: waiting(r.passport.sections),
     pages: [
       { title: "Identity and approval", fields: identity, awaiting: false, note, long: long(identity), stamps: [{ event: "approved", date: day(r.answeredAt), letter: r.answer }] },
       ...r.passport.sections.map(sectionPage),

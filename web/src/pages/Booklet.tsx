@@ -1,6 +1,7 @@
-// The pump passport as a booklet (spec/features/pump_passport.md §8). Viewing only: entering and confirming stay on the
-// record page, so no form lives inside the page-turning library. React writes each page once, in .bk-source, which is
-// also what prints; the library gets copies of those pages to move about, so it never touches what React owns.
+// The pump passport as a booklet (spec/features/pump_passport.md §8), what a pump's record address opens. Viewing only:
+// entering and confirming stay in the detailed view, so no form lives inside the page-turning library. React writes each
+// page once, in .bk-source, which is also what prints; the library gets copies of those pages to move about, so it never
+// touches what React owns.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PageFlip, type Point } from "page-flip/dist/js/page-flip.module.js";
 import "../booklet.css";
@@ -11,9 +12,10 @@ import type { HandoverOne } from "../../worker/handover_rules";
 const HEIGHT = 560;
 const LAST = 7; // cover 0, pages 1 to 6, back cover 7
 
-export function Booklet({ record, path }: { record: HandoverOne; path: string }) {
+// path: this passport's own address, on the back cover's QR code
+export function Booklet({ record, list, path, details }: { record: HandoverOne; list: string; path: string; details: string }) {
   const book = useMemo(() => booklet(record), [record]);
-  const back = <a className="back" href={path} onClick={go(path)}>Back to the record</a>;
+  const back = <a className="back" href={list} onClick={go(list)}>All approved pumps</a>;
   if (!book) {
     return (
       <div className="screen narrow ho">
@@ -21,6 +23,7 @@ export function Booklet({ record, path }: { record: HandoverOne; path: string })
         <p className="sheet ho-pad">
           {record.approved ? "The passport is not available yet." : "This pump is not approved now, so it has no passport booklet."}
         </p>
+        <a className="bk-details" href={details} onClick={go(details)}>Detailed view</a>
       </div>
     );
   }
@@ -28,7 +31,7 @@ export function Booklet({ record, path }: { record: HandoverOne; path: string })
     <div className="screen bk">
       {back}
       {book.warnings.map((w) => <p key={w} className="ho-warn">{w}</p>)}
-      <Flip book={book} path={path} />
+      <Flip book={book} path={path} details={details} />
     </div>
   );
 }
@@ -54,7 +57,7 @@ function useQr(path: string) {
   return src;
 }
 
-function Flip({ book, path }: { book: Book; path: string }) {
+function Flip({ book, path, details }: { book: Book; path: string; details: string }) {
   const [stage, width] = useWidth();
   const source = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), desk = useRef<HTMLDivElement>(null);
   const turner = useRef<(dir: 1 | -1) => void>(() => {});
@@ -193,6 +196,13 @@ function Flip({ book, path }: { book: Book; path: string }) {
         <span className="bk-where" aria-live="polite">{where}</span>
         <button type="button" className="btn" disabled={at >= LAST} onClick={() => turner.current(1)}>Next</button>
       </div>
+      {book.prompt && (
+        <div className="bk-todo">
+          <p>{book.prompt}</p>
+          <a className="btn p" href={details} onClick={go(details)}>Open detailed view</a>
+        </div>
+      )}
+      <a className="bk-details" href={details} onClick={go(details)}>Detailed view</a>
       <button type="button" className="link bk-printit" onClick={() => window.print()}>Print the passport</button>
       <div ref={source} className="bk-source">
         <Cover book={book} />

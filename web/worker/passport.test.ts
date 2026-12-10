@@ -119,6 +119,14 @@ test("only the roles of a section save it; the others only read", async () => {
   assert.equal((await section(designer, "delivery")).mayEdit, false);
 });
 
+const prompt = async (cookie: string) => booklet(await read(cookie))!.prompt;
+
+test("under the booklet, nothing entered: only a role that enters is told", async () => {
+  for (const cookie of [designer, client]) assert.equal(await prompt(cookie), null);
+  for (const cookie of [consultant, contractor]) assert.equal(await prompt(cookie), "Nothing entered yet for Manufacturer");
+  assert.equal(await prompt(supervisor), "Nothing entered yet for Delivery");
+});
+
 test("the contractor reaches the record from the list and saves a delivery, with who and when", async () => {
   assert.equal((await call("/api/projects/pr1/handover", contractor)).status, 200);
   assert.equal((await section(contractor, "delivery")).mayEdit, true);
@@ -128,6 +136,11 @@ test("the contractor reaches the record from the list and saves a delivery, with
   assert.match(entry.recordedAt, /^\d{4}-\d{2}-\d{2}T/);
   const log = database.prepare("SELECT detail FROM event WHERE action = 'passport.saved'").get() as { detail: string };
   assert.ok(!log.detail.includes("Sample Supplier"));
+});
+
+test("under the booklet, values waiting: only a role that confirms is told", async () => {
+  for (const cookie of [consultant, designer, supervisor, client]) assert.equal(await prompt(cookie), "3 values await your confirmation");
+  assert.equal(await prompt(contractor), "Nothing entered yet for Manufacturer"); // enters, never confirms
 });
 
 test("a reviewer confirms; the contractor cannot, and nobody confirms their own", async () => {

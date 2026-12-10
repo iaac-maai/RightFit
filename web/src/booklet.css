@@ -92,6 +92,12 @@ p.bk-note { margin-top: 8px; }
 .bk-where { text-align: center; font-size: 13px; color: var(--label); }
 .bk-printit { min-height: 44px; }
 
+/* under the book: what waits for this person, and the way to the detailed view */
+.bk-todo { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 16px; width: min(560px, 100%); text-align: center; }
+.bk-todo p { margin: 0; font-weight: 600; }
+.bk-todo .btn { min-height: 44px; }
+.bk-details { display: inline-flex; align-items: center; min-height: 44px; }
+
 .bk-source { display: none; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -4,7 +4,7 @@
 
 ## 1. What it does
 
-Every approved pump in a project gets a page and a QR code. Scanning it shows what was approved: the answer and its date, the confirmed values and the documents. What arrived is recorded in the pump passport on the same page (`pump_passport.md`, MAF-43). Maintenance is not built, and the page says so. The delivery check first thought of was dropped on 3 Dec 2026.
+Every approved pump in a project gets a page and a QR code. Scanning it opens the pump's passport booklet (`pump_passport.md` §8, MAF-43). Its detailed view shows what was approved: the answer and its date, the confirmed values and the documents; what arrived is recorded there too. Maintenance is not built, and the page says so. The delivery check first thought of was dropped on 3 Dec 2026.
 
 It records. It does not certify, and it checks nothing delivered or installed.
 

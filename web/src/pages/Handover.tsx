@@ -1,21 +1,21 @@
 // The handover record (spec/features/handover_record.md): the approved pumps with a QR code each, and one pump's
-// record. For signed-in members of the project only; the Worker decides what is shown (worker/handover.ts).
+// record, shown first as its passport booklet and in full in the detailed view. For signed-in members of the project
+// only; the Worker decides what is shown (worker/handover.ts).
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import "../handover.css";
 import { ApiError, api, go } from "../api";
 import { day, plural } from "../format";
+import { detailsPath, listPath, recordPath } from "../handover_paths";
 import type { HandoverList, HandoverOne } from "../../worker/handover_rules";
 import { Passport } from "./Passport";
 import { fileUrl, TeamLock } from "./ProjectData";
 
-const listPath = (projectId: string) => `/p/${projectId}/handover`;
-const recordPath = (projectId: string, code: string, item: string) => `${listPath(projectId)}/${code}/${item}`;
 const answerWord = (answer: string) => (answer === "B" ? "Approved with comments" : "Approved");
 
 // the page-turning library loads only when a booklet is opened
 const Booklet = lazy(() => import("./Booklet").then((m) => ({ default: m.Booklet })));
 
-export function Handover({ id, code, item, booklet }: { id: string; code?: string; item?: string; booklet?: boolean }) {
+export function Handover({ id, code, item, details }: { id: string; code?: string; item?: string; details?: boolean }) {
   const path = `/api/projects/${id}/handover${code ? `/${code}/${item}` : ""}`;
   const [data, setData] = useState<HandoverList | HandoverOne | null>(null);
   const [error, setError] = useState("");
@@ -27,15 +27,20 @@ export function Handover({ id, code, item, booklet }: { id: string; code?: strin
       else setError(err.message);
     },
   ), [path]);
-  useEffect(() => { setData(null); setError(""); void load(); }, [load]);
+  // read again on the way between the passport and the detailed view: what was just saved there must show here
+  useEffect(() => { setData(null); setError(""); void load(); }, [load, details]);
 
   if (locked) return <TeamLock name={locked} onUnlocked={() => void load()} />;
   if (error) return <div className="screen narrow"><p className="err" role="alert">{error}</p></div>;
   // while the address has changed but its answer has not come, the old data has the wrong shape
   if (!data || Boolean(code) !== "code" in data) return <div className="screen"><span className="spinner" aria-label="Loading" /></div>;
   if (!("code" in data)) return <List projectId={id} list={data} />;
-  if (booklet) return <Suspense fallback={null}><Booklet record={data} path={recordPath(id, data.code, data.product.id)} /></Suspense>;
-  return <Record projectId={id} r={data} />;
+  if (details) return <Record projectId={id} r={data} />;
+  return (
+    <Suspense fallback={null}>
+      <Booklet record={data} list={listPath(id)} path={recordPath(id, data.code, data.product.id)} details={detailsPath(id, data.code, data.product.id)} />
+    </Suspense>
+  );
 }
 
 function Qr({ path, label }: { path: string; label: string }) {
@@ -79,7 +84,7 @@ function List({ projectId, list }: { projectId: string; list: HandoverList }) {
                   <span className="ho-print">Scan for the approval record. Sign in as a project member to open.</span>
                   <span className="meta ho-screen">{p.confirmed} of {p.confirmed + p.notShown} values confirmed · {plural(p.documents, "document", "documents")}</span>
                 </div>
-                <a className="ho-open ho-screen" href={path} onClick={go(path)}>Open record</a>
+                <a className="ho-open ho-screen" href={path} onClick={go(path)}>Open passport</a>
               </div>
             );
           })}
@@ -90,18 +95,15 @@ function List({ projectId, list }: { projectId: string; list: HandoverList }) {
 }
 
 function Record({ projectId, r }: { projectId: string; r: HandoverOne }) {
-  const back = listPath(projectId);
+  const back = recordPath(projectId, r.code, r.product.id);
   const file = (name: string, page?: number) => fileUrl(projectId, r.code, name, page);
   return (
     <div className="screen narrow ho">
-      <a className="back" href={back} onClick={go(back)}>All approved pumps</a>
+      <a className="back ho-screen" href={back} onClick={go(back)}>Back to passport</a>
       <header>
         <span className="lab">Handover record · {r.project}</span>
         <h1 className="typed">{r.approved ? r.product.name : `${r.formNo} rev ${r.revision}`}</h1>
         {r.approved && <p>{[r.product.brand, r.product.model].filter(Boolean).join(" · ")}</p>}
-        {r.approved && r.passport && (
-          <a className="btn ho-view" href={`${recordPath(projectId, r.code, r.product.id)}/passport`} onClick={go(`${recordPath(projectId, r.code, r.product.id)}/passport`)}>View as passport</a>
-        )}
       </header>
       {r.later && (
         <p className="ho-warn">
