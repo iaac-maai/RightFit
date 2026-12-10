@@ -113,7 +113,9 @@ export interface PackageExtra {
 export interface PackageData {
   package: PackageRow; files: PackageFile[]; review: PackageReview | null; mayEdit?: boolean; extra?: PackageExtra | null; mayAdd?: boolean; mayRead?: boolean; mayDelete?: boolean; mayFind?: boolean;
   answer?: FormAnswer | null; mayAnswer?: boolean;
+  previous?: { code: string; revision: number; carried: Carried[] | null } | null; // the form's previous revision (worker/carry.ts)
 }
+export interface Carried { comment: string; status: "resolved" | "open" | "to check"; why: string; now?: string }
 // The answer the form got, as a reviewer recorded it (MAF-36c), apart from RightFit's draft letter
 export interface FormAnswer { answer: "A" | "B" | "C"; answeredAt: string; answeredBy: string | null }
 

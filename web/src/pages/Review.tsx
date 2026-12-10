@@ -205,6 +205,7 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
         )}
         <PackageTiming projectId={projectId} code={code} />
         <Since extra={data.extra ?? null} />
+        <Carry projectId={projectId} previous={data.previous ?? null} />
         <details className="why-b">
           <summary>Why {v.status.letter}?</summary>
           <p>{STATUS_RULE[v.status.letter]}</p>
@@ -638,6 +639,20 @@ function Answer({ v, projectId, code, recorded }: { v: PackageReview; projectId:
         </div>
       </section>
     </>
+  );
+}
+
+// The comments on the previous revision of the same form, each marked resolved or not on this one (no AI; worker/carry.ts)
+function Carry({ projectId, previous }: { projectId: string; previous: PackageData["previous"] }) {
+  if (!previous?.carried?.length) return null;
+  const href = `/p/${projectId}/packages/${previous.code}`;
+  const open = previous.carried.filter((c) => c.status !== "resolved").length;
+  return (
+    <details className="why-b" open={open > 0}>
+      <summary>Comments from revision {previous.revision}: {previous.carried.length - open} resolved, {open} to see</summary>
+      <p>The comments on <a href={href} onClick={go(href)}>revision {previous.revision}</a>, matched to the same check here. Resolved means the check passes on confirmed readings. No AI.</p>
+      <ul>{previous.carried.map((c, i) => <li key={i}><b>{c.status === "resolved" ? "resolved" : c.status === "open" ? "not resolved" : "to check"}</b> {c.comment} <span className="sub" style={{ display: "inline" }}>({c.why}{c.now ? `; now: ${c.now}` : ""})</span></li>)}</ul>
+    </details>
   );
 }
 
