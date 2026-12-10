@@ -112,7 +112,9 @@ export async function readRoute(request: Request, env: Env, user: User, path: st
            questions = ?, to_confirm = ?, readings = ?, reviewed_at = ? WHERE project_id = ? AND code = ?`,
       ).bind(r.form_no, r.revision, r.discipline, JSON.stringify(r.items), Object.values(pages).reduce((n, p) => n + p.length, 0),
         view.status.letter, view.status.label, c.problems, c.questions, c.to_confirm, c.readings, now(), projectId, code),
-      logged(env, user.id, "package.read", projectId, { code, model: message.model, pages: Object.values(pages).flat().length }),
+      logged(env, user.id, "package.read", projectId, {
+        code, model: message.model, pages: Object.values(pages).flat().length, ms: Date.now() - Date.parse(started), // the reading, timed
+      }),
     ]);
     return json({ review: view });
   } catch (e) {

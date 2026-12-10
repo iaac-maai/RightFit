@@ -6,6 +6,7 @@ import { adminRoute } from "./admin";
 import { access, dataRoute } from "./project_data";
 import { peopleRoute } from "./people";
 import { scoresRoute } from "./scores";
+import { timingRoute } from "./timing";
 import { editRoute } from "./review_edit";
 import { revitOpenRoute, revitSessionRoute } from "./revit";
 import { surveyOpenRoute, surveyRoute } from "./survey";
@@ -110,6 +111,8 @@ async function route(request: Request, env: Env): Promise<Response> {
   if (linked) return linked;
   const scored = await scoresRoute(request, env, user, path, method);
   if (scored) return scored;
+  const timed = await timingRoute(request, env, user, path, method);
+  if (timed) return timed;
   const edit = await editRoute(request, env, user, path, method);
   if (edit) return edit;
   const plan = await planRoute(request, env, user, path, method);

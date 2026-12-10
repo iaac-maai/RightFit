@@ -15,6 +15,7 @@ import type { AiFinding, CheckResult, FormAnswer, Match, PackageData, PackageExt
 import type { Offer } from "../../worker/reuse";
 import { AddPackage } from "./AddPackage";
 import { fileUrl, useData } from "./ProjectData";
+import { PackageTiming } from "./Timing";
 
 export type Step = "problems" | "readings" | "answer";
 const MAKER = "the manufacturer's copy";
@@ -99,6 +100,7 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
           </p>
         )}
         {problem && <p className="err" role="alert">{problem}</p>}
+        <PackageTiming projectId={projectId} code={code} />
         {data.mayAdd && <p><button type="button" className="btn" disabled={busy} onClick={() => setAdding(true)}>Add more files</button></p>}
         <AddPackage projectId={projectId} code={code} open={adding} onClose={() => setAdding(false)}
           onDone={() => { setAdding(false); window.location.reload(); }} />
@@ -180,6 +182,7 @@ export function PackageView({ projectId, code, step }: { projectId: string; code
             <span className="sub" style={{ display: "inline" }}>The AI agent looks on the makers' sites for declarations, drinking water approvals, PED and ATEX papers. What it finds comes under Suggested by the AI reviewer, with its link, for you to accept or reject.</span>
           </p>
         )}
+        <PackageTiming projectId={projectId} code={code} />
         <Since extra={data.extra ?? null} />
         <details className="why-b">
           <summary>Why {v.status.letter}?</summary>
@@ -628,7 +631,7 @@ function Since({ extra }: { extra: PackageExtra | null }) {
 }
 
 // A file the browser saves, made here from the review on the page
-function save(name: string, text: string, type: string) {
+export function save(name: string, text: string, type: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }));
   a.download = name;

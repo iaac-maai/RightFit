@@ -20,7 +20,7 @@ export async function uploadRoute(request: Request, env: Env, user: User, path: 
   const me = await access(request, env, projectId, user);
   if (me instanceof Response) return me;
   if (!mayAddPackage(me.role)) return json({ error: "The reviewers and the contractor add packages." }, 403);
-  return add ? newPackage(request, env, projectId, me, user) : putFile(request, env, projectId, put![2], put![3]);
+  return add ? newPackage(request, env, projectId, me, user) : putFile(request, env, projectId, put![2], put![3], user);
 }
 
 // POST /api/projects/:id/packages/new {form}: a new package, numbered after the project's others (P52, P53 ...)
@@ -40,8 +40,9 @@ async function newPackage(request: Request, env: Env, projectId: string, me: Mem
   return json({ code });
 }
 
-// PUT /api/projects/:id/packages/:code/upload/:name, the file as the body: one file of a package added on the site
-async function putFile(request: Request, env: Env, projectId: string, code: string, encoded: string) {
+// PUT /api/projects/:id/packages/:code/upload/:name, the file as the body: one file of a package added on the site.
+// The last file of a batch comes with ?last=<files sent>: the log notes when the upload ended (timing_rules.ts).
+async function putFile(request: Request, env: Env, projectId: string, code: string, encoded: string, user: User) {
   const row = await env.DB.prepare("SELECT uploaded_by AS byWhom, letter FROM package WHERE project_id = ? AND code = ?")
     .bind(projectId, code).first<{ byWhom: string | null; letter: string | null }>();
   if (!row) return json({ error: "No such package." }, 404);
@@ -58,6 +59,7 @@ async function putFile(request: Request, env: Env, projectId: string, code: stri
     return json({ error: "A package holds the form and its attachments: PDF, Excel, Word or images." }, 400);
   }
   const body = await request.arrayBuffer();
+  const last = new URL(request.url).searchParams.get("last");
   if (!body.byteLength) return json({ error: "That file is empty." }, 400);
   if (body.byteLength > MAX) return json({ error: "A file is at most 60 MB." }, 413);
   await env.BUCKET.put(`projects/${projectId}/packages/${code}/${name}`, body, { httpMetadata: { contentType: TYPES[ext] } });
@@ -66,6 +68,7 @@ async function putFile(request: Request, env: Env, projectId: string, code: stri
       .bind(projectId, code, name, body.byteLength, await fingerprint(body)),
     env.DB.prepare("UPDATE package SET files = (SELECT COUNT(*) FROM package_file WHERE project_id = ? AND code = ?) WHERE project_id = ? AND code = ?")
       .bind(projectId, code, projectId, code),
+    ...(last ? [logged(env, user.id, "package.uploaded", projectId, { code, files: Number(last) || 0 })] : []),
   ]);
   return json({ name, size: body.byteLength });
 }

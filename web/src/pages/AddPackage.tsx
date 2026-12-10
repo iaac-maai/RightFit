@@ -26,7 +26,7 @@ export function AddPackage({ projectId, code, open, onClose, onDone }: {
       const into = code ?? (await post<{ code: string }>(`/api/projects/${projectId}/packages/new`, { form })).code;
       for (const [i, f] of toSend.entries()) {
         setBusy(`Sending ${i + 1} of ${toSend.length}: ${f.name}`);
-        const res = await fetch(`/api/projects/${projectId}/packages/${into}/upload/${encodeURIComponent(f.name)}`, {
+        const res = await fetch(`/api/projects/${projectId}/packages/${into}/upload/${encodeURIComponent(f.name)}${i === toSend.length - 1 ? `?last=${toSend.length}` : ""}`, {
           method: "PUT", body: f, credentials: "same-origin", headers: { "Content-Type": f.type || "application/octet-stream" },
         });
         if (!res.ok) {

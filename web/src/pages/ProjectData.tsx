@@ -4,6 +4,7 @@ import { Timeline } from "./Sheets";
 import { Fragment, useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, go, navigate, post } from "../api";
 import { AddPackage } from "./AddPackage";
+import { TimingSummary } from "./Timing";
 import { plural } from "../format";
 import type { BoqLine, PackageRow } from "../types";
 import { key, type Entry, type Status } from "../../worker/register";
@@ -136,6 +137,7 @@ export function Packages({ projectId }: { projectId: string }) {
         </section>
         {on && <PackagePanel projectId={projectId} p={on} />}
       </div>
+      <TimingSummary projectId={projectId} />
       <Timeline projectId={projectId} rows={all} />
     </>
   );
