@@ -33,12 +33,21 @@
 .app .rail-links .rail-sep { display: none; }
 
 /* who is signed in, on the right */
-.app .rail-person { margin: 0 0 0 auto; padding: 0; display: flex; align-items: center; gap: 14px; }
-.app .rail-person .rail-sep, .app .rail-mail, .app .rail-note { display: none; }
-.app .rail-name { font-size: 13px; font-weight: 600; color: var(--ink); }
-.app .rail-actions { display: flex; margin: 0; gap: 12px; }
-.app .rail-actions button { font-size: 12.5px; color: var(--label); text-decoration: none; }
-.app .rail-actions button:hover { color: var(--ink); text-decoration: underline; }
+/* the person's name opens a small menu: the email, Sign out, Delete my account and the legal pages */
+.app .rail-person { position: relative; margin: 0 0 0 auto; padding: 0; display: block; }
+.app .rail-person .rail-name { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.app .rail-name::-webkit-details-marker { display: none; }
+.app .rail-name::after { content: "▾"; font-size: 10px; color: var(--label); }
+.app .rail-name:hover, .app .rail-person[open] .rail-name { background: var(--band); }
+.app .rail-menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; display: grid; gap: 2px; min-width: 240px; padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, .12); }
+.app .rail-menu .rail-sep, .app .rail-menu .rail-mail, .app .rail-menu .rail-note { display: block; color: var(--label); }
+.app .rail-menu .rail-mail { color: var(--ink-2); }
+.app .rail-menu .rail-note a { color: var(--label); }
+.app .rail-actions { display: grid; justify-items: start; margin: 10px 0; gap: 8px; }
+.app .rail-actions button { font-size: 13px; color: var(--ink); text-decoration: none; }
+.app .rail-actions button:hover { text-decoration: underline; }
+.app .rail-actions button:last-child { color: var(--red); }
+@media (prefers-reduced-motion: no-preference) { .app .rail-menu { animation: look-rise .2s var(--ease) both; } }
 
 /* calmer pages: wider margins, more air, softer sheets */
 .app .screen { padding: 36px 48px 72px; gap: 24px; max-width: 1360px; width: 100%; margin: 0 auto; }
@@ -382,3 +391,19 @@
 @keyframes fl-pulse-no { 50% { fill: rgba(194, 64, 47, .32); } }
 @keyframes fl-pulse-half { 50% { fill: rgba(201, 138, 18, .32); } }
 @media (prefers-reduced-motion: reduce) { .fl-way-line { animation: none; stroke-dashoffset: 0; } }
+
+/* ------------------------------------------------------------------ polish (10 Dec 2026) */
+/* the project's name as a heading; the lock note sits under it, not in the tabs */
+.app .project-head h1 { font-size: 28px; font-weight: 700; letter-spacing: -.025em; line-height: 1.15; }
+.app .project-head .lock-note { display: block; margin: 4px 0 0; font-size: 12px; }
+/* a package's head: the draft and the AI note closer together, so the page and the work start higher */
+.app .draft-sheet { padding: 14px 18px; gap: 8px; border-radius: 14px; }
+.app .draft-answer b { font-size: 20px; }
+.app .hold { padding: 8px 14px; font-size: 12.5px; line-height: 1.45; border-radius: 10px; }
+/* on a package's review the project's head steps back: the form is what the page is about */
+.app .screen:has(.review-work) { gap: 16px; }
+.app .screen:has(.review-work) .project-head h1 { font-size: 20px; }
+.app .screen:has(.review-work) .project-head .lock-note { display: none; }
+.app .answered { margin-top: 2px; padding-top: 8px; }
+.app .answered .lab { flex-basis: auto; }
+.app .why-b { padding-left: 60px; margin-top: -2px; }

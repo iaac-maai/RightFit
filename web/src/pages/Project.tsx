@@ -95,7 +95,8 @@ export function Project({ id, view, code, step, onLoaded }: {
   return (
     <div className="screen">
       <header className="project-head">
-        <div className="fld title"><span className="lab">Project</span><h1 className="typed">{project.name}</h1></div>
+        <div className="fld title"><span className="lab">Project</span><h1>{project.name}</h1>
+          {Boolean(project.locked) && <span className="lock-note">Locked: opened with the team password</span>}</div>
         <div className="fld"><span className="lab">Country</span><span className="typed">{country(project.country)}</span></div>
         <div className="fld"><span className="lab">You are</span><span className="typed">{ROLE_LABEL[me.role]}{me.company ? `, ${me.company}` : ""}</span></div>
         {mayInvite.length > 0 && (
@@ -114,7 +115,6 @@ export function Project({ id, view, code, step, onLoaded }: {
           ))}
           <LibraryMenu items={([["rules", "Rules", `/p/${id}/rules`], ["products", "Product lines", `/p/${id}/products`],
             ["booster", "Booster sizing", `/p/${id}/booster`], ["handover", "Handover", `/p/${id}/handover`]] as const).filter(([key]) => (key !== "products" || mayUseProducts(me.role)) && (key !== "handover" || opensHandover(me.role)))} view={view} />
-          {Boolean(project.locked) && <span className="lock-note">Locked: opened with the team password</span>}
         </nav>
       )}
 

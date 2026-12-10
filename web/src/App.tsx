@@ -141,18 +141,20 @@ function Rail({ session, route, project }: { session: Session; route: Route; pro
           </>
         )}
       </div>
-      <div className="rail-person">
-        <span className="rail-sep">Signed in{inAdmin ? ", in Management" : ""}</span>
-        <span className="rail-name">{session.user.name}</span>
-        <span className="rail-mail">{session.user.email}</span>
-        <div className="rail-actions">
-          <button type="button" onClick={() => void signOut()}>Sign out</button>
-          <button type="button" onClick={() => setLeaving(true)}>Delete my account</button>
+      <details className="rail-person">
+        <summary className="rail-name">{session.user.name}</summary>
+        <div className="rail-menu">
+          <span className="rail-sep">Signed in{inAdmin ? ", in Management" : ""}</span>
+          <span className="rail-mail">{session.user.email}</span>
+          <div className="rail-actions">
+            <button type="button" onClick={() => void signOut()}>Sign out</button>
+            <button type="button" onClick={() => setLeaving(true)}>Delete my account</button>
+          </div>
+          <span className="rail-note">
+            <a href={LEGAL_PATHS.terms} onClick={go(LEGAL_PATHS.terms)}>Terms</a> · <a href={LEGAL_PATHS.privacy} onClick={go(LEGAL_PATHS.privacy)}>Privacy</a> · <a href={LEGAL_PATHS.cookies} onClick={go(LEGAL_PATHS.cookies)}>Cookies</a>
+          </span>
         </div>
-        <span className="rail-note">
-          <a href={LEGAL_PATHS.terms} onClick={go(LEGAL_PATHS.terms)}>Terms</a> · <a href={LEGAL_PATHS.privacy} onClick={go(LEGAL_PATHS.privacy)}>Privacy</a> · <a href={LEGAL_PATHS.cookies} onClick={go(LEGAL_PATHS.cookies)}>Cookies</a>
-        </span>
-      </div>
+      </details>
       <DeleteAccount open={leaving} onClose={() => setLeaving(false)} />
     </nav>
   );
