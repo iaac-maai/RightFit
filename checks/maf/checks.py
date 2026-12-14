@@ -47,7 +47,7 @@ def context(location, review_date, delivery_date, requirements=None, data=None, 
 
 
 def result(check, verdict, reason, inputs=(), item=None, doc=None, rules=(), code=None, params=None,
-           blocking=False):
+           blocking=False, close=False):
     r = {"check": check, "item": item, "doc": doc, "result": verdict, "would_be": verdict, "reason": reason,
          "rules": list(rules), "code": code, "params": params or {}, "blocking": blocking,
          # Where the reviewer can look: pages of the values used, or the documents when there are only a few.
@@ -56,7 +56,23 @@ def result(check, verdict, reason, inputs=(), item=None, doc=None, rules=(), cod
     # AGENTS.md rule 3: pass or flag only on verified inputs; otherwise unclear until someone verifies.
     if verdict in ("pass", "flag") and any(i.get("status") != "verified" for i in inputs):
         r["result"] = "unclear"
+    # A value only read, short of its limit by less than READ_MARGIN: too close to decide from a reading, so a
+    # question for the reviewer, not a rejection. Once a person confirms the value, the flag stands (no tolerance).
+    if close and verdict == "flag" and r["result"] == "unclear":
+        r["would_be"] = "unclear"
+        r["reason"] += f"; less than {READ_MARGIN:.0%} short of the limit as read: too close to decide, check the data sheet"
+        r["params"] = {**r["params"], "close": f"{READ_MARGIN:.0%}"}
     return r
+
+
+# Luca, 14 Dec 2026: how far short of a limit a value read by the AI may be and still be a question, not a rejection
+# (idea from Concrete Evidence, whose photo readings that miss a limit by less than their measured error go to an engineer).
+READ_MARGIN = 0.05
+
+
+def near(got, limit):
+    """True when a value is off its limit by no more than READ_MARGIN of the limit."""
+    return bool(limit) and abs(limit - got) <= READ_MARGIN * abs(limit) + 1e-9
 
 
 # ---------------------------------------------------------------- helpers
@@ -338,6 +354,17 @@ def compare_amounts(got, asked, operator):
     return "pass" if lo <= a + eps else "missing"
 
 
+def short_by(got, asked, operator):
+    """True when a reading that misses a limit is within READ_MARGIN of it (see near).
+    shortcut: only ">=" and "<=" (and a flow or pressure asked exactly); an exact "=" on other measures is never close."""
+    got = [g for g in got if g[2] == asked[2]]
+    if operator == "=" and asked[2] in ("flow", "pressure"):
+        operator = ">="
+    if not got or operator not in (">=", "<="):
+        return False
+    return near(max(g[1] for g in got) if operator == ">=" else min(g[0] for g in got), asked[0])
+
+
 LENGTH_MM = {"mm": 1.0, "cm": 10.0, "m": 1000.0}
 
 
@@ -375,7 +402,7 @@ def v1_duty_point(pkg, ctx):
     """The data sheet's duty point meets the form's duty."""
     tol, out = tolerance(ctx), []
     for item in pkg["items"]:
-        ok, short, missing, inputs, wanted = [], [], [], [], []
+        ok, short, missing, inputs, wanted, gaps = [], [], [], [], [], []
         for need_key, got_key in DUTY_PAIRS:
             need, got = val(item, need_key), val(item, got_key)
             if not has(need):
@@ -389,6 +416,8 @@ def v1_duty_point(pkg, ctx):
             text = f"{got_key} {fmt(got)} for {fmt(need)}"
             enough = g[0] >= n[0] * (1 - tol)
             (ok if enough else short).append(text)
+            if not enough:
+                gaps.append(near(g[0], n[0] * (1 - tol)))
         if not inputs:
             continue
         params = {"item": label_of(item), "got": "; ".join(short), "req": "; ".join(wanted)}
@@ -397,7 +426,8 @@ def v1_duty_point(pkg, ctx):
                               rules=["ENG-DUTY-TOL"], code="V1.missing", params=params))
         elif short:
             out.append(result("V1", "flag", f"below the form's duty: {'; '.join(short)}", inputs, item=item["id"],
-                              rules=["ENG-DUTY-TOL"], code="V1.below", params=params))
+                              rules=["ENG-DUTY-TOL"], code="V1.below", params=params,
+                              close=all(gaps)))
         else:
             out.append(result("V1", "pass", f"meets the form's duty: {'; '.join(ok)}", inputs, item=item["id"],
                               rules=["ENG-DUTY-TOL"]))
@@ -423,7 +453,7 @@ def v2_pressure(pkg, ctx):
             got = single(pn)[0] if single(pn) and single(pn)[2] == "pressure" else pn["value"]   # a bare number is bar
             verdict = "pass" if got >= need else "flag"
             out.append(result("V2", verdict, f"{fmt(pn)} for {need} bar required", [pn], item=item["id"],
-                              rules=["CL-05"], code="V2.below", params=params))
+                              rules=["CL-05"], code="V2.below", params=params, close=near(got, need)))
     return out
 
 
@@ -684,13 +714,16 @@ def _value(item, pkg, rule):
     got = amounts(v["value"], v["unit"]) if has(v) and asked else []
     if asked and got:   # numbers with units, in any spelling or unit of the same measure, ranges included
         verdict = compare_amounts(got, asked[0], rule["operator"])
+        if verdict == "missing" and short_by(got, asked[0], rule["operator"]):
+            verdict = "close"   # missed by less than READ_MARGIN: the caller asks instead of flagging, while only read
         return verdict, f"{fmt(v)}; asked: {rule['operator']} {rule['value']} {rule['unit']}".rstrip(), [v] if verdict != "unclear" else []
     if not has(v) or (v["unit"] or "") != rule["unit"] or (rule["operator"] != "=" and not is_num(v)):
         return "unclear", f"{rule['field'].replace('_', ' ')}: {fmt(v) if has(v) else 'not found'}", []
     # "=" compares text too (a class such as IE3); ">=" and "<=" compare numbers in the rule's unit.
     ok = (same_word(v["value"], rule["value"]) if rule["operator"] == "=" else
           OPERATORS[rule["operator"]](v["value"], float(rule["value"])))
-    return ("pass" if ok else "missing"), f"{fmt(v)}; asked: {rule['operator']} {rule['value']} {rule['unit']}".rstrip(), [v]
+    close = not ok and rule["operator"] != "=" and near(v["value"], float(rule["value"]))
+    return ("pass" if ok else "close" if close else "missing"), f"{fmt(v)}; asked: {rule['operator']} {rule['value']} {rule['unit']}".rstrip(), [v]
 
 
 def _document(item, pkg, rule):
@@ -726,6 +759,8 @@ def p_consultant_rules(pkg, ctx):
             if rule["application"] and application["value"] not in rule["application"].split(";"):
                 continue
             verdict, reason, inputs = KINDS[rule["kind"]](item, pkg, rule)
+            close = verdict == "close"
+            verdict = "missing" if close else verdict
             if verdict in ("missing", "unclear") and rule["effect"] == "info":
                 verdict = "info"   # an info rule only informs, whatever the reading
             elif verdict == "missing":
@@ -734,7 +769,7 @@ def p_consultant_rules(pkg, ctx):
             inputs = inputs + ([application] if rule["application"] else [])
             out.append(result("P", verdict, f"the consultant asks: {rule['text']}; {reason}", inputs, item=item["id"],
                               rules=[rule["rule_id"]], code="P.rule", params={"item": label_of(item), "text": rule["text"]},
-                              blocking=rule["effect"] == "C"))
+                              blocking=rule["effect"] == "C", close=close))
     return out
 
 
@@ -769,13 +804,14 @@ def q_boq_lines(pkg, ctx):
             if ask["kind"] == "included" and not all(f.endswith(("_included", "_switch")) for f in ask["field"].split("|")):
                 ask = {**ask, "kind": "reminder"}   # "included" only makes sense on a yes/no reading
             verdict, reason, inputs = KINDS[ask["kind"]](item, pkg, ask)
-            if verdict == "missing":
+            close = verdict == "close"
+            if verdict in ("missing", "close"):
                 verdict = "flag"
             if ask["kind"] == "value" and ask["field"] in ESTIMATES:
                 verdict, reason = "info", f"the designer's estimate, not a limit; {reason}"
             out.append(result("Q", verdict, f"{where} asks: {ask['text']} (\"{ask['quote']}\"); {reason}",
                               inputs + [line], item=item["id"], code="Q.rule",
-                              params={"item": label_of(item), "text": ask["text"], "where": where}))
+                              params={"item": label_of(item), "text": ask["text"], "where": where}, close=close))
     return out
 
 

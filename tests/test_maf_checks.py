@@ -2,6 +2,7 @@
 from datetime import date
 
 from checks.maf import checks as c
+from checks.maf.comments import comment
 from checks.maf.rules import CHAINS, active_ids, tables
 from maf_cases import DECL, PUMP, SHEET, ctx, doc, item, pkg, v
 
@@ -134,6 +135,26 @@ def test_v2_info_without_requirement_and_flag_below_it():
     pump = item("I6", "pump", "P", max_pressure=v(5.7, "bar"))
     assert only(c.v2_pressure(pkg([pump], []), ctx()))["result"] == "info"
     assert only(c.v2_pressure(pkg([pump], []), ctx(pressure_bar=6)))["result"] == "flag"
+
+
+def test_a_reading_just_short_of_the_limit_is_a_question_until_confirmed():
+    # Luca, 14 Dec 2026 (READ_MARGIN 5%): 11.5 for 12 m3/h read by the AI asks; confirmed, it is a flag as before
+    def duty(flow, status):
+        return item("I8", "pump", "P", duty_flow=v(12, "m3/h"), flow=v(flow, "m3/h", status=status))
+    r = only(c.v1_duty_point(pkg([duty(11.5, "extracted")], []), ctx()))
+    assert (r["result"], r["would_be"], r["params"]["close"]) == ("unclear", "unclear", "5%")
+    assert "too close" in r["reason"] and "please confirm" in comment(r)
+    assert only(c.v1_duty_point(pkg([duty(11.5, "verified")], []), ctx()))["result"] == "flag"
+    assert only(c.v1_duty_point(pkg([duty(11.3, "extracted")], []), ctx()))["would_be"] == "flag"
+    pn = item("I9", "pump", "P", max_pressure=v(9.6, "bar", status="extracted"))
+    assert only(c.v2_pressure(pkg([pn], []), ctx(pressure_bar=10)))["would_be"] == "unclear"
+    # a consultant's rule (and so a BOQ line) on a value just short of it
+    rule = {"rule_id": "CR-1", "family": "pump", "application": "", "kind": "value", "field": "max_pressure",
+            "operator": ">=", "value": "10", "unit": "bar", "effect": "B", "text": "PN 10", "active": "yes"}
+    context = {**ctx(), "consultant": [rule]}
+    assert only(c.p_consultant_rules(pkg([pn], []), context))["would_be"] == "unclear"
+    low = item("I9", "pump", "P", max_pressure=v("PN 6", status="extracted"))
+    assert only(c.p_consultant_rules(pkg([low], []), context))["would_be"] == "flag"
 
 
 def test_v3_info_without_project_temperature_then_pass_or_flag():

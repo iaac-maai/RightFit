@@ -77,6 +77,8 @@ Results: pass, flag, unclear, info. A check passes only on verified values; extr
 | R | Location reminders | the location's delivery documents (RO: declaration, quality certificate, guarantee; ES: CTE 7.2 and RITE 20) as info | RO-PRACTICE-DELIVERY, ES-CTE-7-2, ES-RITE-20 |
 | G | Sustainability credits | what the package shows for LEED, BREEAM and VERDE: supply filter class (SUS-1), zero ODP (SUS-2), GWP at most 10 (SUS-3), refrigerant, GWP, ODP and charge stated (SUS-4), an EPD in the package or the library (SUS-5); a GWP the package doesn't state comes from data/maf/refrigerant_gwp.csv (Regulation (EU) 2024/573, blends by Annex VI) once Luca verified the rows, labelled as such (#35); always info with met, not met, missing or unclear, so it never changes the draft status; project-level sums wait for MAF-12 (docs/sustainability_values.md) | data/maf/sustainability.csv |
 
+A value read by the AI and not yet confirmed that misses its limit in V1, V2, P or Q by no more than 5% (`READ_MARGIN`, Luca, 14 Dec 2026) is a question, not a flag: too close to decide from a reading. Confirmed, it is checked as above.
+
 ### Consultant's rules (check P)
 Rules the consultant adds on top of the law and the checklist: preferences, not requirements, and the answer says so ("the consultant asks"). Luca, 12 Nov 2026: a control panel for pumps is such a preference, not in any normative; other examples are "pumps only Grundfos" or "balancing valves only IMI or Danfoss".
 

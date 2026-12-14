@@ -145,7 +145,10 @@ def open_verdict(r):
 def title(r):
     """The short heading of one check result, or None when it has no comment to head."""
     template = TITLES.get(r["code"])
-    return template.format(**readable(r["params"])) if template and open_verdict(r) else None
+    if not template or not open_verdict(r):
+        return None
+    text = template.format(**readable(r["params"]))
+    return f"{text} (to confirm: close to the limit)" if r["params"].get("close") else text
 
 
 def comment(r):
@@ -160,6 +163,8 @@ def comment(r):
         return None
     params = readable(r["params"])
     text = template.format(**params)
+    if r["params"].get("close"):   # checks.READ_MARGIN: a reading too close to the limit to decide
+        text += f" The value as read is less than {r['params']['close']} short of the limit; please confirm it on the data sheet."
     pages = [s for s in r.get("sources", []) if ", p. " in s]   # a page to open, not only a file name
     if pages:
         text += f" See {'; '.join(pages)}."

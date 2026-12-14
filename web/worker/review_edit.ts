@@ -150,7 +150,7 @@ export async function engine<T extends { error?: string } = Answer>(env: Env, bo
 // The new review goes where the package's page reads it, and its letter and counts to the list of packages
 // Raise when a check changes (checks/maf and maf_checks.ts): a review stored before is run again when it is opened,
 // so a fixed false flag goes away on every package, not only on those someone edits afterwards.
-export const CHECKS_VERSION = "2026-12-14c";
+export const CHECKS_VERSION = "2026-12-14d";
 
 export async function publish(env: Env, projectId: string, code: string, view: View) {
   const c = view.counts;

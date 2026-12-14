@@ -216,7 +216,9 @@ const openVerdict = (r: O) => ["flag", "unclear"].includes(r.result === "unclear
 
 export function title(r: O): string | null {
   const template = typeof r.code === "string" ? get(TITLES, r.code) : null;
-  return template && openVerdict(r) ? format(template, readable(r.params)) : null;
+  if (!template || !openVerdict(r)) return null;
+  const text = format(template, readable(r.params));
+  return get(r.params, "close") ? `${text} (to confirm: close to the limit)` : text;
 }
 
 export function comment(r: O): string | null {
@@ -224,6 +226,8 @@ export function comment(r: O): string | null {
   if (!openVerdict(r) || !template) return null;
   const params = readable(r.params);
   let text = format(template, params);
+  // READ_MARGIN: a reading too close to the limit to decide
+  if (get(r.params, "close")) text += ` The value as read is less than ${str(r.params.close)} short of the limit; please confirm it on the data sheet.`;
   const pages = (r.sources ?? []).filter((s: string) => s.includes(", p. "));   // a page to open, not only a file name
   if (pages.length) text += ` See ${pages.join("; ")}.`;
   return `${text} To close: ${format(get(FIXES, r.code), params)}`;
@@ -247,7 +251,7 @@ export interface Ctx {
   checklist: O[]; library: O; consultant: O[]; sustainability: O[] | null; refrigerant_gwp: O[] | null;
 }
 
-interface ResultArgs { item?: unknown; doc?: unknown; rules?: string[]; code?: string | null; params?: O; blocking?: boolean }
+interface ResultArgs { item?: unknown; doc?: unknown; rules?: string[]; code?: string | null; params?: O; blocking?: boolean; close?: boolean }
 
 function result(check: string, verdict: string, reason: string, inputs: O[] = [], a: ResultArgs = {}): O {
   const sources = new Set(inputs.filter((i) => truthy(get(i, "source"))).map((i) => `${str(i.source)}, p. ${str(i.page)}`));
@@ -258,8 +262,23 @@ function result(check: string, verdict: string, reason: string, inputs: O[] = []
   };
   // AGENTS.md rule 3: pass or flag only on verified inputs; otherwise unclear until someone verifies.
   if ((verdict === "pass" || verdict === "flag") && inputs.some((i) => get(i, "status") !== "verified")) r.result = "unclear";
+  // A value only read, short of its limit by less than READ_MARGIN: too close to decide from a reading, so a question
+  // for the reviewer, not a rejection. Once a person confirms the value, the flag stands (checks.py result).
+  if (a.close && verdict === "flag" && r.result === "unclear") {
+    r.would_be = "unclear";
+    r.reason += `; less than ${pct(READ_MARGIN)} short of the limit as read: too close to decide, check the data sheet`;
+    r.params = { ...r.params, close: pct(READ_MARGIN) };
+  }
   return r;
 }
+
+// Luca, 14 Dec 2026: how far short of a limit a value read by the AI may be and still be a question, not a rejection
+// (idea from Concrete Evidence, whose photo readings that miss a limit by less than their measured error go to an engineer)
+export const READ_MARGIN = 0.05;
+const pct = (f: number) => `${Math.round(f * 100)}%`;
+
+// True when a value is off its limit by no more than READ_MARGIN of the limit (checks.py near)
+const near = (got: number, limit: number) => limit !== 0 && Math.abs(limit - got) <= READ_MARGIN * Math.abs(limit) + 1e-9;
 
 const norm = (text: unknown) => str(text).toUpperCase().replace(/[^A-Z0-9]/g, "");
 
@@ -487,6 +506,15 @@ export function compareAmounts(all: Amount[], asked: Amount, operator: string): 
   return lo <= a + eps ? "pass" : "missing";
 }
 
+// True when a reading that misses a limit is within READ_MARGIN of it (checks.py short_by).
+// shortcut: only ">=" and "<=" (and a flow or pressure asked exactly); an exact "=" on other measures is never close.
+function shortBy(all: Amount[], asked: Amount, operator: string): boolean {
+  const got = all.filter((g) => g[2] === asked[2]);
+  if (operator === "=" && (asked[2] === "flow" || asked[2] === "pressure")) operator = ">=";
+  if (!got.length || (operator !== ">=" && operator !== "<=")) return false;
+  return near(operator === ">=" ? Math.max(...got.map((g) => g[1])) : Math.min(...got.map((g) => g[0])), asked[0]);
+}
+
 const LENGTH_MM: Record<string, number> = { mm: 1.0, cm: 10.0, m: 1000.0 };
 
 // The sides of a size in mm, in the order printed ("7080 x 1080 x 2240", unit "mm (L x W x H)") (checks.py sides)
@@ -518,7 +546,7 @@ function tolerance(ctx: Ctx) {
 function v1(pkg: O, ctx: Ctx) {
   const tol = tolerance(ctx), out: O[] = [];
   for (const item of pkg.items) {
-    const ok: string[] = [], short: string[] = [], missing: string[] = [], inputs: O[] = [], wanted: string[] = [];
+    const ok: string[] = [], short: string[] = [], missing: string[] = [], inputs: O[] = [], wanted: string[] = [], gaps: boolean[] = [];
     for (const [needKey, gotKey] of DUTY_PAIRS) {
       const need = val(item, needKey), got = val(item, gotKey);
       if (!hasValue(need)) continue;
@@ -532,12 +560,13 @@ function v1(pkg: O, ctx: Ctx) {
       const text = `${gotKey} ${fmt(got)} for ${fmt(need)}`;
       const enough = g[0] >= n[0] * (1 - tol);
       (enough ? ok : short).push(text);
+      if (!enough) gaps.push(near(g[0], n[0] * (1 - tol)));
     }
     if (!inputs.length) continue;
     const params = { item: labelOf(item), got: short.join("; "), req: wanted.join("; ") };
     const a = { item: item.id, rules: ["ENG-DUTY-TOL"] };
     if (missing.length) out.push(result("V1", "unclear", `not found in the data sheet: ${missing.join(", ")}`, [], { ...a, code: "V1.missing", params }));
-    else if (short.length) out.push(result("V1", "flag", `below the form's duty: ${short.join("; ")}`, inputs, { ...a, code: "V1.below", params }));
+    else if (short.length) out.push(result("V1", "flag", `below the form's duty: ${short.join("; ")}`, inputs, { ...a, code: "V1.below", params, close: gaps.every(Boolean) }));
     else out.push(result("V1", "pass", `meets the form's duty: ${ok.join("; ")}`, inputs, a));
   }
   return out;
@@ -557,7 +586,7 @@ function v2(pkg: O, ctx: Ctx) {
     } else {
       const got = single(pn)?.[2] === "pressure" ? single(pn)![0] : pn.value; // a bare number is bar
       out.push(result("V2", compare(got, ">=", need) ? "pass" : "flag", `${fmt(pn)} for ${str(need)} bar required`, [pn],
-        { ...a, code: "V2.below", params }));
+        { ...a, code: "V2.below", params, close: near(got, need) }));
     }
   }
   return out;
@@ -775,7 +804,8 @@ const value: Kind = (item, _pkg, rule) => {
   const asked = truthy(rule.unit) ? amounts(rule.value, rule.unit) : [];
   const got = hasValue(v) && asked.length ? amounts(v.value, v.unit) : [];
   if (asked.length && got.length) { // numbers with units, in any spelling or unit of the same measure, ranges included
-    const verdict = compareAmounts(got, asked[0], rule.operator);
+    let verdict = compareAmounts(got, asked[0], rule.operator);
+    if (verdict === "missing" && shortBy(got, asked[0], rule.operator)) verdict = "close"; // the caller asks instead of flagging, while only read
     return [verdict, `${fmt(v)}; asked: ${str(rule.operator)} ${str(rule.value)} ${str(rule.unit)}`.trimEnd(), verdict !== "unclear" ? [v] : []];
   }
   const isNumber = typeof v.value === "number";
@@ -786,7 +816,8 @@ const value: Kind = (item, _pkg, rule) => {
   if (rule.operator === "=") ok = sameWord(v.value, rule.value);
   else if (rule.operator === ">=" || rule.operator === "<=") ok = compare(v.value, rule.operator, float(rule.value));
   else throw keyError(rule.operator);
-  return [ok ? "pass" : "missing", `${fmt(v)}; asked: ${str(rule.operator)} ${str(rule.value)} ${str(rule.unit)}`.trimEnd(), [v]];
+  const close = !ok && rule.operator !== "=" && near(v.value, float(rule.value));
+  return [ok ? "pass" : close ? "close" : "missing", `${fmt(v)}; asked: ${str(rule.operator)} ${str(rule.value)} ${str(rule.unit)}`.trimEnd(), [v]];
 };
 
 const document: Kind = (item, pkg, rule) => {
@@ -817,12 +848,14 @@ function pConsultant(pkg: O, ctx: Ctx) {
       const application = val(item, "application");
       if (truthy(rule.application) && !rule.application.split(";").includes(application.value)) continue;
       let [verdict, reason, inputs] = at(KINDS, rule.kind)(item, pkg, rule) as [string, string, O[]];
+      const close = verdict === "close";
+      if (close) verdict = "missing";
       if ((verdict === "missing" || verdict === "unclear") && rule.effect === "info") verdict = "info"; // an info rule only informs
       else if (verdict === "missing") verdict = "flag";
       // a new list: for a missing document, inputs is the package's own list of documents
       if (truthy(rule.application)) inputs = [...inputs, application];
       out.push(result("P", verdict, `the consultant asks: ${str(rule.text)}; ${reason}`, inputs, {
-        item: item.id, rules: [rule.rule_id], code: "P.rule", params: { item: labelOf(item), text: rule.text }, blocking: rule.effect === "C",
+        item: item.id, rules: [rule.rule_id], code: "P.rule", params: { item: labelOf(item), text: rule.text }, blocking: rule.effect === "C", close,
       }));
     }
   }
@@ -856,10 +889,11 @@ function qBoq(pkg: O) {
         ask = { ...ask, kind: "reminder" };
       }
       let [verdict, reason, inputs] = at(KINDS, ask.kind)(item, pkg, ask) as [string, string, O[]];
-      if (verdict === "missing") verdict = "flag";
+      const close = verdict === "close";
+      if (verdict === "missing" || close) verdict = "flag";
       if (ask.kind === "value" && ESTIMATES.includes(ask.field)) [verdict, reason] = ["info", `the designer's estimate, not a limit; ${reason}`];
       out.push(result("Q", verdict, `${where} asks: ${str(ask.text)} ("${str(ask.quote)}"); ${reason}`, [...inputs, line], {
-        item: item.id, code: "Q.rule", params: { item: labelOf(item), text: ask.text, where },
+        item: item.id, code: "Q.rule", params: { item: labelOf(item), text: ask.text, where }, close,
       }));
     }
   }
