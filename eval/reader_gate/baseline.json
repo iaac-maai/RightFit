@@ -1,0 +1,10 @@
+{
+  "files": {
+    "ingest/prompts/reader.md": "8539b7db32c6d1175aba3a644bb014f3a89b1dcdf0201adcc6dacb158dd22459",
+    "ingest/reader_schema.json": "755d17794101a518d8d93fbbe856c1e9e8228b724a1a5359a3c06afbfa99089f"
+  },
+  "laptop_model": "sonnet",
+  "online_model": "claude-sonnet-5-5",
+  "scored_on": null,
+  "score": null
+}
