@@ -207,10 +207,37 @@ def test_e1_a_value_read_as_text_is_unclear_not_an_error():
     assert "76/73" in results[0]["reason"]
 
 
-def test_v1_and_v2_values_read_as_text_are_unclear():
+def test_v1_two_values_are_unclear_and_v2_reads_pn_as_printed():
     pump = item("I8", "pump", "P", duty_flow=v(10, "m3/h"), flow=v("10/12", "m3/h"), max_pressure=v("PN 10", "bar"))
     assert only(c.v1_duty_point(pkg([pump], []), ctx()))["result"] == "unclear"
-    assert only(c.v2_pressure(pkg([pump], []), ctx(pressure_bar=6)))["result"] == "unclear"
+    assert only(c.v2_pressure(pkg([pump], []), ctx(pressure_bar=6)))["result"] == "pass"   # Luca, 14 Dec 2026
+    unread = item("I8", "pump", "P", max_pressure=v("see table", None))
+    assert only(c.v2_pressure(pkg([unread], []), ctx(pressure_bar=6)))["result"] == "unclear"
+
+
+def test_values_compare_across_spellings_units_and_ranges():
+    # Luca, 14 Dec 2026: a value in the data sheet is never reported missing because of how it is written
+    assert c.amounts("3 x 380-415 V, 50 Hz") == [(380.0, 415.0, "voltage"), (50.0, 50.0, "frequency")]
+    assert c.amounts("3x400V") == [(400.0, 400.0, "voltage")]
+    assert c.amounts("230/400 V") == [(230.0, 230.0, "voltage"), (400.0, 400.0, "voltage")]
+    assert c.amounts("15 m³/h") == [(15.0, 15.0, "flow")]
+    assert c.amounts(4.2, "l/s")[0][0] == 4.2 * 3.6
+    assert c.amounts("PN 16") == [(16.0, 16.0, "pressure")]
+    assert c.amounts("-10 .. +120", "°C") == [(-10.0, 120.0, "temperature")]
+    assert c.amounts("1600 kPa") == [(16.0, 16.0, "pressure")]
+    assert c.amounts("(400 V)") == [(400.0, 400.0, "voltage")] and c.amounts("62 dB(A)")[0][2] == "sound"
+    assert c.temp_range({"value": "0 .. 40 °C", "unit": None}) == (0.0, 40.0)
+    assert c.amounts("IE3") == [] and c.amounts("see page 3") == []
+    asked = (400.0, 400.0, "voltage")
+    assert c.compare_amounts(c.amounts("3 x 380-415 V"), asked, "=") == "pass"
+    assert c.compare_amounts(c.amounts("1 x 230 V"), asked, "=") == "missing"
+    assert c.compare_amounts(c.amounts("380-415 V"), asked, ">=") == "unclear"   # the range straddles it
+    assert c.compare_amounts(c.amounts("15 m3/h"), asked, "=") == "unclear"      # another measure
+    pump = item("B4", "pump", "CME", power=v("4 kW"), max_pressure=v("16 bar"), weight=v(149, "kg"))
+    assert only(consultant([rule("value", "max_pressure", "10", operator=">=", unit="bar")], [pump]))["result"] == "pass"
+    assert only(consultant([rule("value", "max_pressure", "1000", operator=">=", unit="kPa")], [pump]))["result"] == "pass"
+    assert only(consultant([rule("value", "power", "4000", operator="<=", unit="W")], [pump]))["result"] == "pass"
+    assert only(consultant([rule("value", "weight", "150", operator="<=", unit="kg")], [pump]))["result"] == "pass"
 
 
 def test_e1_flags_sfp_over_limit_and_no_filter_warning():
@@ -316,8 +343,12 @@ def test_consultant_value_document_and_reminder_rules():
     pump = item("B2", "pump", "CME", max_pressure=v(10, "bar"), motor_efficiency_class=v("IE3"))
     assert only(consultant([rule("value", "max_pressure", "16", operator=">=", unit="bar")], [pump]))["result"] == "flag"
     assert only(consultant([rule("value", "max_pressure", "10", operator=">=", unit="bar")], [pump]))["result"] == "pass"
-    assert only(consultant([rule("value", "max_pressure", "10", operator=">=", unit="MPa")], [pump]))["result"] == "unclear"
+    assert only(consultant([rule("value", "max_pressure", "10", operator=">=", unit="MPa")], [pump]))["result"] == "flag"   # 10 bar < 100 bar
+    assert only(consultant([rule("value", "max_pressure", "10", operator=">=", unit="l/s")], [pump]))["result"] == "unclear"
     assert only(consultant([rule("value", "motor_efficiency_class", "ie3", operator="=")], [pump]))["result"] == "pass"
+    premium = item("B2", "pump", "CME", motor_efficiency_class=v("IE3 premium efficiency"))
+    assert only(consultant([rule("value", "motor_efficiency_class", "IE3", operator="=")], [premium]))["result"] == "pass"
+    assert only(consultant([rule("value", "motor_efficiency_class", "IE4", operator="=")], [premium]))["result"] == "flag"
     warranty = doc("w.pdf", "warranty", ["CME"])
     assert only(consultant([rule("document", "warranty")], [pump], [warranty]))["result"] == "pass"
     assert only(consultant([rule("document", "warranty")], [pump]))["result"] == "flag"

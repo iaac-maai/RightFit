@@ -269,16 +269,73 @@ def d4_documents_as_listed(pkg, ctx):
 # (what the form asks, what the data sheet gives)
 DUTY_PAIRS = (("duty_flow", "flow"), ("duty_head", "head"),
               ("duty_airflow_supply", "airflow_supply"), ("duty_airflow_extract", "airflow_extract"))
-TO_BASE = {"m3/h": 1.0, "l/s": 3.6, "m": 1.0}  # flows to m3/h, heads in m
-# The same unit as printed in other spellings (the reader copies units as printed): only the spelling, never the value.
-UNIT_SPELLINGS = {"m3/h": ("m3/h", "m³/h", "mc/h", "mch", "m3/ora", "mc/ora", "mc/oră"), "l/s": ("l/s", "l/sec"),
-                  "m": ("m", "mca", "mwc", "mh2o", "m.c.a.", "mcolapa")}
+# Every unit RightFit compares, as printed, with what it measures and its factor to that measure's base unit. Values
+# in different spellings or units of the same measure compare after conversion; other measures never compare.
+UNITS = {
+    "flow": ({"m3/h": 1.0, "m³/h": 1.0, "mc/h": 1.0, "mch": 1.0, "m3/ora": 1.0, "mc/ora": 1.0, "mc/oră": 1.0,
+              "l/s": 3.6, "l/sec": 3.6, "l/min": 0.06, "l/h": 0.001}),
+    "head": {"m": 1.0, "mca": 1.0, "mwc": 1.0, "mh2o": 1.0, "mcolapa": 1.0},
+    "pressure": {"bar": 1.0, "mbar": 0.001, "kpa": 0.01, "mpa": 10.0, "pa": 0.00001},
+    "power": {"kw": 1.0, "w": 0.001},
+    "voltage": {"v": 1.0, "kv": 1000.0},
+    "current": {"a": 1.0},
+    "frequency": {"hz": 1.0},
+    "mass": {"kg": 1.0, "t": 1000.0},
+    "temperature": {"°c": 1.0, "ºc": 1.0, "c": 1.0},
+    "sound": {"db(a)": 1.0, "dba": 1.0, "db": 1.0},
+    "percent": {"%": 1.0},
+}
+AMOUNT = re.compile(r"(?<![\d.,])([-+]?\d+(?:[.,]\d+)?)\s*(?:(\.\.+|-|\u2013|\u00f7|/)\s*([-+]?\d+(?:[.,]\d+)?))?"
+                    r"\s*([a-wyzA-WYZ\u00b0\u00ba%][a-zA-Z0-9\u00b0\u00ba\u00b3\u0103/%().]*)?")
+PN = re.compile(r"\bPN\s*(\d+(?:[.,]\d+)?)", re.I)
 
 
-def unit_of(v):
-    """The unit of a value in the spelling TO_BASE uses, or None when it is none of them."""
-    u = str(v.get("unit") or "").strip().lower().replace(" ", "")
-    return next((base for base, spellings in UNIT_SPELLINGS.items() if u in spellings), None)
+def measure(unit):
+    """(measure, factor to its base unit) for a unit as printed, or None."""
+    u = str(unit or "").strip().lower().replace(" ", "").replace(".", "").rstrip(",;")
+    u = u[:-1] if u.endswith(")") and "(" not in u else u   # "(400 V)": the bracket closes the text, not the unit
+    return next(((name, units[u]) for name, units in UNITS.items() if u in units), None)
+
+
+def amounts(value, unit=None):
+    """The amounts a value gives, each (low, high, measure) in the measure's base unit: a number with its unit, or
+    text as printed ("3 x 380-415 V", "15 m³/h", "PN 10", "230/400 V": two amounts, "5 .. 60 °C": a range). A number
+    printed with no unit takes the reading's own unit. Text that names no known unit gives none."""
+    if value is None or isinstance(value, bool) or value == "":
+        return []
+    if isinstance(value, (int, float)):
+        m = measure(unit)
+        return [(value * m[1], value * m[1], m[0])] if m else []
+    text, out = str(value), []
+    out += [(float(n.replace(",", ".")), float(n.replace(",", ".")), "pressure") for n in PN.findall(text)]
+    for lo, sep, hi, u in AMOUNT.findall(PN.sub(" ", text)):
+        m = measure(u) if u else measure(unit)
+        if not m:
+            continue
+        a, b = float(lo.replace(",", ".")) * m[1], float((hi or lo).replace(",", ".")) * m[1]
+        out += [(a, a, m[0]), (b, b, m[0])] if sep == "/" else [(min(a, b), max(a, b), m[0])]
+    return out
+
+
+def compare_amounts(got, asked, operator):
+    """pass, missing or unclear: what the reading gives against one asked amount of the same measure. "=" passes when
+    a range or one of the values covers it; ">=" and "<=" pass or fail only when the whole range does."""
+    got = [g for g in got if g[2] == asked[2]]
+    if not got:
+        return "unclear"
+    a, eps = asked[0], 1e-9
+    if operator == "=":
+        return "pass" if any(lo - eps <= a <= hi + eps for lo, hi, _ in got) else "missing"
+    lo, hi = min(g[0] for g in got), max(g[1] for g in got)
+    if operator == ">=":
+        return "pass" if lo >= a - eps else "missing" if hi < a - eps else "unclear"
+    return "pass" if hi <= a + eps else "missing" if lo > a + eps else "unclear"
+
+
+def single(v):
+    """The one amount a reading gives, or None (none, several, or a range)."""
+    got = amounts(v["value"], v.get("unit")) if has(v) else []
+    return got[0] if len(got) == 1 and got[0][0] == got[0][1] else None
 
 
 def tolerance(ctx):
@@ -297,11 +354,12 @@ def v1_duty_point(pkg, ctx):
             if not has(need):
                 continue
             inputs += [need, got]
-            if not (is_num(got) and is_num(need)) or not unit_of(got) or not unit_of(need):
+            g, n = single(got), single(need)
+            if not g or not n or g[2] != n[2] or g[2] not in ("flow", "head"):
                 missing.append(got_key)
                 continue
             text = f"{got_key} {fmt(got)} for {fmt(need)}"
-            enough = got["value"] * TO_BASE[unit_of(got)] >= need["value"] * TO_BASE[unit_of(need)] * (1 - tol)
+            enough = g[0] >= n[0] * (1 - tol)
             (ok if enough else short).append(text)
         if not inputs:
             continue
@@ -330,11 +388,12 @@ def v2_pressure(pkg, ctx):
             seen = fmt(pn) if has(pn) else "not found"
             out.append(result("V2", "info", f"no requirement given; data sheet: {seen}", item=item["id"],
                               rules=["CL-05"]))
-        elif not is_num(pn):
+        elif not (single(pn) and single(pn)[2] == "pressure") and not is_num(pn):
             out.append(result("V2", "unclear", f"maximum working pressure not found as a number ({fmt(pn) if has(pn) else pn['note']})", item=item["id"],
                               rules=["CL-05"], code="V2.missing", params=params))
         else:
-            verdict = "pass" if pn["value"] >= need else "flag"
+            got = single(pn)[0] if single(pn) and single(pn)[2] == "pressure" else pn["value"]   # a bare number is bar
+            verdict = "pass" if got >= need else "flag"
             out.append(result("V2", verdict, f"{fmt(pn)} for {need} bar required", [pn], item=item["id"],
                               rules=["CL-05"], code="V2.below", params=params))
     return out
@@ -347,7 +406,11 @@ TEMP_RANGE = re.compile(r"([-+]?\d+(?:[.,]\d+)?)\s*\.\.\s*([-+]?\d+(?:[.,]\d+)?)
 def temp_range(v):
     """(low, high) in °C from a reading like '5 .. 60', or None when it can't be read."""
     m = TEMP_RANGE.search(str(v["value"])) if has(v) and v["unit"] == "°C" else None
-    return tuple(float(x.replace(",", ".")) for x in m.groups()) if m else None
+    if m:
+        return tuple(float(x.replace(",", ".")) for x in m.groups())
+    # as printed otherwise ("0 .. 40 °C", "-10...+110 °C" with no unit of its own): the one temperature range it gives
+    spans = [(lo, hi) for lo, hi, what in (amounts(v["value"], v.get("unit")) if has(v) else []) if what == "temperature" and lo < hi]
+    return spans[0] if len(spans) == 1 else None
 
 
 # Pumps that move domestic hot water (Luca, 12 Nov 2026): the recirculation pump, and the pump between the hot water
@@ -576,40 +639,23 @@ def _brand(item, pkg, rule):
     return ("pass" if ok else "missing"), f"brand {item['brand']}; accepted: {rule['value'].replace(';', ', ')}", []
 
 
-VOLTS = re.compile(r"(\d+(?:\.\d+)?)\s*(?:([-–/])\s*(\d+(?:\.\d+)?))?\s*V\b")
-
-
-def volt_spans(text):
-    """The voltages a text gives: "3 x 380-415 V" a range, "230/400 V" two values, "400 V" one (Luca, 14 Dec 2026:
-    a motor rated 380-415 V is supplied at 400 V)."""
-    spans = []
-    for lo, sep, hi in VOLTS.findall(str(text)):
-        if sep in ("-", "–"):
-            spans.append((float(lo), float(hi)))
-        else:
-            spans += [(float(x), float(x)) for x in (lo, hi) if x]
-    return spans
-
-
-def _voltage(item, rule):
-    """A voltage the BOQ asks, against the data sheet's rated voltage as printed (a range covers the values in it)."""
-    v = val(item, "voltage")
-    asked = volt_spans(f"{rule['value']} {rule['unit'] or 'V'}")
-    got = volt_spans(f"{v['value']} {v['unit'] or ''}") if has(v) else []
-    if not asked or not got:
-        return "unclear", f"voltage: {fmt(v) if has(v) else 'not found'}", []
-    ok = any(lo <= asked[0][0] <= hi for lo, hi in got)
-    return ("pass" if ok else "missing"), f"{fmt(v)}; asked: {rule['value']} {rule['unit']}".rstrip(), [v]
+def same_word(text, asked):
+    """A class or word asked, as printed or inside a longer text: "IE3" in "IE3 premium efficiency" (Luca, 14 Dec)."""
+    words = [norm(w) for w in re.split(r"[\s,;/()]+", str(text))]
+    return norm(text) == norm(asked) or norm(asked) in words
 
 
 def _value(item, pkg, rule):
-    if rule["field"] == "voltage" and rule["operator"] == "=" and (rule["unit"] or "V") == "V":
-        return _voltage(item, rule)
     v = val(item, rule["field"])
+    asked = amounts(rule["value"], rule["unit"]) if rule["unit"] else []
+    got = amounts(v["value"], v["unit"]) if has(v) and asked else []
+    if asked and got:   # numbers with units, in any spelling or unit of the same measure, ranges included
+        verdict = compare_amounts(got, asked[0], rule["operator"])
+        return verdict, f"{fmt(v)}; asked: {rule['operator']} {rule['value']} {rule['unit']}".rstrip(), [v] if verdict != "unclear" else []
     if not has(v) or (v["unit"] or "") != rule["unit"] or (rule["operator"] != "=" and not is_num(v)):
         return "unclear", f"{rule['field'].replace('_', ' ')}: {fmt(v) if has(v) else 'not found'}", []
     # "=" compares text too (a class such as IE3); ">=" and "<=" compare numbers in the rule's unit.
-    ok = (norm(v["value"]) == norm(rule["value"]) if rule["operator"] == "=" else
+    ok = (same_word(v["value"], rule["value"]) if rule["operator"] == "=" else
           OPERATORS[rule["operator"]](v["value"], float(rule["value"])))
     return ("pass" if ok else "missing"), f"{fmt(v)}; asked: {rule['operator']} {rule['value']} {rule['unit']}".rstrip(), [v]
 

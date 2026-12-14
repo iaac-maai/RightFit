@@ -378,14 +378,69 @@ function d4(pkg: O) {
 // ---------------------------------------------------------------- V and E: values
 
 const DUTY_PAIRS = [["duty_flow", "flow"], ["duty_head", "head"], ["duty_airflow_supply", "airflow_supply"], ["duty_airflow_extract", "airflow_extract"]];
-const TO_BASE: O = { "m3/h": 1.0, "l/s": 3.6, m: 1.0 };
-// The same unit as printed in other spellings (the reader copies units as printed): only the spelling, never the value.
-const UNIT_SPELLINGS: [string, string[]][] = [["m3/h", ["m3/h", "m³/h", "mc/h", "mch", "m3/ora", "mc/ora", "mc/oră"]], ["l/s", ["l/s", "l/sec"]],
-  ["m", ["m", "mca", "mwc", "mh2o", "m.c.a.", "mcolapa"]]];
+// Every unit RightFit compares, as printed, with what it measures and its factor to that measure's base unit
+// (checks.py UNITS): values in different spellings or units of the same measure compare after conversion.
+const UNITS: [string, Record<string, number>][] = [
+  ["flow", { "m3/h": 1.0, "m³/h": 1.0, "mc/h": 1.0, mch: 1.0, "m3/ora": 1.0, "mc/ora": 1.0, "mc/oră": 1.0, "l/s": 3.6, "l/sec": 3.6, "l/min": 0.06, "l/h": 0.001 }],
+  ["head", { m: 1.0, mca: 1.0, mwc: 1.0, mh2o: 1.0, mcolapa: 1.0 }],
+  ["pressure", { bar: 1.0, mbar: 0.001, kpa: 0.01, mpa: 10.0, pa: 0.00001 }],
+  ["power", { kw: 1.0, w: 0.001 }],
+  ["voltage", { v: 1.0, kv: 1000.0 }],
+  ["current", { a: 1.0 }],
+  ["frequency", { hz: 1.0 }],
+  ["mass", { kg: 1.0, t: 1000.0 }],
+  ["temperature", { "°c": 1.0, "ºc": 1.0, c: 1.0 }],
+  ["sound", { "db(a)": 1.0, dba: 1.0, db: 1.0 }],
+  ["percent", { "%": 1.0 }],
+];
+const AMOUNT = /(?<![\d.,])([-+]?\d+(?:[.,]\d+)?)\s*(?:(\.\.+|-|\u2013|\u00f7|\/)\s*([-+]?\d+(?:[.,]\d+)?))?\s*([a-wyzA-WYZ\u00b0\u00ba%][a-zA-Z0-9\u00b0\u00ba\u00b3\u0103\/%().]*)?/g;
+const PN = /\bPN\s*(\d+(?:[.,]\d+)?)/gi;
+type Amount = [number, number, string];
 
-function unitOf(v: O): string | null {
-  const u = String(v.unit ?? "").trim().toLowerCase().replace(/\s/g, "");
-  return UNIT_SPELLINGS.find(([, spellings]) => spellings.includes(u))?.[0] ?? null;
+function measure(unit: unknown): [string, number] | null {
+  let u = String(unit ?? "").trim().toLowerCase().replace(/ /g, "").replace(/\./g, "").replace(/[,;]+$/, "");
+  if (u.endsWith(")") && !u.includes("(")) u = u.slice(0, -1); // "(400 V)": the bracket closes the text, not the unit
+  for (const [name, units] of UNITS) if (Object.hasOwn(units, u)) return [name, units[u]];
+  return null;
+}
+
+const toNumber = (n: string) => Number(n.replace(",", "."));
+
+// The amounts a value gives, each [low, high, measure] in the measure's base unit (checks.py amounts)
+export function amounts(value: unknown, unit?: unknown): Amount[] {
+  if (value === null || value === undefined || typeof value === "boolean" || value === "") return [];
+  if (typeof value === "number") {
+    const m = measure(unit);
+    return m ? [[value * m[1], value * m[1], m[0]]] : [];
+  }
+  const text = String(value), out: Amount[] = [];
+  for (const [, n] of text.matchAll(PN)) out.push([toNumber(n), toNumber(n), "pressure"]);
+  for (const [, lo, sep, hi, u] of text.replace(PN, " ").matchAll(AMOUNT)) {
+    const m = u ? measure(u) : measure(unit);
+    if (!m) continue;
+    const a = toNumber(lo) * m[1], b = toNumber(hi ?? lo) * m[1];
+    if (sep === "/") out.push([a, a, m[0]], [b, b, m[0]]);
+    else out.push([Math.min(a, b), Math.max(a, b), m[0]]);
+  }
+  return out;
+}
+
+// pass, missing or unclear: "=" passes when a range or one of the values covers it; ">=" and "<=" pass or fail
+// only when the whole range does (checks.py compare_amounts)
+export function compareAmounts(all: Amount[], asked: Amount, operator: string): string {
+  const got = all.filter((g) => g[2] === asked[2]);
+  if (!got.length) return "unclear";
+  const a = asked[0], eps = 1e-9;
+  if (operator === "=") return got.some(([lo, hi]) => lo - eps <= a && a <= hi + eps) ? "pass" : "missing";
+  const lo = Math.min(...got.map((g) => g[0])), hi = Math.max(...got.map((g) => g[1]));
+  if (operator === ">=") return lo >= a - eps ? "pass" : hi < a - eps ? "missing" : "unclear";
+  return hi <= a + eps ? "pass" : lo > a + eps ? "missing" : "unclear";
+}
+
+// The one amount a reading gives, or null (none, several, or a range)
+function single(v: O): Amount | null {
+  const got = hasValue(v) ? amounts(v.value, v.unit) : [];
+  return got.length === 1 && got[0][0] === got[0][1] ? got[0] : null;
 }
 
 function tolerance(ctx: Ctx) {
@@ -401,12 +456,13 @@ function v1(pkg: O, ctx: Ctx) {
       const need = val(item, needKey), got = val(item, gotKey);
       if (!hasValue(need)) continue;
       inputs.push(need, got);
-      if (!(isNum(got) && isNum(need)) || !unitOf(got) || !unitOf(need)) {
+      const g = single(got), n = single(need);
+      if (!g || !n || g[2] !== n[2] || !["flow", "head"].includes(g[2])) {
         missing.push(gotKey);
         continue;
       }
       const text = `${gotKey} ${fmt(got)} for ${fmt(need)}`;
-      const enough = compare(times(got.value, TO_BASE[unitOf(got)!]), ">=", times(times(need.value, TO_BASE[unitOf(need)!]), 1 - tol));
+      const enough = g[0] >= n[0] * (1 - tol);
       (enough ? ok : short).push(text);
     }
     if (!inputs.length) continue;
@@ -428,10 +484,11 @@ function v2(pkg: O, ctx: Ctx) {
     const a = { item: item.id, rules: ["CL-05"] };
     if (need === null) {
       out.push(result("V2", "info", `no requirement given; data sheet: ${hasValue(pn) ? fmt(pn) : "not found"}`, [], a));
-    } else if (!isNum(pn)) {
+    } else if (!(single(pn)?.[2] === "pressure") && !isNum(pn)) {
       out.push(result("V2", "unclear", `maximum working pressure not found as a number (${hasValue(pn) ? fmt(pn) : str(at(pn, "note"))})`, [], { ...a, code: "V2.missing", params }));
     } else {
-      out.push(result("V2", compare(pn.value, ">=", need) ? "pass" : "flag", `${fmt(pn)} for ${str(need)} bar required`, [pn],
+      const got = single(pn)?.[2] === "pressure" ? single(pn)![0] : pn.value; // a bare number is bar
+      out.push(result("V2", compare(got, ">=", need) ? "pass" : "flag", `${fmt(pn)} for ${str(need)} bar required`, [pn],
         { ...a, code: "V2.below", params }));
     }
   }
@@ -442,7 +499,10 @@ const TEMP_RANGE = /([-+]?\d+(?:[.,]\d+)?)\s*\.\.\s*([-+]?\d+(?:[.,]\d+)?)/;
 
 function tempRange(v: O): [number, number] | null {
   const m = hasValue(v) && v.unit === "°C" ? str(v.value).match(TEMP_RANGE) : null;
-  return m ? [float(m[1].replace(",", ".")), float(m[2].replace(",", "."))] : null;
+  if (m) return [float(m[1].replace(",", ".")), float(m[2].replace(",", "."))];
+  // as printed otherwise ("0 .. 40 °C" with no unit of its own): the one temperature range it gives
+  const spans = (hasValue(v) ? amounts(v.value, v.unit) : []).filter(([lo, hi, what]) => what === "temperature" && lo < hi);
+  return spans.length === 1 ? [spans[0][0], spans[0][1]] : null;
 }
 
 const DHW = ["dhw_circulation", "dhw_charging"];
@@ -635,35 +695,23 @@ const brand: Kind = (item, _pkg, rule) => {
   return [ok ? "pass" : "missing", `brand ${str(item.brand)}; accepted: ${rule.value.replaceAll(";", ", ")}`, []];
 };
 
-// The voltages a text gives: "3 x 380-415 V" a range, "230/400 V" two values, "400 V" one (checks.py volt_spans)
-export function voltSpans(text: string): [number, number][] {
-  const spans: [number, number][] = [];
-  for (const [, lo, sep, hi] of text.matchAll(/(\d+(?:\.\d+)?)\s*(?:([-–/])\s*(\d+(?:\.\d+)?))?\s*V\b/g)) {
-    if (sep === "-" || sep === "–") spans.push([Number(lo), Number(hi)]);
-    else for (const x of [lo, hi]) if (x) spans.push([Number(x), Number(x)]);
-  }
-  return spans;
-}
-
-// A voltage the BOQ asks, against the data sheet's rated voltage as printed (a range covers the values in it)
-const voltage = (item: O, rule: O): [string, string, O[]] => {
-  const v = val(item, "voltage");
-  const asked = voltSpans(`${str(rule.value)} ${truthy(rule.unit) ? str(rule.unit) : "V"}`);
-  const got = hasValue(v) ? voltSpans(`${str(v.value)} ${truthy(v.unit) ? str(v.unit) : ""}`) : [];
-  if (!asked.length || !got.length) return ["unclear", `voltage: ${hasValue(v) ? fmt(v) : "not found"}`, []];
-  const ok = got.some(([lo, hi]) => lo <= asked[0][0] && asked[0][0] <= hi);
-  return [ok ? "pass" : "missing", `${fmt(v)}; asked: ${str(rule.value)} ${str(rule.unit)}`.trimEnd(), [v]];
-};
+// A class or word asked, as printed or inside a longer text: "IE3" in "IE3 premium efficiency" (checks.py same_word)
+const sameWord = (text: unknown, asked: unknown) => norm(text) === norm(asked) || str(text).split(/[\s,;/()]+/).map(norm).includes(norm(asked));
 
 const value: Kind = (item, _pkg, rule) => {
-  if (rule.field === "voltage" && rule.operator === "=" && (truthy(rule.unit) ? rule.unit : "V") === "V") return voltage(item, rule);
   const v = val(item, rule.field);
+  const asked = truthy(rule.unit) ? amounts(rule.value, rule.unit) : [];
+  const got = hasValue(v) && asked.length ? amounts(v.value, v.unit) : [];
+  if (asked.length && got.length) { // numbers with units, in any spelling or unit of the same measure, ranges included
+    const verdict = compareAmounts(got, asked[0], rule.operator);
+    return [verdict, `${fmt(v)}; asked: ${str(rule.operator)} ${str(rule.value)} ${str(rule.unit)}`.trimEnd(), verdict !== "unclear" ? [v] : []];
+  }
   const isNumber = typeof v.value === "number";
   if (!hasValue(v) || (truthy(v.unit) ? v.unit : "") !== rule.unit || (rule.operator !== "=" && !isNumber)) {
     return ["unclear", `${rule.field.replaceAll("_", " ")}: ${hasValue(v) ? fmt(v) : "not found"}`, []];
   }
   let ok: boolean;
-  if (rule.operator === "=") ok = norm(v.value) === norm(rule.value);
+  if (rule.operator === "=") ok = sameWord(v.value, rule.value);
   else if (rule.operator === ">=" || rule.operator === "<=") ok = compare(v.value, rule.operator, float(rule.value));
   else throw keyError(rule.operator);
   return [ok ? "pass" : "missing", `${fmt(v)}; asked: ${str(rule.operator)} ${str(rule.value)} ${str(rule.unit)}`.trimEnd(), [v]];
