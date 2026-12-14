@@ -35,7 +35,7 @@ A project holds its MAF packages, its BOQ and its rules. For each package RightF
 
 - reads the form (.xls) and every attachment, and keeps each value with its file, page, a short quote and a status. A value stays `extracted` until a person confirms it;
 - checks the documents: the ones the law asks for, whether a declaration names the product, whether a certificate is still valid on the review date and at delivery, the approval for contact with drinking water where a pump needs one, and whether each attachment is what the form says it is;
-- checks the values: the duty point, the pressure rating, the liquid temperature and the ecodesign limits of air handling units;
+- checks the values: the duty point, the pressure rating, the liquid temperature, the voltage, the sizes and the ecodesign limits of air handling units. Values compare as numbers with their measure, in any spelling, unit or range (see [how values are compared](#how-values-are-compared));
 - checks how the parts work together: whether a pump needs a separate control panel (then BMS and the starting method come with the panel and are not flagged on the pump), whether the refrigerant of a DX coil matches its outdoor units (K1), whether the AHU's control signal matches the DX kit (K2), whether the DX kit is listed for the outdoor unit submitted with it (K3), whether the parts of an AHU outdoors stand the project's lowest outdoor temperature (O1), and whether an outdoor casing has a declared corrosion class (O2);
 - on a reviewer's request, looks on the makers' sites for the papers a package leaves out (the EU declaration, the drinking water approval, whether PED or ATEX applies) and brings each one back as an AI suggestion with its link, page and quote, to accept or reject;
 - checks the reviewers' checklist, the consultant's own rules and what the product's BOQ line asks for;
@@ -46,8 +46,9 @@ A project holds its MAF packages, its BOQ and its rules. For each package RightF
 - marks on the BOQ where each line stands: approved, submitted, returned, or with no form yet;
 - shows what the package does and does not show for the LEED, BREEAM and VERDE credits (check G), as information only: it never changes the draft letter. When the package names a refrigerant but not its GWP, the value comes from the table of Regulation (EU) 2024/573, labelled as such, and counts only once Luca has confirmed that row;
 - on a new revision, brings back the previous revision's comments, each marked resolved, not resolved or to check;
+- shows red only when a document shows something wrong; what a data sheet does not state is a question for the reviewer, not a problem;
 - times each package on the site (upload, AI reading, review up to the answer), on the package page and as a CSV;
-- gives every approved pump a handover record with a QR code: the answer and its date, the values a person confirmed and the approved documents, and a pump passport where delivery, installation and warranty are entered by hand and confirmed by the reviewers.
+- gives every approved pump a handover record with a QR code: the answer and its date, the values a person confirmed and the approved documents, and a pump passport, opened as a booklet from its QR code, where delivery, installation and warranty are entered by hand and confirmed by the reviewers.
 
 A check passes only on confirmed values. Until then it shows what the result would be.
 
@@ -88,6 +89,12 @@ Everything a reviewer does happens in RightFit online, at https://rightfit.hacka
 ### Overview and the scoreboard
 
 The Overview answers "what is waiting for me" first: each form still without an answer, with its draft letter and its number of problems and questions, and the latest fit check. Below it the team, with what each role may do, and who can be brought in. The scoreboard counts what the team did with RightFit, never what RightFit did alone: the real problems kept in an answer, the packages answered and added, the floor freed by a smaller set swapped in Revit, how often a second reviewer agreed, and each person's active days, with a few badges (the first MAF checked, ten reviews, the first clash found in Revit).
+
+### The Packages list: right-click and ticks
+
+![The Packages list of the example project with a package right-clicked: Open, Open in a new tab, Copy the form number, Copy the link, Show the BOQ lines it covers, The answer form to save as PDF, Record the answer A, B or C, and Correct the form number or revision](docs/images/packages_menu.png)
+
+Since 14 Dec every package, BOQ line and rule has a right-click menu. A package opens (or opens in a new tab), copies its form number or link, shows the BOQ lines its form covers, gives the answer form as a PDF, records the answer A, B or C, corrects the form number or revision, is read again or deleted. Each menu shows only what the person's role allows, by the same rules as the package's own page. Ticks pick several packages to read or delete at once. A BOQ line copies itself, shows only its chapter, section or status, finds its producer and opens the forms that cover it; a rule copies itself, opens the official text, or switches a consultant's own rule on or off.
 
 ### The review in three steps
 
@@ -195,7 +202,7 @@ flowchart LR
 
 The site is one Cloudflare Worker that serves the React page and answers `/api/...`. Before it reads D1 or R2 it checks the account, that the terms were accepted, the person's role in the project and, for a locked project, the team password. Since 9 Dec the MAF checks run in that Worker: `web/worker/maf_checks.ts` and `maf_review.ts` are `checks/maf/`, `app/review_core.py` and `app/engine.py` ported line by line to TypeScript. The Python stays the original, and a test (`web/worker/maf_engine.test.ts`) runs both on P01, P02 and 400 made-up variants on every push and fails on any difference. The Python engine is a second Worker with no address of its own, which only the site's Worker can call: it keeps the booster sizing, reads the form (.xls) and checks the AI reader's answer. A package can be added on the site and read there too: **Read with RightFit** takes the text of each PDF page with pdf.js, asks the AI reader (Sonnet, through the Anthropic API) and refuses any answer the validator rejects; every value stays `extracted` or `unclear` until a person ticks it. A package goes in as its files, as one zip or as several zips at once (each its own package, read one after another). The reader quotes a value only the form states from the form itself, takes a pump's duty point from the data sheet, and finds the package's BOQ lines by duty point, then by the form's position; a BOQ file can be added or replaced on the site too, its lines kept without prices. Until its answer is recorded, a package added on the site can be read again, have a file taken out, have its form number and revision corrected, or be deleted. Scans that need OCR, the page marks and the page images still come from the laptop, which reads a package with the Claude command line and puts the project online with one button (`web/scripts/import_project.py`), sending only what is new and keeping what was confirmed or decided online. **Find what's missing** on a package asks the same model, with web search, for the papers the package leaves out (`web/worker/find.ts`). Agents reach the same checks through the MCP server (`app/mcp_server.py`), which only reads.
 
-It is built like the AI Methods hackathon app, a Cloudflare Worker with a React page, Better Auth and D1, on Luca's Cloudflare account. On the laptop it runs with `npm run dev` in `web/`, and `npm test` there runs its 158 tests; [`web/README.md`](web/README.md) has the steps.
+It is built like the AI Methods hackathon app, a Cloudflare Worker with a React page, Better Auth and D1, on Luca's Cloudflare account. On the laptop it runs with `npm run dev` in `web/`, and `npm test` there runs its 172 tests; [`web/README.md`](web/README.md) has the steps.
 
 ### One tick, there and back
 
@@ -293,6 +300,20 @@ Training finds one weight per n-gram for each page type, balanced so a rare type
 
 The AI reader is a different thing: a general language model (through the Claude command line on the laptop, or the Anthropic API online), asked for each value with its unit, the file, the page and the quoted line, as JSON. Its answers are kept as `extracted` and count only once a person confirms them; a stricter schema and validator for it are in review.
 
+### Inside RightFit, drawn from a project's own data
+
+Management has a page for RightFit's own team, Inside RightFit, that draws how RightFit works with the numbers of a project the admin is a member of (`web/src/pages/InsideFlows.tsx`, since 14 Dec). The diagrams come in column by column and dots run along their lines; they stay still for people who ask their system for less motion.
+
+![The path of package P01 played step by step: its seven files, what was read from them, the 14 checks, the rules behind them, draft B, the reviewer's three AI ideas to decide and the answer; each step is picked in turn and explained below with the package's own numbers](docs/images/inside_path.gif)
+
+<sub>Play the path: the package, the readings, the checks, the rules, the draft, the reviewer and the answer, each step with the package's own numbers. Recorded on the example project, P01 and P02.</sub>
+
+![From a finding to its rule and its page: P01's three red problems and its dashed questions, each joined to the rule behind it and to the file where it is found](docs/images/inside_finding.gif)
+
+<sub>From a finding to its rule and its page: red is a problem a document shows, dashed violet a question for the reviewer.</sub>
+
+The page also draws the project's packages as bands from their discipline to RightFit's draft and the reviewer's answer, every package as a bar of its readings (confirmed or to confirm) and its open findings, the revisions with the comments carried from the previous one, the time each package took (upload, AI reading, active review), where the BOQ lines stand as a ring, and the fit check between Revit and the site.
+
 ### How a value travels
 
 ```mermaid
@@ -310,6 +331,23 @@ stateDiagram-v2
     end note
 ```
 
+### How values are compared
+
+Since 14 Dec a value compares as a number with its measure, whatever way the form, the data sheet or the BOQ prints it (`checks/maf/checks.py`, `measure`, `amounts`, `compare_amounts`, `compare_sides`; rules set by Luca):
+
+| What is asked | What the document gives | Result |
+|---|---|---|
+| 400 V | a rated range of 380 to 415 V | pass: the range covers it |
+| a head of 50 mCA | a pressure in bar | compared, with 1 bar = 10 mCA |
+| PN 10 | PN 16 | pass: a higher rating than the minimum passes |
+| a flow and a head (the duty point) | the data sheet's operating point | pass only when the data sheet gives at least what is asked; more flow or head passes |
+| a limit with ≥ or ≤ | a range | pass when any part of the range reaches the limit |
+| sizes, such as 2000 × 1000 × 2200 mm | the product's sizes | side by side: one limit for every side, or each side against its own |
+| a class, such as IE3 | "IE3 premium efficiency" | pass: the word is found inside the longer text |
+| m³/h, mc/h, mCA, mH2O, °C ranges such as "0 .. 40 °C" | any of these spellings | the same units |
+
+Different measures never compare, and text that names no known unit stays unclear, with what was read. Red is kept for what a document shows to be wrong; a data sheet that does not state a value gives a question for the reviewer, not a problem. A booster set with no drinking water approval in the package is a question too. Reviews made with older checks run again when they are opened, so a package shows today's rules.
+
 ### How the draft letter is decided
 
 ```mermaid
@@ -326,7 +364,7 @@ flowchart TD
     class G person
 ```
 
-Written rules, not a model (`checks/maf/status.py`). The letter is computed twice: on the values as they stand, and on what they would be once confirmed.
+Written rules, not a model (`checks/maf/status.py`). Only a flag from a document that shows something wrong is red; what a document leaves unsaid is a question. The letter is computed twice: on the values as they stand, and on what they would be once confirmed.
 
 ### The Revit link
 
@@ -454,10 +492,13 @@ The terms, privacy policy, data processing agreement, cookie policy and legal no
 | The AI reader's instructions, the shape of its answer and its validator; check G for the sustainability credits and the GWP table of Regulation (EU) 2024/573 | [`ingest/`](ingest/), [`checks/maf/`](checks/maf/), [`data/maf/`](data/maf/) | 9 Dec 2026 |
 | The handover record with its QR code and the pump passport | [`web/`](web/) | 9 Dec 2026 |
 | Reading a package online, Find what's missing, the MAF checks in TypeScript in the site's Worker, and the checks for the control panel, K1, K2, O1 and O2 | [`web/worker/`](web/worker/), [`checks/maf/`](checks/maf/) | 9 Dec 2026 |
-| K3, zips and several zips at once, the BOQ read and added on the site, correcting, reading again and deleting a package, the answer as a PDF, the time per package, the previous revision's comments, the chatbot baseline's results and the session sheet for a new reviewer | [`web/`](web/), [`checks/maf/`](checks/maf/), [`eval/`](eval/) | 10 Dec 2026 |
 | The limits and ethics check and the narrative draft | [`docs/limits_and_ethics.md`](docs/limits_and_ethics.md), [`docs/narrative.md`](docs/narrative.md) | 9 Dec 2026 |
+| K3, zips and several zips at once, the BOQ read and added on the site, correcting, reading again and deleting a package, the answer as a PDF, the time per package, the previous revision's comments, the chatbot baseline's results and the session sheet for a new reviewer | [`web/`](web/), [`checks/maf/`](checks/maf/), [`eval/`](eval/) | 10 Dec 2026 |
+| The pump passport as a booklet from its QR code | [`web/src/pages/Booklet.tsx`](web/src/pages/Booklet.tsx) | 10 Dec 2026 |
+| The final presentation as one offline file | [`docs/presentation/`](docs/presentation/) | 13 Dec 2026 |
+| Values compared by measure, unit and range; red only for what a document shows; right-click menus and ticks; reading again for missing values; Inside RightFit drawn and animated | [`checks/maf/`](checks/maf/), [`web/`](web/) | 14 Dec 2026 |
 
-## Where we are (10 Dec 2026)
+## Where we are (14 Dec 2026)
 
 - Two packages are read and checked by a person: P01, a set of Grundfos pumps, and P02, an air handling unit with its outdoor units, at revision 4. Luca confirmed 95 of 116 values and all 15 documents; 21 values are not stated in the documents and stay unclear. On those confirmed values RightFit drafts B for both, where Luca's own reference answer is A (`eval/reference_answers/`): the gap is what we study next.
 - 51 packages of the same project are in RightFit online, in a locked project, with their original files and the BOQ lines.
@@ -470,7 +511,9 @@ The terms, privacy policy, data processing agreement, cookie policy and legal no
 - On 10 Dec the proof of concept (#18) ran on a package RightFit had never seen, a MAGNA3 pump: sent as a zip in 7 s and read online in 1 min 22 s. What stopped it became fixes the same day (zips, the duty point from the form and the data sheet, the BOQ line by duty).
 - The chatbot baseline is scored on P01 and P02 (`eval/chatbot_baseline/results.md`): every chatbot answered C on both, RightFit drafts B, Luca's answer is A. The session sheet for a new reviewer and a practising one is in `eval/reviewer_session/protocol.md` (#21, #22).
 - A pump on the primary of a domestic hot water exchanger is read as circulation, so it no longer asks for the drinking water approval.
-- 298 tests for the Python part (`pytest`, 9 skipped) and 158 for RightFit online (`npm test` in `web/`) pass.
+- Since 14 Dec values compare as numbers with their measure, in any spelling, unit or range, and red is kept for what a document shows to be wrong; a value a data sheet does not state is a question. A package that already has its answer can be read again for the values it never had, without touching what a person confirmed.
+- The final presentation is one offline file with its animations (`docs/presentation/index.html`: arrows to move, N for the speaker notes, F for full screen).
+- 301 tests for the Python part (`pytest`, 9 skipped) and 172 for RightFit online (`npm test` in `web/`) pass.
 - All the packages come from one project, so for now the results are a demonstration, not an evaluation.
 
 The project started as a kitchen hood selector. On 5 Nov 2026 the team moved it to MAF review, and the hood version stays in the Git history.
