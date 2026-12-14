@@ -274,8 +274,9 @@ DUTY_PAIRS = (("duty_flow", "flow"), ("duty_head", "head"),
 UNITS = {
     "flow": ({"m3/h": 1.0, "m³/h": 1.0, "mc/h": 1.0, "mch": 1.0, "m3/ora": 1.0, "mc/ora": 1.0, "mc/oră": 1.0,
               "l/s": 3.6, "l/sec": 3.6, "l/min": 0.06, "l/h": 0.001}),
-    "head": {"m": 1.0, "mca": 1.0, "mwc": 1.0, "mh2o": 1.0, "mcolapa": 1.0},
-    "pressure": {"bar": 1.0, "mbar": 0.001, "kpa": 0.01, "mpa": 10.0, "pa": 0.00001},
+    # a pump's head and a pressure are one measure: 1 bar = 10 mCA (Luca, 14 Dec 2026)
+    "pressure": {"bar": 1.0, "mbar": 0.001, "kpa": 0.01, "mpa": 10.0, "pa": 0.00001,
+                 "m": 0.1, "mca": 0.1, "mwc": 0.1, "mh2o": 0.1, "mcolapa": 0.1},
     "power": {"kw": 1.0, "w": 0.001},
     "voltage": {"v": 1.0, "kv": 1000.0},
     "current": {"a": 1.0},
@@ -287,7 +288,7 @@ UNITS = {
 }
 AMOUNT = re.compile(r"(?<![\d.,])([-+]?\d+(?:[.,]\d+)?)\s*(?:(\.\.+|-|\u2013|\u00f7|/)\s*([-+]?\d+(?:[.,]\d+)?))?"
                     r"\s*([a-wyzA-WYZ\u00b0\u00ba%][a-zA-Z0-9\u00b0\u00ba\u00b3\u0103/%().]*)?")
-PN = re.compile(r"\bPN\s*(\d+(?:[.,]\d+)?)", re.I)
+PN = re.compile(r"\bPN\s*(\d+(?:[.,]\d+)?)(?:\s*[-\u2013/]\s*(\d+(?:[.,]\d+)?))?", re.I)
 
 
 def measure(unit):
@@ -307,7 +308,9 @@ def amounts(value, unit=None):
         m = measure(unit)
         return [(value * m[1], value * m[1], m[0])] if m else []
     text, out = str(value), []
-    out += [(float(n.replace(",", ".")), float(n.replace(",", ".")), "pressure") for n in PN.findall(text)]
+    for lo, hi in PN.findall(text):
+        a, b = float(lo.replace(",", ".")), float((hi or lo).replace(",", "."))
+        out.append((min(a, b), max(a, b), "pressure"))
     for lo, sep, hi, u in AMOUNT.findall(PN.sub(" ", text)):
         m = measure(u) if u else measure(unit)
         if not m:
@@ -318,18 +321,42 @@ def amounts(value, unit=None):
 
 
 def compare_amounts(got, asked, operator):
-    """pass, missing or unclear: what the reading gives against one asked amount of the same measure. "=" passes when
-    a range or one of the values covers it; ">=" and "<=" pass or fail only when the whole range does."""
+    """pass, missing or unclear: what the reading gives against one asked amount of the same measure (Luca, 14 Dec
+    2026). "=" passes when a range or one of the values covers it; a flow or a pressure asked exactly passes when the
+    data sheet gives at least as much. ">=" and "<=" pass when any part of the range reaches the limit."""
     got = [g for g in got if g[2] == asked[2]]
     if not got:
         return "unclear"
     a, eps = asked[0], 1e-9
+    if operator == "=" and asked[2] in ("flow", "pressure"):
+        operator = ">="
     if operator == "=":
         return "pass" if any(lo - eps <= a <= hi + eps for lo, hi, _ in got) else "missing"
     lo, hi = min(g[0] for g in got), max(g[1] for g in got)
     if operator == ">=":
-        return "pass" if lo >= a - eps else "missing" if hi < a - eps else "unclear"
-    return "pass" if hi <= a + eps else "missing" if lo > a + eps else "unclear"
+        return "pass" if hi >= a - eps else "missing"
+    return "pass" if lo <= a + eps else "missing"
+
+
+LENGTH_MM = {"mm": 1.0, "cm": 10.0, "m": 1000.0}
+
+
+def sides(value, unit):
+    """The sides of a size in mm, in the order printed ("7080 x 1080 x 2240", unit "mm (L x W x H)"), or []."""
+    u = re.match(r"\s*(mm|cm|m)\b", str(unit or "")) or re.search(r"\d\s*(mm|cm|m)\b", str(value))
+    if not u:
+        return []
+    return [float(n.replace(",", ".")) * LENGTH_MM[u.group(1)] for n in re.findall(r"\d+(?:[.,]\d+)?", str(value))]
+
+
+def compare_sides(got, asked, operator):
+    """Each side of the product against the limit asked (Luca, 14 Dec 2026): one limit for every side, or three limits
+    side by side. "=" is an exact size."""
+    if len(got) != 3 or len(asked) not in (1, 3):
+        return "unclear"
+    limits = asked * 3 if len(asked) == 1 else asked
+    check = {">=": lambda g, a: g >= a - 1e-9, "<=": lambda g, a: g <= a + 1e-9, "=": lambda g, a: abs(g - a) <= 1e-9}
+    return "pass" if all(check[operator](g, a) for g, a in zip(got, limits)) else "missing"
 
 
 def single(v):
@@ -355,7 +382,7 @@ def v1_duty_point(pkg, ctx):
                 continue
             inputs += [need, got]
             g, n = single(got), single(need)
-            if not g or not n or g[2] != n[2] or g[2] not in ("flow", "head"):
+            if not g or not n or g[2] != n[2] or g[2] not in ("flow", "pressure"):
                 missing.append(got_key)
                 continue
             text = f"{got_key} {fmt(got)} for {fmt(need)}"
@@ -647,6 +674,10 @@ def same_word(text, asked):
 
 def _value(item, pkg, rule):
     v = val(item, rule["field"])
+    if rule["field"] == "dimensions" and rule["operator"] in (">=", "<=", "="):
+        verdict = compare_sides(sides(v["value"], v["unit"]) if has(v) else [], sides(rule["value"], rule["unit"]),
+                                rule["operator"])
+        return verdict, f"dimensions: {fmt(v) if has(v) else 'not found'}; asked: {rule['operator']} {rule['value']} {rule['unit']}".rstrip(), [v] if verdict != "unclear" else []
     asked = amounts(rule["value"], rule["unit"]) if rule["unit"] else []
     got = amounts(v["value"], v["unit"]) if has(v) and asked else []
     if asked and got:   # numbers with units, in any spelling or unit of the same measure, ranges included

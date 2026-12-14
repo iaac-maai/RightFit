@@ -382,8 +382,8 @@ const DUTY_PAIRS = [["duty_flow", "flow"], ["duty_head", "head"], ["duty_airflow
 // (checks.py UNITS): values in different spellings or units of the same measure compare after conversion.
 const UNITS: [string, Record<string, number>][] = [
   ["flow", { "m3/h": 1.0, "m³/h": 1.0, "mc/h": 1.0, mch: 1.0, "m3/ora": 1.0, "mc/ora": 1.0, "mc/oră": 1.0, "l/s": 3.6, "l/sec": 3.6, "l/min": 0.06, "l/h": 0.001 }],
-  ["head", { m: 1.0, mca: 1.0, mwc: 1.0, mh2o: 1.0, mcolapa: 1.0 }],
-  ["pressure", { bar: 1.0, mbar: 0.001, kpa: 0.01, mpa: 10.0, pa: 0.00001 }],
+  // a pump's head and a pressure are one measure: 1 bar = 10 mCA (Luca, 14 Dec 2026)
+  ["pressure", { bar: 1.0, mbar: 0.001, kpa: 0.01, mpa: 10.0, pa: 0.00001, m: 0.1, mca: 0.1, mwc: 0.1, mh2o: 0.1, mcolapa: 0.1 }],
   ["power", { kw: 1.0, w: 0.001 }],
   ["voltage", { v: 1.0, kv: 1000.0 }],
   ["current", { a: 1.0 }],
@@ -394,7 +394,7 @@ const UNITS: [string, Record<string, number>][] = [
   ["percent", { "%": 1.0 }],
 ];
 const AMOUNT = /(?<![\d.,])([-+]?\d+(?:[.,]\d+)?)\s*(?:(\.\.+|-|\u2013|\u00f7|\/)\s*([-+]?\d+(?:[.,]\d+)?))?\s*([a-wyzA-WYZ\u00b0\u00ba%][a-zA-Z0-9\u00b0\u00ba\u00b3\u0103\/%().]*)?/g;
-const PN = /\bPN\s*(\d+(?:[.,]\d+)?)/gi;
+const PN = /\bPN\s*(\d+(?:[.,]\d+)?)(?:\s*[-\u2013/]\s*(\d+(?:[.,]\d+)?))?/gi;
 type Amount = [number, number, string];
 
 function measure(unit: unknown): [string, number] | null {
@@ -414,7 +414,10 @@ export function amounts(value: unknown, unit?: unknown): Amount[] {
     return m ? [[value * m[1], value * m[1], m[0]]] : [];
   }
   const text = String(value), out: Amount[] = [];
-  for (const [, n] of text.matchAll(PN)) out.push([toNumber(n), toNumber(n), "pressure"]);
+  for (const [, lo, hi] of text.matchAll(PN)) {
+    const a = toNumber(lo), b = toNumber(hi ?? lo);
+    out.push([Math.min(a, b), Math.max(a, b), "pressure"]);
+  }
   for (const [, lo, sep, hi, u] of text.replace(PN, " ").matchAll(AMOUNT)) {
     const m = u ? measure(u) : measure(unit);
     if (!m) continue;
@@ -425,16 +428,35 @@ export function amounts(value: unknown, unit?: unknown): Amount[] {
   return out;
 }
 
-// pass, missing or unclear: "=" passes when a range or one of the values covers it; ">=" and "<=" pass or fail
-// only when the whole range does (checks.py compare_amounts)
+// pass, missing or unclear (checks.py compare_amounts, Luca 14 Dec 2026): "=" passes when a range or one of the
+// values covers it; a flow or a pressure asked exactly passes when the data sheet gives at least as much; ">=" and
+// "<=" pass when any part of the range reaches the limit
 export function compareAmounts(all: Amount[], asked: Amount, operator: string): string {
   const got = all.filter((g) => g[2] === asked[2]);
   if (!got.length) return "unclear";
   const a = asked[0], eps = 1e-9;
+  if (operator === "=" && (asked[2] === "flow" || asked[2] === "pressure")) operator = ">=";
   if (operator === "=") return got.some(([lo, hi]) => lo - eps <= a && a <= hi + eps) ? "pass" : "missing";
   const lo = Math.min(...got.map((g) => g[0])), hi = Math.max(...got.map((g) => g[1]));
-  if (operator === ">=") return lo >= a - eps ? "pass" : hi < a - eps ? "missing" : "unclear";
-  return hi <= a + eps ? "pass" : lo > a + eps ? "missing" : "unclear";
+  if (operator === ">=") return hi >= a - eps ? "pass" : "missing";
+  return lo <= a + eps ? "pass" : "missing";
+}
+
+const LENGTH_MM: Record<string, number> = { mm: 1.0, cm: 10.0, m: 1000.0 };
+
+// The sides of a size in mm, in the order printed ("7080 x 1080 x 2240", unit "mm (L x W x H)") (checks.py sides)
+function sides(value: unknown, unit: unknown): number[] {
+  const u = str(unit ?? "").match(/^\s*(mm|cm|m)\b/) ?? str(value).match(/\d\s*(mm|cm|m)\b/);
+  if (!u) return [];
+  return [...str(value).matchAll(/\d+(?:[.,]\d+)?/g)].map(([n]) => toNumber(n) * LENGTH_MM[u[1]]);
+}
+
+// Each side of the product against the limit asked: one limit for every side, or three side by side (checks.py compare_sides)
+function compareSides(got: number[], asked: number[], operator: string): string {
+  if (got.length !== 3 || (asked.length !== 1 && asked.length !== 3)) return "unclear";
+  const limits = asked.length === 1 ? [asked[0], asked[0], asked[0]] : asked;
+  const ok = (g: number, a: number) => (operator === ">=" ? g >= a - 1e-9 : operator === "<=" ? g <= a + 1e-9 : Math.abs(g - a) <= 1e-9);
+  return got.every((g, i) => ok(g, limits[i])) ? "pass" : "missing";
 }
 
 // The one amount a reading gives, or null (none, several, or a range)
@@ -457,7 +479,7 @@ function v1(pkg: O, ctx: Ctx) {
       if (!hasValue(need)) continue;
       inputs.push(need, got);
       const g = single(got), n = single(need);
-      if (!g || !n || g[2] !== n[2] || !["flow", "head"].includes(g[2])) {
+      if (!g || !n || g[2] !== n[2] || !["flow", "pressure"].includes(g[2])) {
         missing.push(gotKey);
         continue;
       }
@@ -700,6 +722,10 @@ const sameWord = (text: unknown, asked: unknown) => norm(text) === norm(asked) |
 
 const value: Kind = (item, _pkg, rule) => {
   const v = val(item, rule.field);
+  if (rule.field === "dimensions" && [">=", "<=", "="].includes(rule.operator)) {
+    const verdict = compareSides(hasValue(v) ? sides(v.value, v.unit) : [], sides(rule.value, rule.unit), rule.operator);
+    return [verdict, `dimensions: ${hasValue(v) ? fmt(v) : "not found"}; asked: ${str(rule.operator)} ${str(rule.value)} ${str(rule.unit)}`.trimEnd(), verdict !== "unclear" ? [v] : []];
+  }
   const asked = truthy(rule.unit) ? amounts(rule.value, rule.unit) : [];
   const got = hasValue(v) && asked.length ? amounts(v.value, v.unit) : [];
   if (asked.length && got.length) { // numbers with units, in any spelling or unit of the same measure, ranges included

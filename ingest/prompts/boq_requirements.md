@@ -8,6 +8,8 @@ For each thing the line asks for, give:
 - value and unit: the number and its unit for a value, the brands separated by ; for a brand, else "";
 - quote: the exact words of the line it comes from, at most 15 words.
 
+A size limit takes field dimensions, the limits as printed in value ("1300 x 700 x 1000" or one number for every side) and their unit ("mm").
+
 A motor power is the designer's estimate: give it as a value with operator "="; the check shows it as information.
 
 Do not list the duty (flow and head), the quantity or the unit of measure: other checks cover them. Never guess a value that is not written in the line. If the line asks for nothing else, return an empty list.

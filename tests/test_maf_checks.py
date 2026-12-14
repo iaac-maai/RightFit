@@ -231,7 +231,19 @@ def test_values_compare_across_spellings_units_and_ranges():
     asked = (400.0, 400.0, "voltage")
     assert c.compare_amounts(c.amounts("3 x 380-415 V"), asked, "=") == "pass"
     assert c.compare_amounts(c.amounts("1 x 230 V"), asked, "=") == "missing"
-    assert c.compare_amounts(c.amounts("380-415 V"), asked, ">=") == "unclear"   # the range straddles it
+    assert c.compare_amounts(c.amounts("380-415 V"), asked, ">=") == "pass"   # Luca: the range reaches it
+    assert c.compare_amounts(c.amounts("PN 6-16"), (10.0, 10.0, "pressure"), ">=") == "pass"
+    assert c.compare_amounts(c.amounts("PN 6"), (10.0, 10.0, "pressure"), ">=") == "missing"
+    # a flow or a pressure asked exactly: more is fine, less is not; 1 bar = 10 mCA
+    assert c.compare_amounts(c.amounts("16 m3/h"), (15.0, 15.0, "flow"), "=") == "pass"
+    assert c.compare_amounts(c.amounts("14.8 m3/h"), (15.0, 15.0, "flow"), "=") == "missing"
+    assert c.compare_amounts(c.amounts("50 mCA"), c.amounts("5 bar")[0], ">=") == "pass"
+    # each side of a size against the limit
+    big = item("B5", "pump", "CME", dimensions=v("1200 x 650 x 1100", "mm (L x W x H)"))
+    assert only(consultant([rule("value", "dimensions", "1300", operator="<=", unit="mm")], [big]))["result"] == "pass"
+    assert only(consultant([rule("value", "dimensions", "1.15", operator="<=", unit="m")], [big]))["result"] == "flag"
+    assert only(consultant([rule("value", "dimensions", "1300 x 700 x 1000", operator="<=", unit="mm")], [big]))["result"] == "flag"
+    assert only(consultant([rule("value", "dimensions", "1300", operator="<=", unit="mm")], [item("B6", "pump", "CME")]))["result"] == "unclear"
     assert c.compare_amounts(c.amounts("15 m3/h"), asked, "=") == "unclear"      # another measure
     pump = item("B4", "pump", "CME", power=v("4 kW"), max_pressure=v("16 bar"), weight=v(149, "kg"))
     assert only(consultant([rule("value", "max_pressure", "10", operator=">=", unit="bar")], [pump]))["result"] == "pass"

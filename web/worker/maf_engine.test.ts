@@ -45,6 +45,8 @@ const ASKS: O[] = [
   { kind: "value", field: "head", operator: "=", value: "50", unit: "m", text: "head 50 m", quote: "H=50 mCA" },
   { kind: "value", field: "voltage", operator: "=", value: "400", unit: "V", text: "supply voltage is 400 V", quote: "3x400V" },
   { kind: "value", field: "max_pressure", operator: ">=", value: "1000", unit: "kPa", text: "PN 10", quote: "PN10" },
+  { kind: "value", field: "dimensions", operator: "<=", value: "1300", unit: "mm", text: "fits 1.3 m", quote: "max 1300 mm" },
+  { kind: "value", field: "flow", operator: "=", value: "15", unit: "m3/h", text: "flow 15", quote: "Q=15" },
   { kind: "included", field: "controller_included", text: "control panel included", quote: "cu tablou de comanda" },
   { kind: "included", field: "pressure_sensor", text: "pressure sensor", quote: "senzor de presiune" },
   { kind: "brand", value: "Grundfos", text: "Grundfos", quote: "tip Grundfos" },
@@ -85,7 +87,8 @@ function variant(rnd: () => number, base: { packages: O[]; tables: O }): O {
       set("float_switch", [true, false]);
       set("motor_efficiency_class", ["IE3", "IE3 premium efficiency", "IE2", null]);
       set("liquid_temp_range", ["0 .. 40 °C", "-10...+110 °C", "5 .. 60", null]);
-      set("max_pressure", [10, "PN 10", "16 bar", "1000 kPa", "see table", null]);
+      set("dimensions", ["1200 x 650 x 1100", "1,2 x 0,65 x 1,1 m", "see drawing", null]);
+      set("max_pressure", [10, "PN 10", "PN 6-16", "50 mCA", "16 bar", "1000 kPa", "see table", null]);
       set("flow", [15, "15 m³/h", "4.2 l/s", "10/12", null]);
       set("voltage", ["1x230", "3x400", 400, null, "3 x 380-415 V, 50 Hz", "230/400 V", "1 x 230 V"]);
     }
