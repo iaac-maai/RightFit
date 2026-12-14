@@ -7,8 +7,8 @@
   "online_model": "claude-sonnet-5-5",
   "scored_on": "2026-12-14",
   "score": {
-    "right": 62,
-    "wrong": 23,
+    "right": 71,
+    "wrong": 14,
     "missed": 10,
     "invented": 1
   }
