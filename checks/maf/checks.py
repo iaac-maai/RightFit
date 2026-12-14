@@ -531,6 +531,7 @@ def c_checklist(pkg, ctx):
 
 
 # Pumps that need an approval for drinking water (Luca, 12 Nov 2026): booster sets and the hot water pumps.
+# For a booster set a missing approval is a question for the reviewer, not a problem (Luca, 14 Dec 2026).
 # Heating and cooling circulation pumps do not.
 DRINKING_WATER = ("booster",) + DHW
 
@@ -553,6 +554,10 @@ def h1_drinking_water(pkg, ctx):
         if found:
             out.append(result("H1", "pass", f"approved for drinking water: {', '.join(d['file'] for d in found)}",
                               with_matches(found, item) + [application], item=item["id"], rules=ids))
+        elif application["value"] == "booster":   # Luca, 14 Dec 2026: for a booster set a question, not a problem
+            out.append(result("H1", "unclear", f"no approval for contact with drinking water names {item['model']} "
+                              f"(it is used as a {application['value']}); ask whether one is needed", [application],
+                              item=item["id"], rules=ids, code="H1.ask", params={"item": label_of(item)}))
         else:
             out.append(result("H1", "flag", f"no approval for contact with drinking water names {item['model']} "
                               f"(it is used as a {application['value']})", [application], item=item["id"], rules=ids,

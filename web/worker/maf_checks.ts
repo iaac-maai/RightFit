@@ -109,6 +109,7 @@ const TEMPLATES: O = {
   "V3.outside": "The liquid temperature range of {item} ({got}) does not reach the {req} required.",
   "V3.missing": "Please state the liquid temperature range of {item}.",
   "H1.missing": "Please attach the document that approves {item} for contact with drinking water.",
+    "H1.ask": "Please confirm whether {item} needs an approval for contact with drinking water (aviz sanitar) and attach it if so.",
   "E1.hrs": "The heat recovery efficiency of {item} ({got} %) is below the {req} % minimum of Regulation (EU) 1253/2014.",
   "E1.sfp": "SFPint of {item} ({got}) exceeds SFPint_limit ({req}).",
   "E1.filter": "Please confirm the filter warning for {item}.",
@@ -143,7 +144,7 @@ const TITLES: O = {
   "V1.below": "Duty point not reached", "V1.missing": "Duty point not shown",
   "V2.below": "Working pressure too low", "V2.missing": "Working pressure not stated",
   "V3.outside": "Liquid temperature outside the project range", "V3.missing": "Liquid temperature range not stated",
-  "H1.missing": "No approval for drinking water",
+  "H1.missing": "No approval for drinking water", "H1.ask": "Drinking water approval: needed?",
   "E1.hrs": "Heat recovery below the minimum", "E1.sfp": "SFPint above the limit",
   "E1.filter": "Filter warning not confirmed", "E1.missing": "{What} not stated",
   "C.CL-01": "Exact model not marked on the data sheet", "C.CL-03": "Where it is used is not stated",
@@ -613,6 +614,9 @@ function h1(pkg: O, ctx: Ctx) {
     if (found.length) {
       out.push(result("H1", "pass", `approved for drinking water: ${join(", ", found.map((d: O) => d.file))}`,
         [...withMatches(found, item), application], { item: item.id, rules: ids }));
+    } else if (application.value === "booster") { // Luca, 14 Dec 2026: for a booster set a question, not a problem
+      out.push(result("H1", "unclear", `no approval for contact with drinking water names ${str(item.model)} (it is used as a ${str(application.value)}); ask whether one is needed`,
+        [application], { item: item.id, rules: ids, code: "H1.ask", params: { item: labelOf(item) } }));
     } else {
       out.push(result("H1", "flag", `no approval for contact with drinking water names ${str(item.model)} (it is used as a ${str(application.value)})`,
         [application], { item: item.id, rules: ids, code: "H1.missing", params: { item: labelOf(item) } }));

@@ -155,7 +155,9 @@ def test_h1_asks_booster_sets_only_for_a_drinking_water_approval():
     booster = item("I9", "pump", "CME 15-2", application=v("booster"))
     drainage = item("I10", "pump", "AP12", application=v("drainage"))
     r = only(c.h1_drinking_water(pkg([booster, drainage], []), ctx()))
-    assert (r["result"], r["code"], r["item"], r["rules"]) == ("flag", "H1.missing", "I9", ["RO-OMS275-DW"])
+    assert (r["result"], r["code"], r["item"], r["rules"]) == ("unclear", "H1.ask", "I9", ["RO-OMS275-DW"])
+    dhw = item("I12", "pump", "TP 32", application=v("dhw_circulation"))
+    assert only(c.h1_drinking_water(pkg([dhw], []), ctx()))["code"] == "H1.missing"
     approval = doc("aviz.pdf", "drinking_water_approval", ["CME 15-2"])
     assert only(c.h1_drinking_water(pkg([booster], [approval]), ctx()))["result"] == "pass"
 
