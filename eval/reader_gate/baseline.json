@@ -5,6 +5,11 @@
   },
   "laptop_model": "sonnet",
   "online_model": "claude-sonnet-5-5",
-  "scored_on": null,
-  "score": null
+  "scored_on": "2026-12-14",
+  "score": {
+    "right": 62,
+    "wrong": 23,
+    "missed": 10,
+    "invented": 1
+  }
 }

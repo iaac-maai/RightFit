@@ -6,3 +6,4 @@ Prompt is the first 8 characters of the sha256 of `ingest/prompts/reader.md`. Er
 
 | date | model laptop / online | prompt | right | wrong | missed | invented | result | errors |
 |---|---|---|---|---|---|---|---|---|
+| 2026-12-14 | sonnet / claude-sonnet-5-5 | 8539b7db | 62 | 23 | 10 | 1 | kept | P01-1.used_for wrong, P01-1.voltage wrong, P01-1.bms_protocol wrong, P01-2.used_for wrong, P01-2.voltage wrong, P01-2.max_pressure wrong, P01-3.used_for wrong, P01-3.voltage wrong, P01-4.used_for wrong, P01-4.voltage wrong, P02-1.used_for wrong, P02-1.external_pressure_supply wrong, P02-1.external_pressure_extract wrong, P02-1.filter_supply wrong, P02-1.filter_extract wrong, P02-1.filter_warning wrong, P02-1.energy_class wrong, P02-1.sound_power invented, P02-1.voltage wrong, P02-1.starting_method wrong, P02-2.used_for wrong, P02-2.refrigerant_charge wrong, P02-2.voltage wrong, P02-3.used_for wrong |

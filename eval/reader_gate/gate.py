@@ -66,10 +66,13 @@ def same(confirmed, read):
 
 def score(confirmed_pkg, read_pkg):
     """right / wrong / missed on the confirmed values, invented where Luca found the value not stated."""
-    read_items = {i["id"]: i["values"] for i in read_pkg.get("items", [])}
+    read_list = read_pkg.get("items", [])
+    read_items = {i["id"]: i["values"] for i in read_list}
     out = {"right": 0, "wrong": 0, "missed": 0, "invented": 0, "errors": []}
-    for item in confirmed_pkg["items"]:
-        got = read_items.get(item["id"], {})
+    for n, item in enumerate(confirmed_pkg["items"]):
+        # The reader names items its own way ("hydro_multi_e"), the confirmed files "P01-1": then the n-th item read
+        # is the n-th confirmed, both in the order of the form.
+        got = read_items.get(item["id"]) or (read_list[n]["values"] if n < len(read_list) else {})
         for key, c in item["values"].items():
             r = got.get(key) or {}
             has = r.get("value") is not None

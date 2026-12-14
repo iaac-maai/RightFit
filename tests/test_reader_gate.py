@@ -46,3 +46,12 @@ def test_a_reader_is_kept_only_if_not_worse():
     assert not_worse({**old, "right": 81, "missed": 9}, old)
     assert not not_worse({**old, "right": 79, "missed": 11}, old)
     assert not not_worse({**old, "wrong": 4, "invented": 4}, old)
+
+
+def test_items_named_by_the_reader_are_matched_in_form_order():
+    confirmed = {"items": [{"id": "P01-1", "values": {"flow": {"value": 15, "unit": "m3/h", "status": "verified"}}},
+                           {"id": "P01-2", "values": {"flow": {"value": 8, "unit": "m3/h", "status": "verified"}}}]}
+    read = {"items": [{"id": "hydro_multi_e", "values": {"flow": {"value": 15, "unit": "m3/h"}}},
+                      {"id": "dpk_stormwater", "values": {"flow": {"value": 9, "unit": "m3/h"}}}]}
+    s = score(confirmed, read)
+    assert (s["right"], s["wrong"], s["missed"]) == (1, 1, 0)
