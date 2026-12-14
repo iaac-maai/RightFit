@@ -417,5 +417,8 @@
 .pk-table .pk-tick { width: 28px; }
 .pk-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: var(--pale); border-bottom: 1px solid var(--line); font-size: 13px; }
 .pk-said { font-size: 13px; color: var(--ink-2); }
+.pk-pill.late { background: #fbe9e6; color: #b3321f; }
+.pk-late { color: #b3321f; font-size: 12.5px; }
+.pk-term { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 8px 16px; font-size: 13px; color: var(--ink-2); border-bottom: 1px solid var(--line); }
 .pk-hint { padding: 8px 16px; font-size: 12.5px; color: var(--label); border-bottom: 1px solid var(--line); }
 .pk-fix { display: grid; gap: 12px; }

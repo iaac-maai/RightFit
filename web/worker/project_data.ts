@@ -9,6 +9,7 @@ import { CHECKS_VERSION, recheck } from "./review_edit";
 import { offers, type Elsewhere, type Pkg } from "./reuse";
 import { REVIEWERS, isAdmin, mayAddPackage, mayChangeReview, mayChangeRules, mayUseProducts } from "./roles";
 import { sameText, teamCookie, teamUnlocked } from "./team";
+import { DEFAULT_DEADLINE, MAX_DAYS, validDeadline } from "./deadline_rules";
 
 const TYPES: Record<string, string> = {
   pdf: "application/pdf", xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -56,6 +57,8 @@ export async function dataRoute(request: Request, env: Env, user: User, path: st
   if (path === "/api/team/unlock" && method === "POST") return unlock(request, env, user);
   const dpa = path.match(/^\/api\/projects\/([\w-]+)\/dpa$/);
   if (dpa && method === "POST") return acceptDpa(request, env, dpa[1], user);
+  const deadline = path.match(/^\/api\/projects\/([\w-]+)\/deadline$/);
+  if (deadline && method === "POST") return setDeadline(request, env, deadline[1], user);
   const answer = path.match(/^\/api\/projects\/([\w-]+)\/packages\/(P\d+)\/answer$/);
   if (answer && method === "POST") return recordAnswer(request, env, answer[1], answer[2], user);
   const pg = path.match(/^\/api\/projects\/([\w-]+)\/pages\/(P\d+)\/(\d{1,3})\/(\d{1,4})\.png$/);
@@ -104,6 +107,8 @@ async function packages(env: Env, projectId: string, me: MemberRow) {
        FROM package p LEFT JOIN form_answer a ON a.project_id = p.project_id AND a.code = p.code
       WHERE p.project_id = ? ORDER BY p.code`,
   ).bind(projectId).all<{ items: string; uploadedAt: string | null; uploadedBy: string | null; answer: string | null }>();
+  const terms = await env.DB.prepare("SELECT answer_days AS days, answer_working AS working FROM project WHERE id = ?")
+    .bind(projectId).first<{ days: number; working: number }>();
   // what the right-click menu offers on each row, by the same rules as the package's own page (onePackage below);
   // reading checks the files itself (worker/read.ts) and says what is missing
   return json({
@@ -113,6 +118,7 @@ async function packages(env: Env, projectId: string, me: MemberRow) {
         mayDelete: open && (REVIEWERS.includes(me.role) || uploadedBy === me.user_id) };
     }),
     mayAdd: mayAddPackage(me.role), mayAnswer: mayChangeReview(me.role),
+    deadline: terms ? { days: terms.days, working: Boolean(terms.working) } : DEFAULT_DEADLINE, mayDeadline: mayChangeRules(me.role),
   });
 }
 
@@ -319,6 +325,21 @@ async function recordAnswer(request: Request, env: Env, projectId: string, code:
     logged(env, user.id, "package.answered", projectId, { code, answer }),
   ]);
   return json({ answer: answer === null ? null : { answer, answeredAt: at, answeredBy: user.name } });
+}
+
+// POST /api/projects/:id/deadline {days, working}: the contractual time to answer a form; the consultant sets it
+async function setDeadline(request: Request, env: Env, projectId: string, user: User) {
+  const me = await access(request, env, projectId, user);
+  if (me instanceof Response) return me;
+  if (!mayChangeRules(me.role)) return json({ error: "Only the consultant sets the time to answer a form." }, 403);
+  const body = await readBody(request);
+  const d = validDeadline(body.days, body.working);
+  if (!d) return json({ error: `The time to answer is a whole number of days, 1 to ${MAX_DAYS}.` }, 400);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE project SET answer_days = ?, answer_working = ? WHERE id = ?").bind(d.days, d.working ? 1 : 0, projectId),
+    logged(env, user.id, "project.deadline", projectId, { ...d }),
+  ]);
+  return json({ deadline: d });
 }
 
 // POST /api/team/unlock {password}: the team password, checked on the server; five wrong tries in 15 minutes wait

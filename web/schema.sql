@@ -23,7 +23,9 @@ create table if not exists project (
   dpa_version text not null,     -- the data processing agreement the consultant accepted for their organisation
   dpa_accepted_by text not null, -- that consultant's user id
   dpa_accepted_at text not null,
-  locked integer not null default 0  -- 1: the project's data opens only with the team password as well
+  locked integer not null default 0, -- 1: the project's data opens only with the team password as well
+  answer_days integer not null default 14,   -- the contractual time to answer a form (migrations/0011)
+  answer_working integer not null default 0  -- 1: those days are working days, Monday to Friday
 );
 
 -- A person in a project, with their role there; invited_by is the member who brought them in (empty for the

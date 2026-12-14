@@ -10,6 +10,7 @@ import { TimingSummary } from "./Timing";
 import { plural } from "../format";
 import type { BoqLine, PackageRow } from "../types";
 import { key, type Entry, type Status } from "../../worker/register";
+import { DEFAULT_DEADLINE, MAX_DAYS, wait, type Deadline, type Wait } from "../../worker/deadline_rules";
 import { NO_FILTERS, fromQuery, haystack, isZero, marked, parseSearch, shows as lineShows, toQuery, type Filters } from "../boq";
 
 export const fileUrl = (projectId: string, code: string, name: string, page?: number) =>
@@ -62,13 +63,24 @@ export function TeamLock({ name, onUnlocked }: { name: string; onUnlocked: () =>
   );
 }
 
-type Show = "all" | "waiting" | "unread" | "answered";
-const SHOW: [Show, string][] = [["all", "All"], ["waiting", "Waiting for an answer"], ["unread", "Not read"], ["answered", "Answered"]];
-const shows = (p: PackageRow, s: Show) => s === "all" || (s === "waiting" ? Boolean(p.letter && !p.answer) : s === "unread" ? !p.letter : Boolean(p.answer));
+type Show = "all" | "waiting" | "overdue" | "unread" | "answered";
+const SHOW: [Show, string][] = [["all", "All"], ["waiting", "Waiting for an answer"], ["overdue", "Overdue"], ["unread", "Not read"], ["answered", "Answered"]];
+const shows = (p: PackageRow, s: Show, w: Wait | null) => s === "all" || (s === "waiting" ? Boolean(p.letter && !p.answer)
+  : s === "overdue" ? Boolean(!p.answer && w?.overdue) : s === "unread" ? !p.letter : Boolean(p.answer));
+const termText = (d: Deadline) => `${d.days} ${d.working ? "working days" : "days"}`;
+
+// The days a form has waited for its answer, against the project's answer time (idea from Second Look)
+function Waited({ w, answered }: { w: Wait | null; answered: boolean }) {
+  if (!w) return <span className="meta">—</span>;
+  if (answered) return <span className={w.overdue ? "pk-late" : "meta"}>answered in {w.waited} d{w.overdue ? ", late" : ""}</span>;
+  return w.overdue ? <span className="pk-pill late">{w.waited} d · {-(w.left ?? 0)} d overdue</span>
+    : <span>{w.waited} d · <span className="meta">{w.left} left</span></span>;
+}
 
 export function Packages({ projectId }: { projectId: string }) {
   const [version, setVersion] = useState(0);
-  const { data, error } = useData<{ packages: PackageRow[]; note?: string; mayAdd?: boolean; mayAnswer?: boolean }>(`/api/projects/${projectId}/packages`, version);
+  const { data, error } = useData<{ packages: PackageRow[]; note?: string; mayAdd?: boolean; mayAnswer?: boolean; deadline?: Deadline; mayDeadline?: boolean }>(`/api/projects/${projectId}/packages`, version);
+  const [term, setTerm] = useState(false);
   const [adding, setAdding] = useState(false);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState("");    // what a change is doing now, or ""
@@ -80,12 +92,16 @@ export function Packages({ projectId }: { projectId: string }) {
   const [find, setFind] = useState("");
   const [picked, setPicked] = useState("");
   const all = data?.packages ?? [];
+  const deadline = data?.deadline ?? DEFAULT_DEADLINE;
+  const today = new Date().toISOString().slice(0, 10);
+  const waits = new Map(all.map((p) => [p.code, wait(p.uploadedAt ?? p.importedAt, p.answeredAt, today, deadline)]));
+  const overdue = all.filter((p) => shows(p, "overdue", waits.get(p.code) ?? null)).length;
   const disciplines = useMemo(() => {
     const n = new Map<string, number>();
     for (const p of all) if (p.discipline) n.set(p.discipline, (n.get(p.discipline) ?? 0) + 1);
     return [...n.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [all]);
-  const shown = all.filter((p) => shows(p, show) && (!discipline || p.discipline === discipline)
+  const shown = all.filter((p) => shows(p, show, waits.get(p.code) ?? null) && (!discipline || p.discipline === discipline)
     && (!find || `${p.formNo} ${p.code} ${p.items.join(" ")}`.toLowerCase().includes(find.toLowerCase())));
   if (error) return <p className="err" role="alert">{error}</p>;
   if (!data) return <span className="spinner" aria-label="Loading" />;
@@ -141,7 +157,7 @@ export function Packages({ projectId }: { projectId: string }) {
       <div className="pk-bar">
         <span className="pk-seg" role="tablist" aria-label="Which packages">
           {SHOW.map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={show === k} onClick={() => setShow(k)}>{label} · {all.filter((p) => shows(p, k)).length}</button>
+            <button key={k} type="button" role="tab" aria-selected={show === k} onClick={() => setShow(k)}>{label} · {all.filter((p) => shows(p, k, waits.get(p.code) ?? null)).length}</button>
           ))}
         </span>
         <span className="pk-chips" aria-label="Discipline">
@@ -164,6 +180,13 @@ export function Packages({ projectId }: { projectId: string }) {
             <span className="lab">The project's packages</span>
             <span className="count">{plural(all.length, "package", "packages")}, {read.length} read by RightFit</span>
           </div>
+          <p className="pk-term">
+            {overdue > 0 && <b className="pk-pill late">{plural(overdue, "form", "forms")} past the answer time</b>}
+            <span>A form is answered within {termText(deadline)} of reaching RightFit.</span>
+            {data.mayDeadline && <button type="button" className="link" onClick={() => setTerm(true)}>Change</button>}
+          </p>
+          <TermFix open={term} projectId={projectId} deadline={deadline} onClose={() => setTerm(false)}
+            onDone={(d) => { setTerm(false); setSaid(`The answer time is now ${termText(d)}.`); setVersion((v) => v + 1); }} />
           {all.some((p) => !p.letter) && (
             <p className="sheet-note band">A package waits to be read until RightFit's reader has been through it: the AI reads every value with its page, then the checks run and the review appears here. A package added on the site is read from its own page (Read with RightFit); the others are read on the team's laptop.</p>
           )}
@@ -183,7 +206,7 @@ export function Packages({ projectId }: { projectId: string }) {
             <table className="table pk-table">
               <thead><tr>{ticks && <th className="pk-tick"><input type="checkbox" aria-label="Tick every package shown that can be ticked"
                 checked={shown.some(tickable) && shown.filter(tickable).every((p) => ticked.has(p.code))}
-                onChange={(e) => setTicked(e.target.checked ? new Set(shown.filter(tickable).map((p) => p.code)) : new Set())} /></th>}<th>Form</th><th>Rev</th><th>Products</th><th>Discipline</th><th>Pages</th><th>RightFit's draft</th></tr></thead>
+                onChange={(e) => setTicked(e.target.checked ? new Set(shown.filter(tickable).map((p) => p.code)) : new Set())} /></th>}<th>Form</th><th>Rev</th><th>Products</th><th>Discipline</th><th>Pages</th><th title={`Days since the package reached RightFit; the answer time is ${termText(deadline)}`}>Waiting</th><th>RightFit's draft</th></tr></thead>
               <tbody>
                 {shown.map((p) => {
                   const path = `/p/${projectId}/packages/${p.code}`;
@@ -197,6 +220,7 @@ export function Packages({ projectId }: { projectId: string }) {
                       <td className="wrap">{p.items.join(", ")}</td>
                       <td>{p.discipline || "—"}</td>
                       <td>{p.pages ?? "—"}</td>
+                      <td><Waited w={waits.get(p.code) ?? null} answered={Boolean(p.answer)} /></td>
                       <td>{p.answer ? <span className={`pk-pill ans-${p.answer}`}>Answered {p.answer}</span>
                         : p.letter ? <span className={`pk-pill draft-${p.letter}`}>Draft {p.letter}</span>
                         : <span className="pk-pill none">Not read yet</span>}</td>
@@ -213,6 +237,34 @@ export function Packages({ projectId }: { projectId: string }) {
       <TimingSummary projectId={projectId} />
       <Timeline projectId={projectId} rows={all} />
     </>
+  );
+}
+
+// The project's answer time: how many days, and whether they are working days; only the consultant changes it
+function TermFix({ open, projectId, deadline, onClose, onDone }: { open: boolean; projectId: string; deadline: Deadline; onClose: () => void; onDone: (d: Deadline) => void }) {
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal open={open} onClose={() => { setProblem(""); onClose(); }} title="Time to answer a form">
+      <form className="pk-fix" onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        setBusy(true);
+        setProblem("");
+        post<{ deadline: Deadline }>(`/api/projects/${projectId}/deadline`, { days: Number(f.get("days")), working: f.get("working") === "yes" })
+          .then((r) => onDone(r.deadline), (err: Error) => setProblem(err.message))
+          .finally(() => setBusy(false));
+      }}>
+        <p className="sheet-note">As the contract says. A form not answered in this time is shown as overdue on the Packages page.</p>
+        <label className="field"><span className="lab">Days</span><input name="days" type="number" min={1} max={MAX_DAYS} defaultValue={deadline.days} required autoFocus /></label>
+        <label className="field"><span className="lab">Counted as</span>
+          <select name="working" defaultValue={deadline.working ? "yes" : "no"}>
+            <option value="no">calendar days</option><option value="yes">working days, Monday to Friday</option>
+          </select></label>
+        {problem && <p className="err" role="alert">{problem}</p>}
+        <div className="actions"><button className="btn p" disabled={busy}>Save</button></div>
+      </form>
+    </Modal>
   );
 }
 
