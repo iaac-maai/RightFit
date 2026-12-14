@@ -99,11 +99,20 @@ async function packages(env: Env, projectId: string, me: MemberRow) {
   const { results } = await env.DB.prepare(
     `SELECT p.code, p.form_no AS formNo, p.revision, p.discipline, p.items, p.files, p.pages, p.letter, p.label, p.problems,
             p.questions, p.to_confirm AS toConfirm, p.readings, p.reviewed_at AS reviewedAt, p.uploaded_at AS uploadedAt,
-            p.imported_at AS importedAt, a.answer, a.answered_at AS answeredAt
+            p.imported_at AS importedAt, p.uploaded_by AS uploadedBy, a.answer, a.answered_at AS answeredAt
        FROM package p LEFT JOIN form_answer a ON a.project_id = p.project_id AND a.code = p.code
       WHERE p.project_id = ? ORDER BY p.code`,
-  ).bind(projectId).all<{ items: string }>();
-  return json({ packages: results.map((p) => ({ ...p, items: JSON.parse(p.items || "[]") as string[] })), mayAdd: mayAddPackage(me.role) });
+  ).bind(projectId).all<{ items: string; uploadedAt: string | null; uploadedBy: string | null; answer: string | null }>();
+  // what the right-click menu offers on each row, by the same rules as the package's own page (onePackage below);
+  // reading checks the files itself (worker/read.ts) and says what is missing
+  return json({
+    packages: results.map(({ uploadedBy, ...p }) => {
+      const open = mayAddPackage(me.role) && Boolean(p.uploadedAt) && !p.answer;
+      return { ...p, items: JSON.parse(p.items || "[]") as string[], mayRead: open && Boolean(env.ANTHROPIC_API_KEY),
+        mayDelete: open && (REVIEWERS.includes(me.role) || uploadedBy === me.user_id) };
+    }),
+    mayAdd: mayAddPackage(me.role), mayAnswer: mayChangeReview(me.role),
+  });
 }
 
 async function onePackage(env: Env, projectId: string, code: string, me: MemberRow) {

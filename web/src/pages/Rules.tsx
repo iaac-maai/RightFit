@@ -8,6 +8,7 @@ import { country } from "../format";
 import { matches } from "../review";
 import type { ConsultantRule, LawRule, ProjectRules } from "../types";
 import { useData } from "./ProjectData";
+import { useContextMenu, type MenuEntry } from "../ui";
 
 const STATUS: Record<string, string> = {
   verified_official: "Read in the official journal",
@@ -51,6 +52,7 @@ export function Rules({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
   const [find, setFind] = useState("");
+  const { open: openMenu, menu } = useContextMenu();
   if (error) return <p className="err" role="alert">{error}</p>;
   if (!data) return <span className="spinner" aria-label="Loading" />;
   const r = edited ?? data;
@@ -78,6 +80,17 @@ export function Rules({ projectId }: { projectId: string }) {
     return matches(find, rule.rule_id, rule.source, rule.text, s.who, s.what, s.effect);
   });
   const checklist = r.checklist.filter((c) => matches(find, c.id, c.item, c.how_to_check, words(c.family), c.if_missing));
+  // A right click on a rule: copy it, open where it comes from, switch the consultant's own on or off
+  const copy = (text: string, what: string) => navigator.clipboard.writeText(text)
+    .then(() => setSaid({ ok: true, text: `Copied ${what}.` }), () => setSaid({ ok: false, text: "The browser did not let the page copy." }));
+  const copyItems = (id: string, text: string): MenuEntry[] => [
+    { label: "Copy the rule", pick: () => void copy(`${id}: ${text}`, id) },
+    { label: "Copy its id", pick: () => void copy(id, id) },
+  ];
+  const lawMenu = (x: LawRule): MenuEntry[] => [
+    ...copyItems(x.rule_id, `${x.requirement} (${x.code}${x.clause ? `, ${x.clause}` : ""})`),
+    ...(x.source_url ? ["-" as const, { label: `Open ${x.code}`, pick: () => void window.open(x.source_url, "_blank", "noreferrer") }] : []),
+  ];
   const of = (n: number, all: number) => (find.trim() ? `${n} of ${all}` : `${all}`);
   return (
     <>
@@ -87,6 +100,7 @@ export function Rules({ projectId }: { projectId: string }) {
         the answer says "the consultant asks", never that the law asks.
       </p>
 
+      {menu}
       <input type="search" className="rules-find" aria-label="Find a rule" placeholder="Find a rule: a word, a law, a product or an id"
         value={find} onChange={(e) => setFind(e.target.value)} />
 
@@ -97,7 +111,11 @@ export function Rules({ projectId }: { projectId: string }) {
             const s = sentence(rule, r.mine);
             const on = rule.active === "yes";
             return (
-              <li key={rule.rule_id} className={on ? "" : "off"}>
+              <li key={rule.rule_id} className={on ? "" : "off"} onContextMenu={(e) => openMenu(e, [
+                ...copyItems(rule.rule_id, `${s.who}: ${s.what}. If not: ${s.effect}.`),
+                ...(r.mayEdit ? ["-" as const, { label: on ? "Switch it off" : "Switch it on", pick: () => void change({ op: "rule_active", rule_id: rule.rule_id, active: !on },
+                  `${rule.rule_id} is ${on ? "off" : "on"}; every package was reviewed again.`, `${rule.rule_id} was not changed`) }] : []),
+              ])}>
                 {r.mayEdit ? (
                   <label className="toggle">
                     <input type="checkbox" role="switch" checked={on} disabled={busy} aria-label={`Rule ${rule.rule_id} on`}
@@ -129,7 +147,7 @@ export function Rules({ projectId }: { projectId: string }) {
             <thead><tr><th>Where</th><th>What it asks</th><th>Source</th><th>Applies to</th><th>Where it stands</th></tr></thead>
             <tbody>
               {law.map((x) => (
-                <tr key={x.rule_id}>
+                <tr key={x.rule_id} onContextMenu={(e) => openMenu(e, lawMenu(x))}>
                   <td className="nowrap">{LAYER[x.jurisdiction] ?? x.jurisdiction}<span className="sub typed small">{x.rule_id}</span></td>
                   <td className="wrap">{x.requirement}</td>
                   <td className="wrap">
@@ -156,7 +174,7 @@ export function Rules({ projectId }: { projectId: string }) {
             <thead><tr><th>Item</th><th>What it asks</th><th>How it is checked</th><th>For</th><th>If missing</th></tr></thead>
             <tbody>
               {checklist.map((c) => (
-                <tr key={c.id}>
+                <tr key={c.id} onContextMenu={(e) => openMenu(e, copyItems(c.id, `${c.item} (${c.how_to_check})`))}>
                   <td className="nowrap typed small">{c.id}</td>
                   <td className="wrap">{c.item}</td>
                   <td className="wrap">{c.how_to_check}</td>

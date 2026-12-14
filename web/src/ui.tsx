@@ -1,5 +1,5 @@
 // Pieces several pages share: the dialog, a person's monogram, the invitation as a form, and the icons
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ROLE_LABEL, ROLE_NOTE } from "../worker/roles";
 import { post } from "./api";
 import { initials } from "./format";
@@ -100,5 +100,57 @@ export function DeleteAccount({ open, onClose }: { open: boolean; onClose: () =>
         <button type="button" className="btn" onClick={onClose}>Keep it</button>
       </div>
     </Modal>
+  );
+}
+
+// A right-click menu: a list of actions where the click was, closed by Escape, a click elsewhere or a scroll.
+// The arrow keys move between the actions; the keyboard's menu key (or Shift+F10) opens it on the focused row.
+export type MenuEntry = { label: string; pick: () => void; danger?: boolean } | "-";
+export function useContextMenu() {
+  const [at, setAt] = useState<{ x: number; y: number; items: MenuEntry[] } | null>(null);
+  const open = (event: MouseEvent, items: MenuEntry[]) => {
+    if (event.shiftKey && event.button === 2 && event.clientX) return; // Shift + right click: the browser's own menu
+    event.preventDefault();
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    setAt(event.clientX || event.clientY ? { x: event.clientX, y: event.clientY, items } : { x: box.left + 24, y: box.bottom, items });
+  };
+  const menu = at && <ContextMenu {...at} onClose={() => setAt(null)} />;
+  return { open, menu };
+}
+
+function ContextMenu({ x, y, items, onClose }: { x: number; y: number; items: MenuEntry[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState({ left: x, top: y });
+  useLayoutEffect(() => { // kept inside the window
+    const box = ref.current!.getBoundingClientRect();
+    setPos({ left: Math.max(8, Math.min(x, window.innerWidth - box.width - 8)), top: y + box.height > window.innerHeight - 8 ? Math.max(8, y - box.height) : y });
+    ref.current!.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+  }, [x, y]);
+  useEffect(() => {
+    const away = (e: Event) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
+    document.addEventListener("mousedown", away);
+    window.addEventListener("scroll", onClose, true);
+    window.addEventListener("resize", onClose);
+    window.addEventListener("blur", onClose);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      window.removeEventListener("scroll", onClose, true);
+      window.removeEventListener("resize", onClose);
+      window.removeEventListener("blur", onClose);
+    };
+  }, [onClose]);
+  const keys = (e: KeyboardEvent) => {
+    const all = [...ref.current!.querySelectorAll<HTMLElement>("[role=menuitem]")];
+    const i = all.indexOf(document.activeElement as HTMLElement);
+    if (e.key === "Escape" || e.key === "Tab") { e.preventDefault(); onClose(); }
+    else if (e.key === "ArrowDown") { e.preventDefault(); all[(i + 1) % all.length]?.focus(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); all[(i - 1 + all.length) % all.length]?.focus(); }
+  };
+  return (
+    <div ref={ref} className="ctx-menu" role="menu" style={pos} onKeyDown={keys} onContextMenu={(e) => e.preventDefault()}>
+      {items.map((it, i) => it === "-" ? <hr key={i} /> : (
+        <button key={i} type="button" role="menuitem" className={it.danger ? "danger" : ""} onClick={() => { onClose(); it.pick(); }}>{it.label}</button>
+      ))}
+    </div>
   );
 }

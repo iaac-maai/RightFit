@@ -407,3 +407,15 @@
 .app .answered { margin-top: 2px; padding-top: 8px; }
 .app .answered .lab { flex-basis: auto; }
 .app .why-b { padding-left: 60px; margin-top: -2px; }
+
+/* the right-click menu (ui.tsx, useContextMenu) and the row ticks of the Packages page */
+.ctx-menu { position: fixed; z-index: 50; min-width: 220px; padding: 5px; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 28px rgba(14, 59, 46, .18); display: grid; }
+.ctx-menu button { text-align: left; border: 0; background: none; padding: 7px 12px; border-radius: 6px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.ctx-menu button:hover, .ctx-menu button:focus-visible { background: var(--pale); outline: none; }
+.ctx-menu button.danger { color: #b3321f; }
+.ctx-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+.pk-table .pk-tick { width: 28px; }
+.pk-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 16px; background: var(--pale); border-bottom: 1px solid var(--line); font-size: 13px; }
+.pk-said { font-size: 13px; color: var(--ink-2); }
+.pk-hint { padding: 8px 16px; font-size: 12.5px; color: var(--label); border-bottom: 1px solid var(--line); }
+.pk-fix { display: grid; gap: 12px; }

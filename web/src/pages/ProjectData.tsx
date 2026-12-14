@@ -3,6 +3,8 @@
 import { Timeline } from "./Sheets";
 import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { api, go, navigate, post } from "../api";
+import { Modal, useContextMenu, type MenuEntry } from "../ui";
+import { boqOfForm, packageActions, type PackageAction } from "../menu";
 import { AddPackage } from "./AddPackage";
 import { TimingSummary } from "./Timing";
 import { plural } from "../format";
@@ -13,13 +15,14 @@ import { NO_FILTERS, fromQuery, haystack, isZero, marked, parseSearch, shows as 
 export const fileUrl = (projectId: string, code: string, name: string, page?: number) =>
   `/api/projects/${projectId}/files/${code}/${encodeURIComponent(name)}${page ? `#page=${page}` : ""}`;
 
-export function useData<T>(path: string) {
+// version: a new number loads the data again, after a change made on the page
+export function useData<T>(path: string, version = 0) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     setData(null);
     api<T>(path).then(setData, (err: Error) => setError(err.message));
-  }, [path]);
+  }, [path, version]);
   return { data, error };
 }
 
@@ -64,8 +67,14 @@ const SHOW: [Show, string][] = [["all", "All"], ["waiting", "Waiting for an answ
 const shows = (p: PackageRow, s: Show) => s === "all" || (s === "waiting" ? Boolean(p.letter && !p.answer) : s === "unread" ? !p.letter : Boolean(p.answer));
 
 export function Packages({ projectId }: { projectId: string }) {
-  const { data, error } = useData<{ packages: PackageRow[]; note?: string; mayAdd?: boolean }>(`/api/projects/${projectId}/packages`);
+  const [version, setVersion] = useState(0);
+  const { data, error } = useData<{ packages: PackageRow[]; note?: string; mayAdd?: boolean; mayAnswer?: boolean }>(`/api/projects/${projectId}/packages`, version);
   const [adding, setAdding] = useState(false);
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState("");    // what a change is doing now, or ""
+  const [said, setSaid] = useState("");    // what the last change did, or why it failed
+  const [fixing, setFixing] = useState<PackageRow | null>(null);
+  const { open: openMenu, menu } = useContextMenu();
   const [discipline, setDiscipline] = useState("");
   const [show, setShow] = useState<Show>("all");
   const [find, setFind] = useState("");
@@ -83,6 +92,50 @@ export function Packages({ projectId }: { projectId: string }) {
   if (data.note) return <p className="sheet-note">{data.note}</p>;
   const read = all.filter((p) => p.letter);
   const on = all.find((p) => p.code === picked) ?? shown.find((p) => p.letter) ?? shown[0];
+  const tickable = (p: PackageRow) => Boolean(p.mayRead || p.mayDelete);
+  const ticks = all.some(tickable);
+  const chosen = all.filter((p) => ticked.has(p.code));
+  const tick = (code: string, yes: boolean) => setTicked((old) => { const s = new Set(old); if (yes) s.add(code); else s.delete(code); return s; });
+  const copy = (text: string, what: string) => navigator.clipboard.writeText(text).then(() => setSaid(`Copied ${what}.`), () => setSaid("The browser did not let the page copy."));
+  // One change on several packages, one after the other; what failed is said, the rest is done
+  const each = async (rows: PackageRow[], doing: string, act: (p: PackageRow) => Promise<unknown>) => {
+    const failed: string[] = [];
+    for (const [i, p] of rows.entries()) {
+      setBusy(`${doing} ${p.formNo}${rows.length > 1 ? ` (${i + 1} of ${rows.length})` : ""}…`);
+      await act(p).catch((e: Error) => failed.push(`${p.formNo}: ${e.message}`));
+    }
+    setBusy("");
+    setSaid(failed.length ? `Not done for ${failed.join("; ")}` : `Done: ${rows.map((p) => p.formNo).join(", ")}.`);
+    setTicked(new Set());
+    setVersion((v) => v + 1);
+  };
+  const remove = (rows: PackageRow[]) => {
+    if (!window.confirm(`Delete ${rows.map((p) => p.formNo).join(", ")} with ${rows.length > 1 ? "their" : "its"} files and reading? This cannot be undone.`)) return;
+    void each(rows, "Deleting", (p) => api(`/api/projects/${projectId}/packages/${p.code}`, { method: "DELETE" }));
+  };
+  const readAll = (rows: PackageRow[]) => void each(rows, "Reading", (p) => post(`/api/projects/${projectId}/packages/${p.code}/read`));
+  const answer = (p: PackageRow, value: "A" | "B" | "C" | null) => void each([p], value ? `Recording ${value} for` : "Clearing the answer of",
+    () => post(`/api/projects/${projectId}/packages/${p.code}/answer`, { answer: value }));
+  const LABEL: Record<PackageAction, [string, (p: PackageRow, path: string) => void, boolean?]> = {
+    open: [ "Open", (_, path) => navigate(path)],
+    newTab: ["Open in a new tab", (_, path) => window.open(path, "_blank", "noopener")],
+    copyForm: ["Copy the form number", (p) => void copy(p.formNo, p.formNo)],
+    copyLink: ["Copy the link", (p, path) => void copy(window.location.origin + path, `the link to ${p.formNo}`)],
+    boq: ["Show the BOQ lines it covers", (p) => navigate(boqOfForm(projectId, p.formNo))],
+    answerForm: ["The answer form, to save as PDF", (_, path) => navigate(`${path}/answer`)],
+    answerA: ["Record the answer A, approved", (p) => answer(p, "A")],
+    answerB: ["Record the answer B, approved with comments", (p) => answer(p, "B")],
+    answerC: ["Record the answer C, revise and resubmit", (p) => answer(p, "C")],
+    answerClear: ["Clear the recorded answer", (p) => answer(p, null)],
+    correct: ["Correct the form number or revision…", (p) => setFixing(p)],
+    read: ["Read again with RightFit", (p) => readAll([p])],
+    delete: ["Delete the package…", (p) => remove([p]), true],
+  };
+  const menuOf = (p: PackageRow): MenuEntry[] => {
+    const path = `/p/${projectId}/packages/${p.code}`;
+    return packageActions(p, Boolean(data.mayAnswer)).map((a) => a === "-" ? a
+      : { label: a === "read" && !p.letter ? "Read with RightFit" : LABEL[a][0], pick: () => LABEL[a][1](p, path), danger: LABEL[a][2] });
+  };
   return (
     <>
       <div className="pk-bar">
@@ -98,7 +151,10 @@ export function Packages({ projectId }: { projectId: string }) {
         </span>
         <input type="search" className="pk-find" aria-label="Find a form or a product" placeholder="Find a form or a product" value={find} onChange={(e) => setFind(e.target.value)} />
         {data.mayAdd && <button type="button" className="btn p" onClick={() => setAdding(true)}>+ Add a package</button>}
+        {(busy || said) && <span className="pk-said" role="status">{busy || said}</span>}
       </div>
+      {menu}
+      <FormFix row={fixing} projectId={projectId} onClose={() => setFixing(null)} onDone={(text) => { setFixing(null); setSaid(text); setVersion((v) => v + 1); }} />
       <AddPackage projectId={projectId} open={adding} onClose={() => setAdding(false)}
         onDone={(code) => { setAdding(false); navigate(`/p/${projectId}/packages/${code}`); }} />
 
@@ -111,14 +167,31 @@ export function Packages({ projectId }: { projectId: string }) {
           {all.some((p) => !p.letter) && (
             <p className="sheet-note band">A package waits to be read until RightFit's reader has been through it: the AI reads every value with its page, then the checks run and the review appears here. A package added on the site is read from its own page (Read with RightFit); the others are read on the team's laptop.</p>
           )}
+          {chosen.length > 0 && (
+            <div className="pk-bulk" role="group" aria-label="The ticked packages">
+              <b>{plural(chosen.length, "package", "packages")} ticked</b>
+              {chosen.some((p) => p.mayRead) && <button type="button" className="btn small" disabled={Boolean(busy)}
+                onClick={() => readAll(chosen.filter((p) => p.mayRead))}>Read with RightFit ({chosen.filter((p) => p.mayRead).length})</button>}
+              {chosen.some((p) => p.mayDelete) && <button type="button" className="btn small" disabled={Boolean(busy)}
+                onClick={() => remove(chosen.filter((p) => p.mayDelete))}>Delete ({chosen.filter((p) => p.mayDelete).length})</button>}
+              <button type="button" className="link" onClick={() => setTicked(new Set())}>Untick all</button>
+              <span className="meta">Reading takes a few minutes a package: keep this page open.</span>
+            </div>
+          )}
+          <p className="pk-hint">Right-click a package for what you can do with it.{ticks ? " Tick the packages added on the site to read or delete several at once." : ""}</p>
           <div className="table-wrap">
             <table className="table pk-table">
-              <thead><tr><th>Form</th><th>Rev</th><th>Products</th><th>Discipline</th><th>Pages</th><th>RightFit's draft</th></tr></thead>
+              <thead><tr>{ticks && <th className="pk-tick"><input type="checkbox" aria-label="Tick every package shown that can be ticked"
+                checked={shown.some(tickable) && shown.filter(tickable).every((p) => ticked.has(p.code))}
+                onChange={(e) => setTicked(e.target.checked ? new Set(shown.filter(tickable).map((p) => p.code)) : new Set())} /></th>}<th>Form</th><th>Rev</th><th>Products</th><th>Discipline</th><th>Pages</th><th>RightFit's draft</th></tr></thead>
               <tbody>
                 {shown.map((p) => {
                   const path = `/p/${projectId}/packages/${p.code}`;
                   return (
-                    <tr key={p.code} aria-selected={on?.code === p.code} onClick={() => setPicked(p.code)}>
+                    <tr key={p.code} aria-selected={on?.code === p.code} onClick={() => setPicked(p.code)}
+                      onContextMenu={(e) => { setPicked(p.code); openMenu(e, menuOf(p)); }}>
+                      {ticks && <td className="pk-tick" onClick={(e) => e.stopPropagation()}>{tickable(p) &&
+                        <input type="checkbox" aria-label={`Tick ${p.formNo}`} checked={ticked.has(p.code)} onChange={(e) => tick(p.code, e.target.checked)} />}</td>}
                       <td><a className="typed" href={path} onClick={go(path)}>{p.formNo}</a></td>
                       <td>{p.revision}</td>
                       <td className="wrap">{p.items.join(", ")}</td>
@@ -140,6 +213,32 @@ export function Packages({ projectId }: { projectId: string }) {
       <TimingSummary projectId={projectId} />
       <Timeline projectId={projectId} rows={all} />
     </>
+  );
+}
+
+// The form number and revision, corrected from the list as on the review's page (Review.tsx, FormFix); the checks run again
+function FormFix({ row, projectId, onClose, onDone }: { row: PackageRow | null; projectId: string; onClose: () => void; onDone: (said: string) => void }) {
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <Modal open={Boolean(row)} onClose={() => { setProblem(""); onClose(); }} title={`Correct ${row?.formNo ?? ""}`}>
+      {row && (
+        <form className="pk-fix" onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          setBusy(true);
+          setProblem("");
+          post(`/api/projects/${projectId}/packages/${row.code}/change`, { op: "form", form_no: f.get("form_no"), revision: f.get("revision") })
+            .then(() => onDone(`${row.formNo} corrected; its checks ran again.`), (err: Error) => setProblem(err.message))
+            .finally(() => setBusy(false));
+        }}>
+          <label className="field"><span className="lab">Form number</span><input name="form_no" defaultValue={row.formNo} maxLength={12} required autoFocus /></label>
+          <label className="field"><span className="lab">Revision</span><input name="revision" type="number" min={0} max={99} defaultValue={row.revision} required /></label>
+          {problem && <p className="err" role="alert">{problem}</p>}
+          <div className="actions"><button className="btn p" disabled={busy}>Save</button></div>
+        </form>
+      )}
+    </Modal>
   );
 }
 
@@ -183,6 +282,8 @@ export function Boq({ projectId }: { projectId: string }) {
   const { data, error } = useData<{ lines: BoqLine[]; note?: string; register?: Record<string, Entry>; graph?: boolean; earlier?: boolean; mayUpload?: boolean }>(`/api/projects/${projectId}/boq`);
   const [f, setF] = useState<Filters>(() => fromQuery(window.location.search));
   const set = (change: Partial<Filters>) => setF((old) => ({ ...old, ...change }));
+  const { open: openMenu, menu } = useContextMenu();
+  const [said, setSaid] = useState("");
   useEffect(() => {   // the filters stay in the address: a reload keeps them and a link sends them
     window.history.replaceState(window.history.state, "", window.location.pathname + toQuery(f));
   }, [f]);
@@ -212,6 +313,26 @@ export function Boq({ projectId }: { projectId: string }) {
   const filtered = toQuery({ ...f, zero: false }) !== "";
   const statuses = STATUS.filter(([s]) => s !== "approved_before" || data.earlier);
   const mark = (text: string) => marked(text, words.all).map((m, i) => m.hit ? <mark key={i}>{m.part}</mark> : m.part);
+  // What a right click on a line offers: copy it, narrow the list to what it belongs to, open the forms that reach it
+  const menuOf = (l: BoqLine, e: Entry): MenuEntry[] => {
+    const label = STATUS.find(([s]) => s === e.status)![1];
+    const forms = e.forms.filter((fm) => fm.code);
+    const text = [l.nr, l.text, l.qty !== null && l.qty !== "" ? `${l.qty} ${l.unit ?? ""}`.trim() : ""].filter(Boolean).join(" · ");
+    return [
+      { label: "Copy the line", pick: () => void navigator.clipboard.writeText(text).then(() => setSaid(`Copied line ${l.row} of ${l.sheet}.`), () => setSaid("The browser did not let the page copy.")) },
+      "-",
+      { label: `Show only the chapter ${l.sheet}`, pick: () => set({ file: l.file, sheet: l.sheet, section: "" }) },
+      ...(l.section ? [{ label: `Show only the section ${l.section}`, pick: () => set({ file: l.file, sheet: l.sheet, section: l.section! }) }] : []),
+      { label: `Show only the lines: ${label}`, pick: () => set({ status: e.status }) },
+      ...(l.producer ? [{ label: `Find ${l.producer} in the BOQ`, pick: () => set({ q: `"${l.producer}"`, file: "", sheet: "", section: "", status: "" }) }] : []),
+      ...(forms.length ? ["-" as const] : []),
+      ...forms.flatMap((fm): MenuEntry[] => {
+        const path = `/p/${projectId}/packages/${fm.code}`;
+        return [{ label: `Open the form ${fm.form}`, pick: () => navigate(path) },
+          { label: `Open the form ${fm.form} in a new tab`, pick: () => void window.open(path, "_blank", "noopener") }];
+      }),
+    ];
+  };
   return (
     <section className="sheet" aria-label="The BOQ">
       <div className="sheet-head">
@@ -256,8 +377,11 @@ export function Boq({ projectId }: { projectId: string }) {
             onClick={() => set({ status: f.status === s ? "" : s })}><i className="reg-dot" aria-hidden="true" />{label}<span>{counts.get(s) ?? 0}</span></button>
         ))}
       </div>
+      {menu}
       <p className="boq-shown" aria-live="polite">
         {shown.length === lines.length ? `All ${lines.length} lines` : `${shown.length} of ${lines.length} lines`}
+        {said && <span className="meta"> · {said}</span>}
+        <span className="meta"> · right-click a line for more</span>
         {(filtered || f.zero) && <button type="button" className="link" onClick={() => setF(NO_FILTERS)}>Clear the filters</button>}
       </p>
       <div className="table-wrap">
@@ -272,7 +396,7 @@ export function Boq({ projectId }: { projectId: string }) {
               return (
                 <Fragment key={`${l.file}-${l.sheet}-${l.row}`}>
                   {heading && <tr className="boq-section"><td colSpan={9}>{mark(l.section!)}</td></tr>}
-                  <tr className={`reg-${e.status}`}>
+                  <tr className={`reg-${e.status}`} onContextMenu={(ev) => openMenu(ev, menuOf(l, e))}>
                     <td className="nowrap"><span className="reg-chip" title={hint}><i className="reg-dot" aria-hidden="true" />{label}</span></td>
                     <td className="nowrap">{l.sheet}</td>
                     <td>{l.row}</td>
