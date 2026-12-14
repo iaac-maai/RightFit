@@ -536,21 +536,6 @@ main { min-width: 0; }
 .who-chip.ai { color: var(--carbon); background: var(--carbon-wash); border: 1px dashed var(--carbon); }
 .who-chip.rules { color: var(--green); background: var(--pale); border-color: var(--green); }
 .path { padding: 14px; display: grid; gap: 10px; }
-.stations { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
-.stations li { display: flex; animation: rise .45s var(--ease) both; animation-delay: calc(var(--i) * 55ms); }
-.station { width: 100%; display: grid; gap: 3px; align-content: start; justify-items: start; text-align: left; padding: 10px; border: 1px solid var(--line); border-top: 3px solid var(--ink-2); background: var(--sheet); cursor: pointer; transition: background .12s; }
-.station.ai { border-top: 3px dashed var(--carbon); }
-.station.rules { border-top-color: var(--green); }
-.station:hover { background: var(--pale); }
-.station[aria-pressed="true"] { background: var(--pale); box-shadow: inset 0 0 0 1.5px var(--green); }
-.station-n { font: 700 11px var(--type); color: var(--label); }
-.station-name { font-weight: 600; font-size: 13px; }
-.station-figure { font-size: 21px; line-height: 1.15; overflow-wrap: anywhere; }
-.station.ai .station-figure { color: var(--carbon); }
-.station .letter { margin: 2px 0; }
-.station-caption { font-size: 12px; line-height: 1.3; color: var(--ink-2); }
-.travel { height: 3px; background: var(--line-soft); }
-.travel i { display: block; height: 100%; background: var(--green); transition: width .45s var(--ease); }
 .station-more { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--ink-2); background: var(--pale); animation: rise .35s var(--ease) both; }
 .station-more.ai { border-left: 3px dashed var(--carbon); background: var(--carbon-wash); }
 .station-more.rules { border-left-color: var(--green); }
@@ -558,13 +543,11 @@ main { min-width: 0; }
 .station-more p { color: var(--ink-2); max-width: 780px; }
 .station-more code, .tool-code { font: 12px var(--type); color: var(--label); overflow-wrap: anywhere; }
 .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
-.tool { display: grid; gap: 6px; grid-template-rows: auto auto 1fr auto auto; padding: 14px; border-top: 3px solid var(--ink-2); border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+.tool { display: grid; gap: 6px; grid-template-rows: auto auto 1fr auto; padding: 14px; border-top: 3px solid var(--ink-2); border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
 .tool.ai { border-top: 3px dashed var(--carbon); }
 .tool.rules { border-top-color: var(--green); }
 .tool h3 { font-size: 15px; }
 .tool p { font-size: 13px; color: var(--ink-2); }
-.tool-figure { font-size: 15px; }
-.tool.ai .tool-figure { color: var(--carbon); }
 .graph-wrap { overflow-x: auto; padding: 4px 0 10px; }
 .graph { display: block; width: 100%; min-width: 760px; height: auto; font-family: var(--sans); }
 .g-head { font-size: 11px; letter-spacing: .07em; text-transform: uppercase; fill: var(--label); font-weight: 600; }
@@ -593,8 +576,23 @@ main { min-width: 0; }
 .g-parts dt { font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--label); }
 .g-parts dd { font-size: 13px; overflow-wrap: anywhere; }
 .g-parts dd.unknown { color: var(--label); font-style: italic; }
-@media (max-width: 1180px) { .stations { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 720px) { .field.inline { grid-template-columns: 1fr; } .small-select { margin-left: 0; } .stations { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* the process diagrams (InsideFlows.tsx): green passed or confirmed, red a problem, dashed violet AI or a person decides,
+   dashed grey waits for a confirmation; rules from the law, the consultant and past reviewers' comments told apart */
+.g-head.click { cursor: pointer; }
+.g-head.click:hover, .g-head.click.on { fill: var(--green); text-decoration: underline; }
+.g-edge.pass { stroke: var(--green); stroke-width: 1.6; }
+.g-edge.flag { stroke: var(--red); stroke-width: 1.6; }
+.g-edge.unclear, .g-edge.ai { stroke: var(--carbon); stroke-dasharray: 4 3; }
+.g-edge.wait { stroke: var(--ink-2); stroke-dasharray: 2 3; }
+.g-edge.dismissed { stroke: var(--rule); stroke-dasharray: 1 3; }
+.g-node.f.pass rect, .g-node.f.letter-A rect, .g-node.f.law rect { stroke: var(--green); }
+.g-node.f.flag rect, .g-node.f.letter-C rect { stroke: var(--red); fill: var(--red-wash); }
+.g-node.f.unclear rect, .g-node.f.ai rect, .g-node.f.letter-B rect { stroke: var(--carbon); stroke-dasharray: 4 3; fill: var(--carbon-wash); }
+.g-node.f.wait rect { stroke: var(--ink-2); stroke-dasharray: 2 3; }
+.g-node.f.consultant rect { stroke: var(--green); fill: var(--pale); }
+.g-node.f.checklist rect { stroke: var(--ink-2); fill: var(--band); }
+.g-node.f.dismissed text { fill: var(--label); }
+@media (max-width: 720px) { .field.inline { grid-template-columns: 1fr; } .small-select { margin-left: 0; } }
 
 /* ------------------------------------------------------------------ Product lines (the consultant's people): the products
    that come back, one row each, opened for its forms, BOQ lines and documents. Green covers, dashed violet might. */

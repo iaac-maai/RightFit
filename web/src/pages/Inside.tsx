@@ -2,11 +2,12 @@
 // own numbers, the way the hackathon app's Look inside showed its network with the network's own numbers. For admins
 // only, and a project only for an admin who is a member of it, with the team password for a locked one: Management
 // itself still never opens a project's data.
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ApiError, api } from "../api";
 import { plural } from "../format";
-import type { HomeData, PackageData, PackageRow, PackageReview } from "../types";
+import type { HomeData, PackageData, PackageRow } from "../types";
 import { TeamLock } from "./ProjectData";
+import { BoqFlow, FindingFlow, FitFlow, PackageFlow, RevisionFlow } from "./InsideFlows";
 import type { Graph as Drawn, GraphEdge as GEdge, GraphNode as GNode } from "../../worker/products";
 
 type Who = "ai" | "rules" | "person";
@@ -87,11 +88,29 @@ function ProjectInside({ projectId, name }: { projectId: string; name: string })
             </select>
           )}
         </div>
-        {data?.review ? <Path p={data.package} v={data.review} /> : (
+        {data?.review ? <Path d={data} /> : (
           <p className="empty">{read.length ? "Loading the package…" : "No package of this project has been read yet, so the path has no numbers to show."}</p>
         )}
       </section>
-      <Tools graph={graph !== "none" ? graph : null} packages={packages.length} read={read.length} />
+      {data?.review && (
+        <section className="sheet" aria-labelledby="finding-title">
+          <div className="sheet-head"><span className="lab" id="finding-title">From a finding to its rule and its page</span><span className="count">{data.package.formNo} rev {data.package.revision}</span></div>
+          <FindingFlow key={code} v={data.review} />
+        </section>
+      )}
+      <section className="sheet" aria-labelledby="rev-title">
+        <div className="sheet-head"><span className="lab" id="rev-title">Revisions: what the earlier answer asked and what came back</span></div>
+        <RevisionFlow projectId={projectId} packages={packages} />
+      </section>
+      <section className="sheet" aria-labelledby="boq-title">
+        <div className="sheet-head"><span className="lab" id="boq-title">Where the BOQ lines stand</span><span className="count">green approved, red returned or no form, violet a person decides</span></div>
+        <BoqFlow projectId={projectId} />
+      </section>
+      <section className="sheet" aria-labelledby="fit-title">
+        <div className="sheet-head"><span className="lab" id="fit-title">The fit check, between Revit and the site</span></div>
+        <FitFlow projectId={projectId} />
+      </section>
+      <Tools />
       {graph === "none" ? <p className="band-note">The knowledge graph comes with the next import from the laptop.</p>
         : graph ? <GraphView g={graph} /> : <span className="spinner" aria-label="Loading" />}
     </>
@@ -99,52 +118,41 @@ function ProjectInside({ projectId, name }: { projectId: string; name: string })
 }
 
 // ------------------------------------------------------------------ the path, step by step, with the package's own numbers
-interface Step { name: string; who: Who; figure: string; caption: string; more: string; code: string }
+interface Step { name: string; who: Who; now: string; more: string; code: string }
 
-function Path({ p, v }: { p: PackageRow; v: PackageReview }) {
+function Path({ d }: { d: PackageData }) {
+  const [p, v] = [d.package, d.review!];
   const c = v.counts;
   const used = new Map(v.results.flatMap((r) => r.rules).map((u) => [u.id, u.status]));
   const official = [...used.values()].filter((s) => s === "verified_official").length;
   const decided = Object.keys(v.decisions ?? {}).length;
   const steps: Step[] = [
-    { name: "The package", who: "person", figure: `${p.files} files`, caption: `${p.pages ?? 0} pages`, code: "web/worker/upload.ts, web/scripts/import_project.py",
+    { name: "The package", who: "person", now: `${plural(p.files, "file", "files")} with ${plural(p.pages ?? 0, "page", "pages")}.`, code: "web/worker/upload.ts, web/scripts/import_project.py",
       more: "The form and its attachments, as the contractor sends them: added on the site or put online from the laptop, kept in the project's private storage." },
-    { name: "The readings", who: "ai", figure: `${c.readings}`, caption: `${c.readings - c.to_confirm} confirmed by a person`, code: "spec/features/maf_checker.md, section 3",
+    { name: "The readings", who: "ai", now: `${plural(c.readings, "value", "values")} read, ${c.readings - c.to_confirm} of them confirmed by a person.`, code: "spec/features/maf_checker.md, section 3",
       more: "The AI reader writes every value with its file, its page and a short quote. A value stays violet and dashed until a person ticks it; a check passes only on confirmed values." },
-    { name: "The checks", who: "rules", figure: `${c.problems + c.questions + c.passed + c.would_pass}`,
-      caption: `${c.problems} problems, ${c.questions} questions, ${c.passed} passed, ${c.would_pass} pass once confirmed`, code: "checks/maf, app/review_core.py",
+    { name: "The checks", who: "rules", now: `${c.problems} problems, ${c.questions} questions, ${c.passed} passed and ${c.would_pass} that pass once their values are confirmed.`, code: "checks/maf, app/review_core.py",
       more: `${CHECKS.length} checks in plain Python, with no AI: the same package always gets the same result, and every result names its rule. Online they run in the site's Worker, ported to TypeScript and compared with the Python on every push.` },
-    { name: "The rules", who: "rules", figure: `${used.size}`, caption: `rules used, ${official} read in the official journal`, code: "data/maf/rules.csv, ingest/rule_watch.py",
+    { name: "The rules", who: "rules", now: `${plural(used.size, "rule", "rules")} used, ${official} of them read on the official text.`, code: "data/maf/rules.csv, ingest/rule_watch.py",
       more: "Each rule keeps its article, the dates it is in force and where it stands. The rule watch asks the official journals whether the act behind a rule changed since it was read." },
-    { name: "The draft", who: "rules", figure: v.status.letter, caption: `${v.status.label}, ${plural(v.answer.lines.length, "comment", "comments")}`, code: "checks/maf/status.py, checks/maf/comments.py",
+    { name: "The draft", who: "rules", now: `Draft ${v.status.letter}, ${v.status.label}, with ${plural(v.answer.lines.length, "comment", "comments")}.`, code: "checks/maf/status.py, checks/maf/comments.py",
       more: "The letter follows a fixed rule: C when a product has no data sheet that names it or a blocking item is missing, B when a problem or a question is open, A otherwise. Each comment is written from the result, never invented." },
-    { name: "The reviewer", who: "person", figure: `${decided}`, caption: `${plural(decided, "decision", "decisions")} so far`, code: "web/worker/review_edit.ts, web/engine",
+    { name: "The reviewer", who: "person", now: `${plural(decided, "decision", "decisions")} so far.`, code: "web/worker/review_edit.ts, web/engine",
       more: "The reviewer ticks the readings, keeps or dismisses each finding with its reason and decides on the AI's suggestions. Each change runs the checks again, in a fraction of a second." },
-    { name: "The answer", who: "person", figure: "1", caption: "signature: the reviewer's, never RightFit's", code: "",
+    { name: "The answer", who: "person", now: d.answer ? `Answered ${d.answer.answer}.` : "Not answered yet.", code: "",
       more: "RightFit drafts; the reviewer decides and signs. The tool certifies nothing, and every answer says what was and was not checked." },
   ];
   const [open, setOpen] = useState(2);
   const s = steps[open];
   return (
     <div className="path">
-      <ol className="stations">
-        {steps.map((st, i) => (
-          <li key={st.name} style={{ "--i": i } as CSSProperties}>
-            <button type="button" className={`station ${st.who}`} aria-pressed={open === i} onClick={() => setOpen(i)}>
-              <span className="station-n">{String(i + 1).padStart(2, "0")}</span>
-              <span className="station-name">{st.name}</span>
-              {st.name === "The draft" ? <i className={`letter sm ${st.figure}`}>{st.figure}</i>
-                : <span className="typed station-figure">{st.figure}</span>}
-              <span className="station-caption">{st.caption}</span>
-            </button>
-          </li>
-        ))}
-      </ol>
-      <div className="travel" aria-hidden="true"><i style={{ width: `${((open + 1) / steps.length) * 100}%` }} /></div>
+      <PackageFlow d={d} head={open} onHead={setOpen} />
+      <p className="fine">Pick a heading for what the step does, or a box for its numbers.</p>
       <div key={open} className={`station-more ${s.who}`} role="region" aria-live="polite">
         <span className={`who-chip ${s.who}`}>{WHO[s.who]}</span>
         <h3>{s.name}</h3>
         <p>{s.more}</p>
+        <p><b>On this package:</b> {s.now}</p>
         {s.code && <p className="fine">In the code: <code>{s.code}</code></p>}
       </div>
     </div>
@@ -152,19 +160,18 @@ function Path({ p, v }: { p: PackageRow; v: PackageReview }) {
 }
 
 // ------------------------------------------------------------------ the tools
-function Tools({ graph, packages, read }: { graph: Graph | null; packages: number; read: number }) {
-  const lines = graph ? Object.values(graph.summary.product_lines).reduce((a, b) => a + b, 0) : 0;
-  const cards: { name: string; who: Who; text: string; figure: string; code: string }[] = [
-    { name: "The checks engine", who: "rules", text: "The laptop's review code, ported to TypeScript in the site's Worker and checked against the Python on every push. The Python Worker keeps the form reader, the validator and booster sizing.", figure: "no AI", code: "web/worker/maf_checks.ts, web/engine" },
-    { name: "The checks", who: "rules", text: CHECKS.join(" · "), figure: `${CHECKS.length} checks`, code: "checks/maf" },
-    { name: "The AI reader", who: "ai", text: "Reads each value of a package with its page and a short quote, online or on the laptop; a person confirms what it read.", figure: `${read} of ${packages} packages read`, code: "spec/features/maf_checker.md" },
-    { name: "Our page classifier", who: "ai", text: "What kind of document each page is. Trained by the team on public and real pages. Not used online: the AI reader reads the pages there; kept as a tool for agents on the laptop.", figure: "62 % vs 35 % for keywords", code: "model/page_classifier.py" },
-    { name: "Our family classifier", who: "ai", text: "A product's family from its form row. The family words beat it, so it is not used and is to be retired.", figure: "28 vs 35 of 37 rows", code: "model/family_classifier.py" },
-    { name: "Booster sizing", who: "rules", text: "A building's need by DIN 1988-300 and CTE HS4, the submitted set on its real curve, and the sets that fit.", figure: "289 catalogue sets", code: "app/booster.py" },
-    { name: "Since the previous revision", who: "rules", text: "File by file: the same file, the closest by text, or by the look of the pages for a scan.", figure: "no AI", code: "ingest/revisions.py" },
-    { name: "The rule watch", who: "rules", text: "Asks the EU Publications Office, Spain's BOE and Romania's Portal Legislativ whether an act changed.", figure: "no AI", code: "ingest/rule_watch.py" },
-    { name: "Tools for agents", who: "rules", text: "The checks as MCP tools any agent can call, read only: no tool confirms or approves.", figure: "7 tools", code: "app/mcp_server.py" },
-    { name: "The knowledge graph", who: "rules", text: "Product lines that come back from project to project, with their forms, answers, documents and BOQ lines.", figure: graph ? `${lines} product lines` : "after the import", code: "ingest/products.py, ingest/graph.py" },
+function Tools() {
+  const cards: { name: string; who: Who; text: string; code: string }[] = [
+    { name: "The checks engine", who: "rules", text: "The laptop's review code, ported to TypeScript in the site's Worker and checked against the Python on every push. The Python Worker keeps the form reader, the validator and booster sizing.", code: "web/worker/maf_checks.ts, web/engine" },
+    { name: "The checks", who: "rules", text: CHECKS.join(" · "), code: "checks/maf" },
+    { name: "The AI reader", who: "ai", text: "Reads each value of a package with its page and a short quote, online or on the laptop; a person confirms what it read.", code: "spec/features/maf_checker.md" },
+    { name: "Our page classifier", who: "ai", text: "What kind of document each page is. Trained by the team on public and real pages. Not used online: the AI reader reads the pages there; kept as a tool for agents on the laptop.", code: "model/page_classifier.py" },
+    { name: "Our family classifier", who: "ai", text: "A product's family from its form row. The family words beat it, so it is not used and is to be retired.", code: "model/family_classifier.py" },
+    { name: "Booster sizing", who: "rules", text: "A building's need by DIN 1988-300 and CTE HS4, the submitted set on its real curve, and the sets that fit.", code: "app/booster.py" },
+    { name: "Since the previous revision", who: "rules", text: "File by file: the same file, the closest by text, or by the look of the pages for a scan.", code: "ingest/revisions.py" },
+    { name: "The rule watch", who: "rules", text: "Asks the EU Publications Office, Spain's BOE and Romania's Portal Legislativ whether an act changed.", code: "ingest/rule_watch.py" },
+    { name: "Tools for agents", who: "rules", text: "The checks as MCP tools any agent can call, read only: no tool confirms or approves.", code: "app/mcp_server.py" },
+    { name: "The knowledge graph", who: "rules", text: "Product lines that come back from project to project, with their forms, answers, documents and BOQ lines.", code: "ingest/products.py, ingest/graph.py" },
   ];
   return (
     <section className="sheet" aria-labelledby="tools-title">
@@ -175,7 +182,6 @@ function Tools({ graph, packages, read }: { graph: Graph | null; packages: numbe
             <span className={`who-chip ${t.who}`}>{WHO[t.who]}</span>
             <h3>{t.name}</h3>
             <p>{t.text}</p>
-            <span className="typed tool-figure">{t.figure}</span>
             <code className="tool-code">{t.code}</code>
           </article>
         ))}
