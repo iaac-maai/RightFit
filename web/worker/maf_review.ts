@@ -1,6 +1,7 @@
 // The review of one package and the changes a person makes to it, as RightFit online runs them: a line-by-line port of
 // app/review_core.py and app/engine.py (see maf_checks.ts for why, and maf_engine.test.ts for the test that keeps
 // the two the same). run() answers what the Python engine (web/engine/) answered, errors included.
+import { atQuote } from "./rule_link.ts";
 import { DOC_LABELS, KINDS, LABELS, comment, draftStatus, runAll, title, type Ctx } from "./maf_checks.ts";
 import {
   type O, PyError, addWeeks, at, capitalize, cut, float, get, has, isoDate, length, repr, stopIteration, str, today, truthy, typeName, valueError, words,
@@ -41,7 +42,7 @@ function ruleInfo(ruleId: string, status: string, rules: Map<string, O>, checkli
   }
   if (rules.has(ruleId)) {
     const r = rules.get(ruleId)!;
-    return { id: ruleId, status, text: r.requirement, source: [r.code, r.clause].filter(truthy).join(" "), url: r.source_url };
+    return { id: ruleId, status, text: r.requirement, source: [r.code, r.clause].filter(truthy).join(" "), url: atQuote(r.source_url, r.quote) };
   }
   const item = checklist.get(ruleId) ?? {};
   return { id: ruleId, status, text: get(item, "item", ""), source: "Past reviewers' comments", url: "" };

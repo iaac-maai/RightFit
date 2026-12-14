@@ -7,6 +7,7 @@ import { post } from "../api";
 import { country } from "../format";
 import { matches } from "../review";
 import type { ConsultantRule, LawRule, ProjectRules } from "../types";
+import { atQuote } from "../../worker/rule_link";
 import { useData } from "./ProjectData";
 import { useContextMenu, type MenuEntry } from "../ui";
 
@@ -89,7 +90,7 @@ export function Rules({ projectId }: { projectId: string }) {
   ];
   const lawMenu = (x: LawRule): MenuEntry[] => [
     ...copyItems(x.rule_id, `${x.requirement} (${x.code}${x.clause ? `, ${x.clause}` : ""})`),
-    ...(x.source_url ? ["-" as const, { label: `Open ${x.code}`, pick: () => void window.open(x.source_url, "_blank", "noreferrer") }] : []),
+    ...(x.source_url ? ["-" as const, { label: `Open ${x.code}`, pick: () => void window.open(atQuote(x.source_url, x.quote), "_blank", "noreferrer") }] : []),
   ];
   const of = (n: number, all: number) => (find.trim() ? `${n} of ${all}` : `${all}`);
   return (
@@ -151,7 +152,7 @@ export function Rules({ projectId }: { projectId: string }) {
                   <td className="nowrap">{LAYER[x.jurisdiction] ?? x.jurisdiction}<span className="sub typed small">{x.rule_id}</span></td>
                   <td className="wrap">{x.requirement}</td>
                   <td className="wrap">
-                    {x.source_url ? <a href={x.source_url} target="_blank" rel="noreferrer">{x.code}</a> : x.code}{x.clause ? `, ${x.clause}` : ""}
+                    {x.source_url ? <a href={atQuote(x.source_url, x.quote)} target="_blank" rel="noreferrer">{x.code}</a> : x.code}{x.clause ? `, ${x.clause}` : ""}
                     {when(x) && <span className="sub">Applies {when(x)}</span>}
                   </td>
                   <td>{words(x.applies_to)}</td>

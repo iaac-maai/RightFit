@@ -140,3 +140,12 @@ def test_the_read_prompt_needs_a_form():
     with pytest.raises(ValueError, match="no MAF form"):
         handle({"tool": "read_prompt", "code": "P52", "pages": READ_PAGES,
                 "forms": [{"name": "prices.xls", "b64": base64.b64encode(b"not a workbook").decode()}]})
+
+
+def test_a_rule_link_opens_the_official_text_at_its_quote():
+    from app.review_core import at_quote
+    assert at_quote("https://x.eu/a", "anti-freeze, (here)") == "https://x.eu/a#:~:text=anti%2Dfreeze%2C%20(here)"
+    assert at_quote("https://x.eu/a", "one two three four five six seven eight nine") == \
+        "https://x.eu/a#:~:text=one%20two%20three%20four,six%20seven%20eight%20nine"
+    assert at_quote("https://x.eu/a", "") == "https://x.eu/a"
+    assert at_quote("", "word") == ""

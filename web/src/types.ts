@@ -122,7 +122,7 @@ export interface FormAnswer { answer: "A" | "B" | "C"; answeredAt: string; answe
 
 // The rules the checks used for the project's country (worker/project_data.ts, rules)
 export interface LawRule {
-  rule_id: string; jurisdiction: string; code: string; clause: string; requirement: string; applies_to: string; source_url: string;
+  rule_id: string; jurisdiction: string; code: string; clause: string; requirement: string; applies_to: string; source_url: string; quote?: string;
   status: string; verified_on: string; valid_from: string; valid_to: string;
 }
 export interface ChecklistItem { id: string; family: string; item: string; how_to_check: string; if_missing: string; blocking: string }

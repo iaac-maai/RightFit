@@ -4,6 +4,7 @@ checks/maf, with no files and no web in it, so the laptop's app (app/review_serv
 online (web/engine/) run the very same code.
 """
 import re
+from urllib.parse import quote as quote_url
 from datetime import date, timedelta
 
 from checks.maf.checks import DOC_LABELS, KINDS, context, run_all
@@ -42,6 +43,18 @@ def key_of(r):
     return f"{key}|{r['params']['text']}" if r["code"] == "Q.rule" else key   # one BOQ line asks several things
 
 
+def at_quote(url, quote):
+    """The official text opened at the rule's own sentence, highlighted by the browser (a URL text fragment); idea from
+    NOMAD, whose law book opens each rule's source at its place. Same as web/worker/rule_link.ts."""
+    words = (quote or "").split()
+    if not url or not words:
+        return url or ""
+    part = lambda w: quote_url(" ".join(w), safe="!'()*").replace("-", "%2D")
+    # a long quote by its first and last words, so a small difference in the middle still finds it
+    text = f"{part(words[:4])},{part(words[-4:])}" if len(words) > 8 else part(words)
+    return f"{url}{'' if '#' in url else '#'}:~:text={text}"
+
+
 def rule_info(rule_id, status, rules, checklist, consultant=None):
     """One rule or checklist item in plain fields, for the reviewer who asks what a finding rests on."""
     if consultant and rule_id in consultant:
@@ -50,7 +63,7 @@ def rule_info(rule_id, status, rules, checklist, consultant=None):
     if rule_id in rules:
         r = rules[rule_id]
         return {"id": rule_id, "status": status, "text": r["requirement"], "source": " ".join(x for x in (r["code"], r["clause"]) if x),
-                "url": r["source_url"]}
+                "url": at_quote(r["source_url"], r.get("quote"))}
     item = checklist.get(rule_id, {})
     return {"id": rule_id, "status": status, "text": item.get("item", ""), "source": "Past reviewers' comments", "url": ""}
 
