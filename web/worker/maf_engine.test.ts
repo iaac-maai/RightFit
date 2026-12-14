@@ -43,6 +43,7 @@ const ASKS: O[] = [
   { kind: "value", field: "flow", operator: ">=", value: 15, unit: "m3/h", text: "flow at least 15 m3/h", quote: "Q=15 mc/h" },
   { kind: "value", field: "power", operator: "<=", value: "5", unit: "kW", text: "motor up to 5 kW", quote: "P=5 kW" },
   { kind: "value", field: "head", operator: "=", value: "50", unit: "m", text: "head 50 m", quote: "H=50 mCA" },
+  { kind: "value", field: "voltage", operator: "=", value: "400", unit: "V", text: "supply voltage is 400 V", quote: "3x400V" },
   { kind: "included", field: "controller_included", text: "control panel included", quote: "cu tablou de comanda" },
   { kind: "included", field: "pressure_sensor", text: "pressure sensor", quote: "senzor de presiune" },
   { kind: "brand", value: "Grundfos", text: "Grundfos", quote: "tip Grundfos" },
@@ -81,7 +82,7 @@ function variant(rnd: () => number, base: { packages: O[]; tables: O }): O {
     if (item.family === "pump") {
       set("controller_included", [true, false, null]);
       set("float_switch", [true, false]);
-      set("voltage", ["1x230", "3x400", 400, null]);
+      set("voltage", ["1x230", "3x400", 400, null, "3 x 380-415 V, 50 Hz", "230/400 V", "1 x 230 V"]);
     }
     for (const [k, v] of Object.entries(item.values as O)) {
       if (rnd() < 0.3) v.status = "extracted";

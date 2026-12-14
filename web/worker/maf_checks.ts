@@ -631,7 +631,28 @@ const brand: Kind = (item, _pkg, rule) => {
   return [ok ? "pass" : "missing", `brand ${str(item.brand)}; accepted: ${rule.value.replaceAll(";", ", ")}`, []];
 };
 
+// The voltages a text gives: "3 x 380-415 V" a range, "230/400 V" two values, "400 V" one (checks.py volt_spans)
+export function voltSpans(text: string): [number, number][] {
+  const spans: [number, number][] = [];
+  for (const [, lo, sep, hi] of text.matchAll(/(\d+(?:\.\d+)?)\s*(?:([-–/])\s*(\d+(?:\.\d+)?))?\s*V\b/g)) {
+    if (sep === "-" || sep === "–") spans.push([Number(lo), Number(hi)]);
+    else for (const x of [lo, hi]) if (x) spans.push([Number(x), Number(x)]);
+  }
+  return spans;
+}
+
+// A voltage the BOQ asks, against the data sheet's rated voltage as printed (a range covers the values in it)
+const voltage = (item: O, rule: O): [string, string, O[]] => {
+  const v = val(item, "voltage");
+  const asked = voltSpans(`${str(rule.value)} ${truthy(rule.unit) ? str(rule.unit) : "V"}`);
+  const got = hasValue(v) ? voltSpans(`${str(v.value)} ${truthy(v.unit) ? str(v.unit) : ""}`) : [];
+  if (!asked.length || !got.length) return ["unclear", `voltage: ${hasValue(v) ? fmt(v) : "not found"}`, []];
+  const ok = got.some(([lo, hi]) => lo <= asked[0][0] && asked[0][0] <= hi);
+  return [ok ? "pass" : "missing", `${fmt(v)}; asked: ${str(rule.value)} ${str(rule.unit)}`.trimEnd(), [v]];
+};
+
 const value: Kind = (item, _pkg, rule) => {
+  if (rule.field === "voltage" && rule.operator === "=" && (truthy(rule.unit) ? rule.unit : "V") === "V") return voltage(item, rule);
   const v = val(item, rule.field);
   const isNumber = typeof v.value === "number";
   if (!hasValue(v) || (truthy(v.unit) ? v.unit : "") !== rule.unit || (rule.operator !== "=" && !isNumber)) {

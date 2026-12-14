@@ -78,8 +78,8 @@ export function IdCards({ v }: { v: PackageReview }) {
           <figcaption>
             <b>{it.name}</b>
             <span className="sh-model">{it.model || "no model on the form"}</span>
-            <span className="sh-dims">{size ? `${size.L} × ${size.W} × ${size.H} mm` : "size not in the documents"}</span>
-            <span className="sh-dims">{kg != null ? `${kg} kg` : "weight not in the documents"}</span>
+            <span className="sh-dims">{size ? `${size.L} × ${size.W} × ${size.H} mm` : it.values.some((x) => x.key === "dimensions") ? "size not in the documents" : "size not read yet"}</span>
+            <span className="sh-dims">{kg != null ? `${kg} kg` : it.values.some((x) => x.key === "weight") ? "weight not in the documents" : "weight not read yet"}</span>
           </figcaption>
         </figure>
       ))}

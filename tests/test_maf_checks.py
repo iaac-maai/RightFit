@@ -477,6 +477,20 @@ def test_q_shows_the_boq_motor_power_as_an_estimate():
     assert r["result"] == "info" and "estimate" in r["reason"]
 
 
+def test_q_a_rated_voltage_range_covers_the_boq_voltage():
+    ask = {"text": "supply voltage is 400 V", "kind": "value", "field": "voltage", "operator": "=", "value": "400",
+           "unit": "V", "quote": "3x400V"}
+    link = {"file": "b.xlsx", "sheet": "IS06", "row": 22, "requirements": [ask], "status": "verified"}
+    def verdict(text):
+        pump = item("Q4", "pump", "CME", voltage=v(text))
+        return only(c.q_boq_lines({**pkg([pump], []), "boq": {"Q4": link}}, ctx()))["result"]
+    assert verdict("3 x 380-415 V, 50 Hz") == "pass"
+    assert verdict("3 x 400 V, 50 Hz") == "pass"
+    assert verdict("230/400 V") == "pass"
+    assert verdict("1 x 230 V") == "flag"
+    assert verdict("see page 3") == "unclear"
+
+
 def test_q_checks_included_only_on_yes_no_readings():
     ahu = item("Q3", "ahu", "Z096", hrs_type=v("rotary heat exchanger"))
     ask = {"text": "plate heat recovery is included", "kind": "included", "field": "hrs_type", "operator": "", "value": "",

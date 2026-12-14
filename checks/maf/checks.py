@@ -571,7 +571,35 @@ def _brand(item, pkg, rule):
     return ("pass" if ok else "missing"), f"brand {item['brand']}; accepted: {rule['value'].replace(';', ', ')}", []
 
 
+VOLTS = re.compile(r"(\d+(?:\.\d+)?)\s*(?:([-–/])\s*(\d+(?:\.\d+)?))?\s*V\b")
+
+
+def volt_spans(text):
+    """The voltages a text gives: "3 x 380-415 V" a range, "230/400 V" two values, "400 V" one (Luca, 14 Dec 2026:
+    a motor rated 380-415 V is supplied at 400 V)."""
+    spans = []
+    for lo, sep, hi in VOLTS.findall(str(text)):
+        if sep in ("-", "–"):
+            spans.append((float(lo), float(hi)))
+        else:
+            spans += [(float(x), float(x)) for x in (lo, hi) if x]
+    return spans
+
+
+def _voltage(item, rule):
+    """A voltage the BOQ asks, against the data sheet's rated voltage as printed (a range covers the values in it)."""
+    v = val(item, "voltage")
+    asked = volt_spans(f"{rule['value']} {rule['unit'] or 'V'}")
+    got = volt_spans(f"{v['value']} {v['unit'] or ''}") if has(v) else []
+    if not asked or not got:
+        return "unclear", f"voltage: {fmt(v) if has(v) else 'not found'}", []
+    ok = any(lo <= asked[0][0] <= hi for lo, hi in got)
+    return ("pass" if ok else "missing"), f"{fmt(v)}; asked: {rule['value']} {rule['unit']}".rstrip(), [v]
+
+
 def _value(item, pkg, rule):
+    if rule["field"] == "voltage" and rule["operator"] == "=" and (rule["unit"] or "V") == "V":
+        return _voltage(item, rule)
     v = val(item, rule["field"])
     if not has(v) or (v["unit"] or "") != rule["unit"] or (rule["operator"] != "=" and not is_num(v)):
         return "unclear", f"{rule['field'].replace('_', ' ')}: {fmt(v) if has(v) else 'not found'}", []
