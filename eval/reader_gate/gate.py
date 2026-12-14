@@ -52,16 +52,36 @@ def plain(text):
     return re.sub(r"[^0-9a-z]", "", str(text).casefold())
 
 
+def plain_words(text):
+    """The words of a text in any order and spacing: "speed controlled (EC fans)" is "EC fans, speed controlled"."""
+    return sorted(re.findall(r"[0-9a-z]+", str(text).casefold()))
+
+
+def spans(value, unit):
+    """Each measure a value gives, as its lowest and highest amount. A unit is given to bare numbers only when the
+    value is a number: in text, "3 x 400 V" with unit V would make the 3 phases a voltage. "380~415" is a range."""
+    from checks.maf.checks import amounts
+    if isinstance(value, str):
+        value, unit = re.sub(r"(\d)~(\d)", r"\1-\2", value), None
+    out = {}
+    for lo, hi, m in amounts(value, unit):
+        a, b = out.get(m, (lo, hi))
+        out[m] = (round(min(a, lo), 3), round(max(b, hi), 3))
+    return out
+
+
 def same(confirmed, read):
     """Is the value read the value Luca confirmed? Amounts by measure, as the checks compare them ("15 m3/h" is
-    "4.17 l/s"); anything else as plain() text."""
-    from checks.maf.checks import amounts
-    a = amounts(confirmed["value"], confirmed.get("unit"))
-    b = amounts(read.get("value"), read.get("unit"))
-    if a and b:
-        key = lambda xs: sorted((round(lo, 3), round(hi, 3), m) for lo, hi, m in xs)
-        return key(a) == key(b)
-    return plain(confirmed["value"]) == plain(read.get("value"))
+    "4.17 l/s"), on the measures both give ("3 x 400 V" is "3 x 400 V, 50 Hz"), or the same words in any order."""
+    texts = isinstance(confirmed["value"], str) and isinstance(read.get("value"), str)
+    if texts and plain_words(confirmed["value"]) == plain_words(read.get("value")):
+        return True
+    a = spans(confirmed["value"], confirmed.get("unit"))
+    b = spans(read.get("value"), read.get("unit"))
+    common = a.keys() & b.keys()
+    if common:
+        return all(a[m] == b[m] for m in common)
+    return plain(confirmed["value"]) == plain(read.get("value"))   # a yes/no, a code, a number with no unit
 
 
 def score(confirmed_pkg, read_pkg):

@@ -55,3 +55,18 @@ def test_items_named_by_the_reader_are_matched_in_form_order():
                       {"id": "dpk_stormwater", "values": {"flow": {"value": 9, "unit": "m3/h"}}}]}
     s = score(confirmed, read)
     assert (s["right"], s["wrong"], s["missed"]) == (1, 1, 0)
+
+
+def test_what_the_reader_writes_another_way_is_still_right():
+    # Values from the first gate run on P01 and P02 (14 Dec): same reading, other spelling
+    assert same({"value": "3 x 380-415 V, 50 Hz"}, {"value": "3 x 380-415 V", "unit": "V"})
+    assert same({"value": "3 x 400 V, 50 Hz"}, {"value": "3x400 V / 50 Hz", "unit": "V"})
+    assert same({"value": "3~ 380-415 V, 50/60 Hz"}, {"value": "380~415V , 3P", "unit": "V"})
+    assert same({"value": "EC fans, speed controlled"}, {"value": "speed controlled (EC fans)"})
+    assert same({"value": "ePM1 60 %"}, {"value": "ePM1/60%"})
+    assert same({"value": "LON, SMS/GSM/GPRS, BACnet IP"}, {"value": "LON, SMS / GSM / GPRS, IP BACnet"})
+    # and what is really another value stays wrong
+    assert not same({"value": "3 x 400 V, 50 Hz"}, {"value": "3 x 230 V", "unit": "V"})
+    assert not same({"value": 4.1, "unit": "kg"}, {"value": 4, "unit": "kg"})
+    assert not same({"value": 5.7, "unit": "bar"}, {"value": "PN 10"})
+    assert not same({"value": 200, "unit": "Pa"}, {"value": "0/200", "unit": "Pa"})

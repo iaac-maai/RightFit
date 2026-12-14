@@ -21,6 +21,7 @@ that failed.
 
 - P01 and P02 are two packages, pumps and one AHU. A reader that is better on other families can still be refused.
 - The AI does not answer the same twice: the same reader can score one or two values apart between runs.
-- Free text (what an item is used for) rarely matches word for word; it counts the same for the old and the new reader.
+- Values are compared as the checks read them: amounts by measure on the measures both give ("3 x 400 V" is
+  "3 x 400 V, 50 Hz"), text by its words in any order. Free text (what an item is used for) rarely matches word for word; it counts the same for the old and the new reader.
 - This is not tuning (AGENTS.md rule 7): P01 and P02 are the demonstration packages, not the test set, and the gate
   only keeps or refuses.
