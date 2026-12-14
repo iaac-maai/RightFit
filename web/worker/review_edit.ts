@@ -21,7 +21,7 @@ const asJson = { httpMetadata: { contentType: "application/json" } };
 // settings: the review and delivery dates a reviewer chose for this package (none: the form's own, as on the laptop)
 interface State { pkg: unknown; boq: unknown; decisions: Record<string, unknown>; settings?: { review: string | null; delivery: string | null } }
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-interface View { status: { letter: string; label: string }; counts: Record<string, number> }
+interface View { status: { letter: string; label: string }; counts: Record<string, number>; checks?: string }
 interface Answer { pkg?: unknown; decisions?: Record<string, unknown>; consultant?: Tables["consultant"]; view?: View; error?: string }
 type Change = Record<string, unknown> & { op: string };
 
@@ -112,6 +112,19 @@ async function changeRules(env: Env, projectId: string, change: Change, user: Us
   return json({ error: "Someone else is changing the rules right now: try again." }, 409);
 }
 
+// A review stored with older checks, run again from its saved state with today's checks; null when it cannot be
+export async function recheck(env: Env, projectId: string, code: string, reviewer: string): Promise<View | null> {
+  const k = keys(projectId, code);
+  const [stored, tables] = await Promise.all([env.BUCKET.get(k.state), env.BUCKET.get(k.tables)]);
+  if (!stored || !tables) return null;
+  const state = await stored.json<State>();
+  const project = await env.DB.prepare("SELECT country FROM project WHERE id = ?").bind(projectId).first<{ country: string }>();
+  const again = checks({ ...state, tables: await tables.json<Tables>(), location: project?.country ?? "RO", reviewer, ...(state.settings ?? {}) });
+  if (!again.view) return null;
+  await publish(env, projectId, code, again.view);
+  return { ...again.view, checks: CHECKS_VERSION } as View;
+}
+
 // POST /api/projects/:id/booster: the booster set sizing, run by the engine as on the laptop's Booster sizing screen.
 // {sets: true} lists the catalogue's sets; {flats, floors, submitted, mains_m} sizes one building.
 async function booster(request: Request, env: Env, user: User, projectId: string) {
@@ -135,9 +148,13 @@ export async function engine<T extends { error?: string } = Answer>(env: Env, bo
 }
 
 // The new review goes where the package's page reads it, and its letter and counts to the list of packages
+// Raise when a check changes (checks/maf and maf_checks.ts): a review stored before is run again when it is opened,
+// so a fixed false flag goes away on every package, not only on those someone edits afterwards.
+export const CHECKS_VERSION = "2026-12-14";
+
 export async function publish(env: Env, projectId: string, code: string, view: View) {
   const c = view.counts;
-  await env.BUCKET.put(keys(projectId, code).view, JSON.stringify(view), asJson);
+  await env.BUCKET.put(keys(projectId, code).view, JSON.stringify({ ...view, checks: CHECKS_VERSION }), asJson);
   await env.DB.prepare(
     `UPDATE package SET letter = ?, label = ?, problems = ?, questions = ?, to_confirm = ?, readings = ?, reviewed_at = ?
       WHERE project_id = ? AND code = ?`,

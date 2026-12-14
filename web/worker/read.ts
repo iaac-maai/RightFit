@@ -9,7 +9,7 @@ import { json, logged, now, type Env, type User } from "./data";
 import { access, keys, type Tables } from "./project_data";
 import { mayAddPackage } from "./roles";
 import { answerOf, keepConfirmed, sortFiles, type Reading } from "./read_rules";
-import { checks, engine as python } from "./review_edit";
+import { CHECKS_VERSION, checks, engine as python } from "./review_edit";
 
 const engine = (env: Env, body: unknown) => python<Record<string, unknown> & { error?: string }>(env, body);
 
@@ -132,7 +132,7 @@ export async function readRoute(request: Request, env: Env, user: User, path: st
     const view = reviewed.view as { status: { letter: string; label: string }; counts: Record<string, number> };
     const k = keys(projectId, code);
     await env.BUCKET.put(k.state, JSON.stringify({ ...state, pkg: reviewed.pkg }), asJson);
-    await env.BUCKET.put(k.view, JSON.stringify(view), asJson);
+    await env.BUCKET.put(k.view, JSON.stringify({ ...view, checks: CHECKS_VERSION }), asJson);
     const c = view.counts;
     await env.DB.batch([
       env.DB.prepare(

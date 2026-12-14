@@ -5,6 +5,7 @@ import { DPA_VERSION, json, logged, membership, now, readBody, type Env, type Me
 import { ACROSS_PROJECTS_FROM, together, type Graph } from "./products";
 import { register, type Line, type Link } from "./register";
 import { carry, type View } from "./carry";
+import { CHECKS_VERSION, recheck } from "./review_edit";
 import { offers, type Elsewhere, type Pkg } from "./reuse";
 import { REVIEWERS, isAdmin, mayAddPackage, mayChangeReview, mayChangeRules, mayUseProducts } from "./roles";
 import { sameText, teamCookie, teamUnlocked } from "./team";
@@ -69,7 +70,7 @@ export async function dataRoute(request: Request, env: Env, user: User, path: st
   const me = await access(request, env, projectId, user);
   if (me instanceof Response) return me;
   if (what === "packages" && !code) return packages(env, projectId, me);
-  if (what === "packages" && code && !name) return onePackage(env, projectId, code, me);
+  if (what === "packages" && code && !name) return onePackage(env, projectId, code, me, user);
   if (what === "packages" && code && name === "reuse") return reuse(request, env, projectId, code, user, me);
   if (what === "files" && code && name) return file(env, projectId, code, name, me);
   if (what === "boq" && !code) return boq(env, projectId, me);
@@ -115,7 +116,7 @@ async function packages(env: Env, projectId: string, me: MemberRow) {
   });
 }
 
-async function onePackage(env: Env, projectId: string, code: string, me: MemberRow) {
+async function onePackage(env: Env, projectId: string, code: string, me: MemberRow, user: User) {
   if (!seesForms(me)) return json({ error: "No such package." }, 404);
   const row = await env.DB.prepare(
     `SELECT code, form_no AS formNo, revision, discipline, items, files, pages, letter, label, problems, questions,
@@ -130,7 +131,9 @@ async function onePackage(env: Env, projectId: string, code: string, me: MemberR
   const [stored, state, more, answer] = await Promise.all([env.BUCKET.get(k.view), env.BUCKET.head(k.state), env.BUCKET.get(k.extra),
     env.DB.prepare(`SELECT a.answer, a.answered_at AS answeredAt, u.name AS answeredBy FROM form_answer a LEFT JOIN "user" u ON u.id = a.answered_by
       WHERE a.project_id = ? AND a.code = ?`).bind(projectId, code).first()]);
-  const review = stored ? await stored.json() : null;
+  let review = stored ? await stored.json<{ checks?: string }>() : null;
+  // a review stored with older checks is run again now (review_edit.ts CHECKS_VERSION)
+  if (review && review.checks !== CHECKS_VERSION) review = (await recheck(env, projectId, code, user.name).catch(() => null)) ?? review;
   const extra = more ? await more.json() : null;
   // the previous revision of the same form in this project, with its comments carried here (carry.ts)
   const { formNo, revision } = row as unknown as { formNo: string; revision: number };
@@ -142,9 +145,10 @@ async function onePackage(env: Env, projectId: string, code: string, me: MemberR
   const mayEdit = mayChangeReview(me.role) && Boolean(state);
   // a package added on the site keeps changing (files added, removed or replaced, read again) until its answer is recorded
   const mayAdd = mayAddPackage(me.role) && Boolean((row as { uploadedAt?: string | null }).uploadedAt) && !answer;
-  // a package added on the site is read online once it holds its form and attachments (worker/read.ts)
+  // a package is read online once it holds its form and attachments (worker/read.ts); one imported from the laptop
+  // too, until its answer, so a value the reader learned to read later (a pump's size and weight, 14 Dec) reaches it
   const names = (files as { name: string }[]).map((f) => f.name);
-  const mayRead = mayAdd && Boolean(env.ANTHROPIC_API_KEY) && names.some((n) => /\.xls$/i.test(n)) && names.some((n) => /\.pdf$/i.test(n));
+  const mayRead = mayAddPackage(me.role) && !answer && Boolean(env.ANTHROPIC_API_KEY) && names.some((n) => /\.xls$/i.test(n)) && names.some((n) => /\.pdf$/i.test(n));
   return json({ package: { ...row, items: JSON.parse(row.items || "[]") }, files, review, mayEdit, extra, mayAdd, mayRead, mayFind: mayEdit && Boolean(env.ANTHROPIC_API_KEY), answer, previous,
     mayDelete: mayAddPackage(me.role) && Boolean((row as { uploadedAt?: string | null }).uploadedAt) && !answer
       && (REVIEWERS.includes(me.role) || (row as { uploadedBy?: string | null }).uploadedBy === me.user_id),
