@@ -295,9 +295,9 @@ def checklist_row(results, cl_id):
     return next(r for r in results if r["rules"] == [cl_id])
 
 
-def test_checklist_bms_not_included_flags():
+def test_checklist_bms_not_included_asks():
     pump = item("I7", "pump", "P", bms_included=v(False), controller_included=v(True))
-    assert checklist_row(c.c_checklist(pkg([pump], []), ctx()), "CL-08")["result"] == "flag"
+    assert checklist_row(c.c_checklist(pkg([pump], []), ctx()), "CL-08")["result"] == "unclear"   # a question since 14 Dec
 
 
 def test_pump_without_its_own_controller_leaves_bms_and_starting_to_the_panel():
@@ -323,10 +323,10 @@ def panel_result(application, **values):
 
 def test_control_panel_is_a_consultant_rule_by_pump_application():
     # Luca: a preference, not a requirement (12 Nov 2026); his rule of 28 Oct is now CR-01 to CR-03.
-    assert [(r["result"], r["rules"]) for r in panel_result("stormwater")] == [("flag", ["CR-01"])]
-    assert panel_result("circulation")[0]["result"] == "flag"
+    assert [(r["result"], r["rules"]) for r in panel_result("stormwater")] == [("unclear", ["CR-01"])]
+    assert panel_result("circulation")[0]["result"] == "unclear"
     assert panel_result("booster")[0]["result"] == "info"
-    assert panel_result("drainage", float_switch=v(None))[0]["result"] == "flag"
+    assert panel_result("drainage", float_switch=v(None))[0]["result"] == "unclear"
     assert panel_result("drainage", float_switch=v(True))[0]["result"] == "pass"
     assert panel_result("dhw_circulation") == []   # no consultant rule for it
 
@@ -393,7 +393,7 @@ def test_checklist_electrical_data_names_what_is_missing():
     pump = item("I8", "pump", "P", voltage=v("3 x 400 V"), power=v(1.2, "kW"), starting_method=v(None),
                 controller_included=v(True))
     r = checklist_row(c.c_checklist(pkg([pump], []), ctx()), "CL-12")
-    assert r["result"] == "flag" and r["params"]["missing"] == "starting_method"
+    assert r["result"] == "unclear" and r["params"]["missing"] == "starting_method"
 
 
 def test_checklist_blocking_rows_are_marked_blocking():
@@ -504,7 +504,7 @@ def test_q_checks_what_the_boq_line_asks_and_stays_silent_without_a_boq():
              "quote": "model de referinta: Grundfos"}]
     link = {"file": "b.xlsx", "sheet": "IS06", "row": 22, "requirements": asks, "status": "verified"}
     results = c.q_boq_lines({**pkg([pump], []), "boq": {"Q1": link}}, ctx())
-    assert [r["would_be"] for r in results] == ["pass", "flag", "info"]
+    assert [r["would_be"] for r in results] == ["pass", "unclear", "info"]
     assert c.q_boq_lines(pkg([pump], []), ctx()) == []
     assert only(c.q_boq_lines({**pkg([pump], []), "boq": {}}, ctx()))["code"] == "Q.none"
     unread = only(c.q_boq_lines({**pkg([pump], []), "boq": {"Q1": {**link, "requirements": None}}}, ctx()))

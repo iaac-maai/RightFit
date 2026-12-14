@@ -577,13 +577,14 @@ PANEL = "no controller of its own, so it needs a separate control panel"
 
 
 def _cl08(item, pkg, ctx):
+    """Not stated as included is a question, not a problem (Luca, 14 Dec 2026)."""
     included, protocol = val(item, "bms_included"), val(item, "bms_protocol")
     if included["value"] is True:
         return "pass", f"included: {fmt(protocol)}", [included], {}
     if needs_panel(item):
         return "info", f"{PANEL}; BMS comes with the panel (see the control panel rule)", [included], {}
     seen = f"{protocol['value']}; " if has(protocol) else ""
-    return "missing", f"{seen}not stated as included ({included.get('note') or 'no note'})", [included], {}
+    return "unclear", f"{seen}not stated as included ({included.get('note') or 'no note'})", [included], {}
 
 
 def _cl12(item, pkg, ctx):
@@ -592,7 +593,7 @@ def _cl12(item, pkg, ctx):
     gaps = [k for k in keys if not has(val(item, k)) and not (k == "starting_method" and panel)]
     inputs = [val(item, k) for k in keys]
     if gaps:
-        return "missing", f"not stated: {', '.join(gaps)}", inputs, {"missing": ", ".join(gaps)}
+        return "unclear", f"not stated: {', '.join(gaps)}", inputs, {"missing": ", ".join(gaps)}
     if not has(val(item, "starting_method")):
         return "info", f"{PANEL}; the starting method comes with the panel", inputs, {}
     return "pass", "; ".join(f"{k} {fmt(val(item, k))}" for k in keys), inputs, {}
@@ -705,7 +706,8 @@ def _included(item, pkg, rule):
     yes = [r for r in readings if r["value"] is True]
     if yes:
         return "pass", f"included: {fmt(yes[0])}", yes
-    return "missing", "not stated as included", readings
+    # Luca, 14 Dec 2026: red only when a document shows something wrong; a sheet that does not say is a question
+    return "unclear", "not stated as included", readings
 
 
 KINDS = {"brand": _brand, "value": _value, "document": _document, "included": _included,
@@ -723,8 +725,10 @@ def p_consultant_rules(pkg, ctx):
             if rule["application"] and application["value"] not in rule["application"].split(";"):
                 continue
             verdict, reason, inputs = KINDS[rule["kind"]](item, pkg, rule)
-            if verdict == "missing":
-                verdict = "info" if rule["effect"] == "info" else "flag"
+            if verdict in ("missing", "unclear") and rule["effect"] == "info":
+                verdict = "info"   # an info rule only informs, whatever the reading
+            elif verdict == "missing":
+                verdict = "flag"
             # a new list: for a missing document, inputs is the package's own list of documents
             inputs = inputs + ([application] if rule["application"] else [])
             out.append(result("P", verdict, f"the consultant asks: {rule['text']}; {reason}", inputs, item=item["id"],

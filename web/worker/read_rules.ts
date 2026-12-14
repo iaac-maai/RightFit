@@ -34,3 +34,16 @@ export function keepConfirmed(old: Reading, now: Reading) {
     if (prev?.status === "verified" && prev.doc_type === doc.doc_type) copy(prev, doc);
   }
 }
+
+// A package with its answer, read again (Luca, 14 Dec 2026): it keeps everything it had, confirmed or not, and only
+// takes the values it never had (a pump's size and weight, read since), each still to confirm
+export function fillMissing(old: Reading, now: Reading) {
+  for (const item of old.items) {
+    const got = now.items.find((i) => i.family === item.family && item.model && i.model === item.model) ?? now.items.find((i) => i.id === item.id);
+    for (const [key, entry] of Object.entries(got?.values ?? {})) {
+      const had = item.values[key];
+      if (!had || had.value === null || had.value === undefined || had.value === "") item.values[key] = entry;
+    }
+  }
+  return old;
+}

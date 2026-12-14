@@ -1,7 +1,7 @@
 // Reading a package online (read_rules.ts): which files the reader takes, and the AI's answer as the JSON object alone
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerOf, keepConfirmed, sortFiles } from "./read_rules.ts";
+import { answerOf, fillMissing, keepConfirmed, sortFiles } from "./read_rules.ts";
 
 test("the reader takes the PDFs page by page and the .xls files as the form", () => {
   assert.deepEqual(sortFiles(["b.pdf", "Form.XLS", "a.PDF", "photo.jpg", "list.xlsx"]),
@@ -43,4 +43,16 @@ test("an .xlsx BOQ opens as its sheets' rows, cells at their columns", async () 
       + '<row r="3"><c r="B3" t="s"><v>1</v></c><c r="D3" t="inlineStr"><is><t>buc</t></is></c></row></sheetData></worksheet>'),
   });
   assert.deepEqual(xlsxSheets(bytes), [["IS06 & T01", [["Pompa", null, 2.5], [], [null, "Q=11 mc/h", null, "buc"]]]]);
+});
+
+test("a package with its answer, read again, keeps what it had and only takes the values it never had", () => {
+  const old = { items: [{ id: "P01-1", family: "pump", model: "CME", values: {
+    flow: { value: 15, unit: "m3/h", status: "verified" }, weight: { value: null, status: "unclear" } } }], documents: [] };
+  const now = { items: [{ id: "X", family: "pump", model: "CME", values: {
+    flow: { value: 16, unit: "m3/h", status: "extracted" }, weight: { value: 180, unit: "kg", status: "extracted" },
+    dimensions: { value: "1200 x 650 x 1100", unit: "mm (L x W x H)", status: "extracted" } } }], documents: [] };
+  const got = fillMissing(old, now).items[0].values;
+  assert.deepEqual(got.flow, { value: 15, unit: "m3/h", status: "verified" });
+  assert.equal(got.weight.value, 180);
+  assert.equal(got.dimensions.status, "extracted");
 });

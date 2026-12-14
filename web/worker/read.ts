@@ -8,7 +8,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { json, logged, now, type Env, type User } from "./data";
 import { access, keys, type Tables } from "./project_data";
 import { mayAddPackage } from "./roles";
-import { answerOf, keepConfirmed, sortFiles, type Reading } from "./read_rules";
+import { answerOf, keepConfirmed, fillMissing, sortFiles, type Reading } from "./read_rules";
 import { CHECKS_VERSION, checks, engine as python } from "./review_edit";
 
 const engine = (env: Env, body: unknown) => python<Record<string, unknown> & { error?: string }>(env, body);
@@ -34,8 +34,6 @@ export async function readRoute(request: Request, env: Env, user: User, path: st
        LEFT JOIN form_answer a ON a.project_id = p.project_id AND a.code = p.code WHERE p.project_id = ? AND p.code = ?`,
   ).bind(projectId, code).first<{ byWhom: string | null; label: string | null; reviewedAt: string | null; answer: string | null }>();
   if (!row) return json({ error: "No such package." }, 404);
-  if (!row.byWhom) return json({ error: "This package came from the laptop: it is read there." }, 403);
-  if (row.answer) return json({ error: "This package has its answer: a new revision is a new package." }, 409);
   const tablesObj = await env.BUCKET.get(keys(projectId).tables);
   if (!tablesObj) return json({ error: "The rules come with the next import from the laptop." }, 404);
   const { results: fileRows } = await env.DB.prepare("SELECT name FROM package_file WHERE project_id = ? AND code = ?")
@@ -124,9 +122,12 @@ export async function readRoute(request: Request, env: Env, user: User, path: st
     // Read again: what a person confirmed before stays confirmed where the new reading says the same, and their
     // decisions on findings stay (keyed by finding, so a finding that is gone leaves its decision unused)
     const earlier = await env.BUCKET.get(keys(projectId, code).state);
-    const old = earlier ? await earlier.json<{ pkg: Reading; decisions?: object }>() : null;
-    if (old) keepConfirmed(old.pkg, pkg as Reading);
-    const state = { pkg, boq: boq ?? null, decisions: old?.decisions ?? {} };
+    const old = earlier ? await earlier.json<{ pkg: Reading; boq?: unknown; decisions?: object }>() : null;
+    // a package with its answer keeps its reading and BOQ lines and only takes the values it never had
+    if (row.answer && !old) return json({ error: "This package has its answer and no reading online to complete." }, 409);
+    if (old && !row.answer) keepConfirmed(old.pkg, pkg as Reading);
+    const state = row.answer && old ? { pkg: fillMissing(old.pkg, pkg as Reading), boq: old.boq ?? null, decisions: old.decisions ?? {} }
+      : { pkg, boq: boq ?? null, decisions: old?.decisions ?? {} };
     const reviewed = checks({ ...state, tables: await tablesObj.json<Tables>(), location: project?.country ?? "RO", reviewer: user.name });
     if (reviewed.error || !reviewed.view) return json({ error: reviewed.error ?? "The checks engine did not answer." }, 400);
     const view = reviewed.view as { status: { letter: string; label: string }; counts: Record<string, number> };

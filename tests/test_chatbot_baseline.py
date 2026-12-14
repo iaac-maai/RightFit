@@ -17,7 +17,7 @@ def test_cut_keeps_the_first_25_words_and_rewrites_nothing():
 
 def test_rightfit_findings_are_the_flags_of_the_review_page():
     rows = rightfit_findings("P01")
-    assert len(rows) == 7 and {r["source"] for r in rows} == {"rightfit"}   # 7 since H1 asks on boosters (14 Dec); 8 since needs_panel (9 Dec); 13 when judged
+    assert len(rows) == 3 and {r["source"] for r in rows} == {"rightfit"}   # 3 since a sheet that does not say is a question (14 Dec); 7 since H1 asks on boosters (14 Dec); 8 since needs_panel (9 Dec); 13 when judged
     assert all(len(r["what"].split()) <= 25 for r in rows)
 
 

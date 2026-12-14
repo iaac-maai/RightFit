@@ -643,7 +643,7 @@ function cl08(item: O): Verdict {
   if (included.value === true) return ["pass", `included: ${fmt(protocol)}`, [included], {}];
   if (needsPanel(item)) return ["info", `${PANEL}; BMS comes with the panel (see the control panel rule)`, [included], {}];
   const seen = hasValue(protocol) ? `${str(protocol.value)}; ` : "";
-  return ["missing", `${seen}not stated as included (${truthy(get(included, "note")) ? str(included.note) : "no note"})`, [included], {}];
+  return ["unclear", `${seen}not stated as included (${truthy(get(included, "note")) ? str(included.note) : "no note"})`, [included], {}];
 }
 
 function cl12(item: O): Verdict {
@@ -651,7 +651,7 @@ function cl12(item: O): Verdict {
   const panel = needsPanel(item);
   const gaps = keys.filter((k) => !hasValue(val(item, k)) && !(k === "starting_method" && panel));
   const inputs = keys.map((k) => val(item, k));
-  if (gaps.length) return ["missing", `not stated: ${gaps.join(", ")}`, inputs, { missing: gaps.join(", ") }];
+  if (gaps.length) return ["unclear", `not stated: ${gaps.join(", ")}`, inputs, { missing: gaps.join(", ") }];
   if (!hasValue(val(item, "starting_method"))) return ["info", `${PANEL}; the starting method comes with the panel`, inputs, {}];
   return ["pass", keys.map((k) => `${k} ${fmt(val(item, k))}`).join("; "), inputs, {}];
 }
@@ -757,7 +757,8 @@ const included: Kind = (item, _pkg, rule) => {
   const readings = fields.map((k) => val(item, k));
   const yes = readings.filter((r) => r.value === true);
   if (yes.length) return ["pass", `included: ${fmt(yes[0])}`, yes];
-  return ["missing", "not stated as included", readings];
+  // red only when a document shows something wrong; a sheet that does not say is a question (checks.py _included)
+  return ["unclear", "not stated as included", readings];
 };
 
 export const KINDS: Record<string, Kind> = { brand, value, document, included, reminder: () => ["info", "check by hand", []] };
@@ -770,7 +771,8 @@ function pConsultant(pkg: O, ctx: Ctx) {
       const application = val(item, "application");
       if (truthy(rule.application) && !rule.application.split(";").includes(application.value)) continue;
       let [verdict, reason, inputs] = at(KINDS, rule.kind)(item, pkg, rule) as [string, string, O[]];
-      if (verdict === "missing") verdict = rule.effect === "info" ? "info" : "flag";
+      if ((verdict === "missing" || verdict === "unclear") && rule.effect === "info") verdict = "info"; // an info rule only informs
+      else if (verdict === "missing") verdict = "flag";
       // a new list: for a missing document, inputs is the package's own list of documents
       if (truthy(rule.application)) inputs = [...inputs, application];
       out.push(result("P", verdict, `the consultant asks: ${str(rule.text)}; ${reason}`, inputs, {

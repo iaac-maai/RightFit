@@ -109,7 +109,7 @@ async function packages(env: Env, projectId: string, me: MemberRow) {
   return json({
     packages: results.map(({ uploadedBy, ...p }) => {
       const open = mayAddPackage(me.role) && Boolean(p.uploadedAt) && !p.answer;
-      return { ...p, items: JSON.parse(p.items || "[]") as string[], mayRead: open && Boolean(env.ANTHROPIC_API_KEY),
+      return { ...p, items: JSON.parse(p.items || "[]") as string[], mayRead: mayAddPackage(me.role) && Boolean(env.ANTHROPIC_API_KEY), // with its answer, only missing values (read.ts)
         mayDelete: open && (REVIEWERS.includes(me.role) || uploadedBy === me.user_id) };
     }),
     mayAdd: mayAddPackage(me.role), mayAnswer: mayChangeReview(me.role),
@@ -146,9 +146,9 @@ async function onePackage(env: Env, projectId: string, code: string, me: MemberR
   // a package added on the site keeps changing (files added, removed or replaced, read again) until its answer is recorded
   const mayAdd = mayAddPackage(me.role) && Boolean((row as { uploadedAt?: string | null }).uploadedAt) && !answer;
   // a package is read online once it holds its form and attachments (worker/read.ts); one imported from the laptop
-  // too, until its answer, so a value the reader learned to read later (a pump's size and weight, 14 Dec) reaches it
+  // too, and after its answer it only takes the values it never had, so a value the reader learned to read later (a pump's size and weight, 14 Dec) reaches it
   const names = (files as { name: string }[]).map((f) => f.name);
-  const mayRead = mayAddPackage(me.role) && !answer && Boolean(env.ANTHROPIC_API_KEY) && names.some((n) => /\.xls$/i.test(n)) && names.some((n) => /\.pdf$/i.test(n));
+  const mayRead = mayAddPackage(me.role) && Boolean(env.ANTHROPIC_API_KEY) && names.some((n) => /\.xls$/i.test(n)) && names.some((n) => /\.pdf$/i.test(n));
   return json({ package: { ...row, items: JSON.parse(row.items || "[]") }, files, review, mayEdit, extra, mayAdd, mayRead, mayFind: mayEdit && Boolean(env.ANTHROPIC_API_KEY), answer, previous,
     mayDelete: mayAddPackage(me.role) && Boolean((row as { uploadedAt?: string | null }).uploadedAt) && !answer
       && (REVIEWERS.includes(me.role) || (row as { uploadedBy?: string | null }).uploadedBy === me.user_id),
