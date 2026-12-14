@@ -58,7 +58,7 @@ The board is private to the team. Its columns are Backlog, Ready, In progress, W
 
 ## 6. Before anything reaches `main`
 
-1. **Tests:** `pytest`, plus `npm test` in `web/` when `web/` changed. Failing tests are never committed.
+1. **Tests:** `pytest`, plus `npm test` in `web/` when `web/` changed. Failing tests are never committed. GitHub runs `pytest` on every push and pull request, on a clean copy (`.github/workflows/python.yml`); it never holds back the update of RightFit online.
 2. **The public repository scan** of the added lines: no name from the local names list, no prices, no client data, and no wording saying a tool wrote the work.
 3. **A code review** (`/code-review`): medium, or high when the change touches `checks/`, sign-in, roles or project data in `web/`.
 4. **Then the session merges its branch into `main`, pushes, and closes its issue** (`Closes #<issue>` in the commit message). There are no pull requests.
