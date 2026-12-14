@@ -76,10 +76,11 @@ What the graph holds is the consultant's knowledge, not a project's. It is shown
 
 Luca asked on 26 Nov 2026 for a page, and on 14 Dec 2026 for the process drawn like the knowledge graph, for admins only, that shows how RightFit and all its tools work, the way the hackathon app's Look inside explained its network with the network's own numbers. It sits in Management:
 
-- the path of a package, drawn as columns joined by lines (its files, the products read from them, the checks, the rules, the draft, the reviewer's decisions, the answer), from the package the admin picks;
+- the path of a package, drawn as columns joined by lines (its files, the products read from them, the checks, the rules, the draft, the reviewer's decisions, the answer), from the package the admin picks; Play walks it step by step, with dots running into the step shown (Luca, 14 Dec 2026: other forms, with motion);
+- every package at a glance: one bar per read package, its readings confirmed and to confirm, its open problems and questions, its draft letter and the reviewer's answer;
 - from a finding to its rule and its page, for the same package, by problems and questions, pass once confirmed, passed, dismissed;
 - the revisions: each earlier revision, the comments it got carried to the new one (resolved, open, to check) and the new revision;
-- where the BOQ lines stand: the project's forms, the BOQ chapters they reach and how many lines are approved, submitted, returned, perhaps covered or without a form;
+- where the BOQ lines stand: a ring of the line statuses, then the project's forms, the BOQ chapters they reach and how many lines are approved, submitted, returned, perhaps covered or without a form;
 - the fit check between Revit and the site: the pump sets, the linked Revit, the checks sent back and the set chosen;
 - the tools: the checks engine, the checks with their rules, our two models, booster sizing, the revision comparison, the rule watch, the tools for agents, each in plain words (Luca, 14 Dec 2026: no one-line figures under the cards);
 - the knowledge graph drawn: product lines in the middle, the forms of each project around them, the BOQ lines they cover, the documents that support them.

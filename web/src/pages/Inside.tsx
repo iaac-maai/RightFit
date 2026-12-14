@@ -7,7 +7,7 @@ import { ApiError, api } from "../api";
 import { plural } from "../format";
 import type { HomeData, PackageData, PackageRow } from "../types";
 import { TeamLock } from "./ProjectData";
-import { BoqFlow, FindingFlow, FitFlow, PackageFlow, RevisionFlow } from "./InsideFlows";
+import { BoqFlow, FindingFlow, FitFlow, PackageBars, PackageFlow, RevisionFlow } from "./InsideFlows";
 import type { Graph as Drawn, GraphEdge as GEdge, GraphNode as GNode } from "../../worker/products";
 
 type Who = "ai" | "rules" | "person";
@@ -98,6 +98,10 @@ function ProjectInside({ projectId, name }: { projectId: string; name: string })
           <FindingFlow key={code} v={data.review} />
         </section>
       )}
+      <section className="sheet" aria-labelledby="bars-title">
+        <div className="sheet-head"><span className="lab" id="bars-title">Every package at a glance</span><span className="count">green confirmed, violet to confirm, red a problem</span></div>
+        <PackageBars packages={packages} />
+      </section>
       <section className="sheet" aria-labelledby="rev-title">
         <div className="sheet-head"><span className="lab" id="rev-title">Revisions: what the earlier answer asked and what came back</span></div>
         <RevisionFlow projectId={projectId} packages={packages} />
@@ -143,11 +147,22 @@ function Path({ d }: { d: PackageData }) {
       more: "RightFit drafts; the reviewer decides and signs. The tool certifies nothing, and every answer says what was and was not checked." },
   ];
   const [open, setOpen] = useState(2);
+  const [playing, setPlaying] = useState(false);
+  // Play walks the package through its seven steps, one every two seconds, and stops at the answer
+  useEffect(() => {
+    if (!playing) return;
+    if (open >= steps.length - 1) { setPlaying(false); return; }
+    const t = setTimeout(() => setOpen(open + 1), 2000);
+    return () => clearTimeout(t);
+  }, [playing, open]);
   const s = steps[open];
   return (
     <div className="path">
       <PackageFlow d={d} head={open} onHead={setOpen} />
-      <p className="fine">Pick a heading for what the step does, or a box for its numbers.</p>
+      <p className="fine">
+        <button type="button" className="btn small" onClick={() => { if (!playing) setOpen(0); setPlaying(!playing); }}>{playing ? "Stop" : "▶ Play the path"}</button>
+        {" "}Pick a heading for what the step does, or a box for its numbers.
+      </p>
       <div key={open} className={`station-more ${s.who}`} role="region" aria-live="polite">
         <span className={`who-chip ${s.who}`}>{WHO[s.who]}</span>
         <h3>{s.name}</h3>

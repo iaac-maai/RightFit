@@ -47,11 +47,18 @@ export function Flow({ heads, nodes, edges, label, head, onHead }: {
             const back = a.col > b.col; // a line that goes back, from the site to Revit
             const x1 = x(a.col) + (back ? -wide / 2 : wide / 2), x2 = x(b.col) + (back ? wide / 2 : -wide / 2);
             const on = !picked || e.from === picked || e.to === picked;
-            return <path key={i} d={curve(x1, y.get(a.id)!, x2, y.get(b.id)!)} className={`g-edge ${e.cls ?? ""}${on ? "" : " dim"}`} />;
+            const d = curve(x1, y.get(a.id)!, x2, y.get(b.id)!);
+            return (
+              <g key={i}>
+                <path d={d} className={`g-edge ${e.cls ?? ""}${on ? "" : " dim"}`} style={{ animationDelay: `${a.col * 0.12}s` }} />
+                {/* the step picked above: dots run along the lines that come into it */}
+                {head === b.col && !back && on && <circle r="3" className={`g-dot ${e.cls ?? ""}`} style={{ offsetPath: `path("${d}")`, animationDelay: `${(i % 4) * 0.4}s` }} />}
+              </g>
+            );
           })}
           {nodes.map((d) => (
             <g key={d.id} className={`g-node f ${d.cls ?? ""}${lit(d.id) ? "" : " dim"}${picked === d.id ? " picked" : ""}`}
-              transform={`translate(${x(d.col)} ${y.get(d.id)})`} onClick={() => setPicked(picked === d.id ? null : d.id)}
+              transform={`translate(${x(d.col)} ${y.get(d.id)})`} style={{ animationDelay: `${d.col * 0.12}s` }} onClick={() => setPicked(picked === d.id ? null : d.id)}
               role="button" tabIndex={0} aria-label={d.label} aria-pressed={picked === d.id}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPicked(picked === d.id ? null : d.id); } }}>
               <title>{d.label}</title>
@@ -257,8 +264,13 @@ export function BoqFlow({ projectId }: { projectId: string }) {
   (Object.keys(STATUS_WORDS) as Status[]).filter((s) => total.get(s)).forEach((s) =>
     nodes.push({ id: `t${s}`, col: 2, label: `${STATUS_WORDS[s]} · ${total.get(s)}`, cls: STATUS_CLS[s], note: `${plural(total.get(s)!, "BOQ line", "BOQ lines")}: ${STATUS_WORDS[s].toLowerCase()}.` }));
   nodes.sort((a, b) => a.col - b.col || a.label.localeCompare(b.label, undefined, { numeric: true }));
-  return <Flow heads={["Forms of this project", "BOQ chapters", "Where the lines stand"]} nodes={nodes} edges={edges}
-    label="The forms, the BOQ chapters they reach and where the BOQ lines stand" />;
+  return (
+    <>
+      <BoqRing total={(Object.keys(STATUS_WORDS) as Status[]).filter((s) => total.get(s)).map((s) => [s, total.get(s)!])} />
+      <Flow heads={["Forms of this project", "BOQ chapters", "Where the lines stand"]} nodes={nodes} edges={edges}
+        label="The forms, the BOQ chapters they reach and where the BOQ lines stand" />
+    </>
+  );
 }
 
 // ------------------------------------------------------------------ 5. the fit check, between Revit and the site
@@ -298,4 +310,67 @@ export function FitFlow({ projectId }: { projectId: string }) {
     note: data.chosen ? "The set a person chose on the Fit check page." : "No one has chosen a set on the Fit check page yet." });
   return <Flow heads={["Pump sets on the site", "Revit", "Checks back on the site", "The choice"]} nodes={nodes} edges={edges}
     label="The pump sets, the Revit checks and the choice" />;
+}
+
+// ------------------------------------------------------------------ 6. every package at a glance
+// One bar per read package: its readings, confirmed in green and still to confirm in violet, then its open findings, its draft
+// letter and the reviewer's answer. The bars grow in from the left; nothing is computed that the packages list does not hold.
+export function PackageBars({ packages }: { packages: PackageRow[] }) {
+  const read = packages.filter((p) => p.letter).sort((a, b) => a.formNo.localeCompare(b.formNo, undefined, { numeric: true }) || a.revision - b.revision);
+  if (!read.length) return <p className="empty">No package of this project has been read yet.</p>;
+  const most = Math.max(1, ...read.map((p) => p.readings ?? 0));
+  return (
+    <div className="bars" role="table" aria-label="Every read package: readings, findings, draft and answer">
+      <div className="bars-row bars-head" role="row">
+        <span role="columnheader">Form</span><span role="columnheader">Readings: confirmed, to confirm</span>
+        <span role="columnheader">Open findings</span><span role="columnheader">Draft · answer</span>
+      </div>
+      {read.map((p, i) => {
+        const all = p.readings ?? 0, open = p.toConfirm ?? 0;
+        return (
+          <div key={p.code} className="bars-row" role="row" style={{ animationDelay: `${i * 0.05}s` }}>
+            <span role="cell" className="typed">{p.formNo} rev {p.revision}</span>
+            <span role="cell" className="bar" title={`${all - open} confirmed, ${open} to confirm`}>
+              <span className="bar-fill" style={{ width: `${(all / most) * 100}%`, animationDelay: `${i * 0.05}s` }}>
+                <i className="ok" style={{ flex: all - open }} /><i className="ai" style={{ flex: open }} />
+              </span>
+              <b>{all - open}/{all}</b>
+            </span>
+            <span role="cell">
+              {Array.from({ length: p.problems ?? 0 }, (_, k) => <i key={`p${k}`} className="pip flag" title="problem" />)}
+              {Array.from({ length: p.questions ?? 0 }, (_, k) => <i key={`q${k}`} className="pip unclear" title="question" />)}
+              {!p.problems && !p.questions && <span className="fine">none</span>}
+            </span>
+            <span role="cell"><span className={`letter ${p.letter}`}>{p.letter}</span> · {p.answer ? <span className={`letter ${p.answer}`}>{p.answer}</span> : <span className="fine">not answered</span>}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ 7. the BOQ as a ring
+const RING_CLS: Record<string, string> = { pass: "var(--green)", flag: "var(--red)", unclear: "var(--carbon)", wait: "var(--ink-2)", "": "var(--rule)" };
+export function BoqRing({ total }: { total: [Status, number][] }) {
+  const sum = total.reduce((a, [, n]) => a + n, 0);
+  const R = 52, C = 2 * Math.PI * R;
+  let at = 0;
+  return (
+    <div className="ring-wrap">
+      <svg viewBox="0 0 140 140" className="ring" role="img" aria-label={total.map(([s, n]) => `${n} ${STATUS_WORDS[s].toLowerCase()}`).join(", ")}>
+        {total.map(([s, n], i) => {
+          const len = (n / sum) * C;
+          const arc = <circle key={s} cx="70" cy="70" r={R} stroke={RING_CLS[STATUS_CLS[s]]} strokeDasharray={`${len} ${C - len}`}
+            strokeDashoffset={-at} style={{ animationDelay: `${i * 0.15}s` }} />;
+          at += len;
+          return arc;
+        })}
+        <text x="70" y="68" textAnchor="middle" className="ring-n">{sum}</text>
+        <text x="70" y="84" textAnchor="middle" className="ring-l">BOQ lines</text>
+      </svg>
+      <ul className="ring-key">
+        {total.map(([s, n]) => <li key={s}><i style={{ background: RING_CLS[STATUS_CLS[s]] }} />{STATUS_WORDS[s]} <b>{n}</b> <span className="fine">{Math.round((n / sum) * 100)} %</span></li>)}
+      </ul>
+    </div>
+  );
 }

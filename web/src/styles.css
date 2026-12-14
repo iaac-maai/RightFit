@@ -592,6 +592,37 @@ main { min-width: 0; }
 .g-node.f.consultant rect { stroke: var(--green); fill: var(--pale); }
 .g-node.f.checklist rect { stroke: var(--ink-2); fill: var(--band); }
 .g-node.f.dismissed text { fill: var(--label); }
+/* motion: the columns come in from left to right, dots run into the step picked, bars and the ring grow */
+.g-node.f, .graph .g-edge { animation: fade-in .45s var(--ease) backwards; }
+@keyframes fade-in { from { opacity: 0; } }
+.g-dot { fill: var(--green); offset-rotate: 0deg; animation: travel 1.6s linear infinite; pointer-events: none; }
+.g-dot.flag { fill: var(--red); }
+.g-dot.unclear, .g-dot.ai { fill: var(--carbon); }
+.g-dot.wait, .g-dot.dismissed { fill: var(--ink-2); }
+@keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+.bars { display: grid; }
+.bars-row { display: grid; grid-template-columns: minmax(90px, .8fr) minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, .9fr); gap: 12px; align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--line-soft); font-size: 13px; animation: rise .35s var(--ease) backwards; }
+.bars-head { font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--label); font-weight: 600; }
+.bar { display: flex; align-items: center; gap: 8px; }
+.bar b { font: 12px var(--type); color: var(--ink-2); white-space: nowrap; }
+.bar-fill { display: flex; height: 12px; min-width: 2px; transform-origin: left; animation: grow .7s var(--ease) backwards; }
+.bar-fill i { display: block; }
+.bar-fill .ok { background: var(--green); }
+.bar-fill .ai { background: repeating-linear-gradient(90deg, var(--carbon) 0 4px, var(--carbon-wash) 4px 6px); }
+@keyframes grow { from { transform: scaleX(0); } }
+.pip { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 3px; }
+.pip.flag { background: var(--red); }
+.pip.unclear { border: 1.5px dashed var(--carbon); background: var(--carbon-wash); }
+.ring-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding: 10px 14px; }
+.ring { width: 150px; height: 150px; transform: rotate(-90deg); }
+.ring circle { fill: none; stroke-width: 18; animation: ring-in .9s var(--ease) backwards; }
+.ring text { transform: rotate(90deg); transform-origin: 70px 70px; }
+.ring-n { font: 700 22px var(--sans); fill: var(--ink); }
+.ring-l { font-size: 10px; fill: var(--label); text-transform: uppercase; letter-spacing: .07em; }
+@keyframes ring-in { from { stroke-dasharray: 0 400; } }
+.ring-key { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
+.ring-key i { display: inline-block; width: 10px; height: 10px; margin-right: 7px; vertical-align: -1px; }
+@media (prefers-reduced-motion: reduce) { .g-dot { display: none; } }
 @media (max-width: 720px) { .field.inline { grid-template-columns: 1fr; } .small-select { margin-left: 0; } }
 
 /* ------------------------------------------------------------------ Product lines (the consultant's people): the products
