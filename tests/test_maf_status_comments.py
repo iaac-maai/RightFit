@@ -24,8 +24,8 @@ def test_status_once_verified_uses_the_would_be_verdict():
 
 def test_comment_d2_matches_the_spec_example():
     r = result("D2", "flag", "x", code="D2.no_match", params={"covers": "SL1, SLV", "items": "Hydro Multi-E"})
-    assert comment(r) == ("The declaration of conformity attached for SL1, SLV matches no product in the MAF; "
-                          "please attach the declarations for Hydro Multi-E.")
+    assert comment(r) == ("The declaration of conformity attached for SL1, SLV matches no product in the MAF. "
+                          "To close: attach the declarations for Hydro Multi-E.")
 
 
 def test_no_comment_for_a_pass_waiting_for_verification_but_one_for_a_flag():
@@ -33,7 +33,18 @@ def test_no_comment_for_a_pass_waiting_for_verification_but_one_for_a_flag():
     assert comment(waiting_pass) is None
     waiting_flag = result("D1", "flag", "x", [v(1, status="extracted")], code="D1.missing",
                           params={"item": "DPK", "doc_type": "eu_declaration_of_conformity"})
-    assert comment(waiting_flag) == "The EU declaration of conformity for DPK is missing; please attach it."
+    assert comment(waiting_flag).startswith("The EU declaration of conformity for DPK is not in the package.")
+    assert comment(waiting_flag).endswith("To close: attach the EU declaration of conformity that names DPK.")
+
+
+def test_a_comment_says_where_to_look_and_what_closes_it():
+    # Concrete Evidence's idea (fixes.py): each finding tells the contractor the page and the value to send
+    r = result("V1", "unclear", "x", code="V1.missing",
+               params={"item": "Pump", "got": "", "req": "flow 12 m3/h; head 45 mCA"})
+    r["sources"] = ["MAF.xls, p. 1", "sheet.pdf"]
+    assert comment(r) == ("The data sheet for Pump does not show the duty point the MAF asks for. See MAF.xls, p. 1. "
+                          "To close: send the pump curve or selection with the duty point marked: "
+                          "flow 12 m3/h; head 45 mCA.")
 
 
 def test_no_comment_without_a_template():

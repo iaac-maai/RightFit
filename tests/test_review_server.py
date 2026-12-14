@@ -130,7 +130,8 @@ def test_the_package_list_never_carries_the_zip_name(tmp_path):
 def test_findings_have_a_short_title_and_plain_words():
     r = {"code": "C.CL-12", "params": {"item": "UNILIFT", "missing": "starting_method"}, "result": "flag", "would_be": "flag"}
     assert title(r) == "Starting method not stated"
-    assert comment(r) == "Please complete the electrical data for UNILIFT: starting method."
+    assert comment(r) == ("The electrical data for UNILIFT is incomplete: starting method. "
+                          "To close: send the data sheet page that states the starting method.")
     assert all(x["title"] for x in review(fresh())["results"])
 
 

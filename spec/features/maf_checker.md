@@ -133,7 +133,7 @@ A missing declaration stays B until the reviewer approves it by hand (Luca, 29 O
 In the earlier register, missing declarations led to a reminder for the delivery, not to a C (three such MAFs were approved). That is why a missing declaration is a flag (B), not a C.
 
 ## 8. Draft comments (checks/maf/comments.py)
-One sentence per flag or unclear, from a template per check, in English, in the tone of the reviewers' past comments. A language model may only rephrase them, never add values. Example for D2: "The declaration of conformity attached for {covers} matches no product in the MAF; please attach the declarations for {items}."
+One comment per flag or unclear, from a template per check, in English, in the tone of the reviewers' past comments. A language model may only rephrase them, never add values. Each comment is something the contractor can close on the spot: what is wrong, the pages where it shows (" See {file}, p. {n}."), and " To close: " the one document to send and the value it must show (`FIXES`). Example for D2: "The declaration of conformity attached for {covers} matches no product in the MAF. To close: attach the declarations for {items}." Idea from Concrete Evidence (iaac-maai/AAD_Research_Studio_03, `fixes.py`); the idea only, their code is AGPL.
 
 ## 9. Interface (app/)
 One application over the checks, `app/review_server.py` with `app/review/`, which runs only on the laptop:

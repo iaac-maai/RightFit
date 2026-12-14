@@ -93,47 +93,88 @@ const DOC_NAMES: O = {
   drinking_water_approval: "approval for contact with drinking water",
 };
 
+// What is wrong; FIXES says what the contractor sends to close it (checks/maf/comments.py).
 const TEMPLATES: O = {
-  "D1.missing": "The {doc} for {item} is missing; please attach it.",
-  "D1.published": "The {doc} for {item} is missing; the manufacturer publishes it in {where} ({url}), please attach it.",
-  "D2.no_match": "The declaration of conformity attached for {covers} matches no product in the MAF; please attach the declarations for {items}.",
-  "D2.extra": "The declaration of conformity attached for {covers} matches no product in the MAF; please check the attachment.",
-  "D3.expired": "{file} expired on {date}; please send the current version.",
-  "D3.renew": "{file} is valid until {date}, before delivery; please send the renewed version at delivery.",
-  "D4.not_found": "The attachment '{label}' listed in the form is not in the package; please attach it.",
-  "D4.type": "The attachment '{label}' ({file}) is in fact {doc}; please attach the document announced.",
+  "D1.missing": "The {doc} for {item} is not in the package.",
+  "D1.published": "The {doc} for {item} is not in the package; the manufacturer publishes it.",
+  "D2.no_match": "The declaration of conformity attached for {covers} matches no product in the MAF.",
+  "D2.extra": "The declaration of conformity attached for {covers} matches no product in the MAF.",
+  "D3.expired": "{file} expired on {date}.",
+  "D3.renew": "{file} is valid until {date}, before delivery.",
+  "D4.not_found": "The attachment '{label}' listed in the form is not in the package.",
+  "D4.type": "The attachment '{label}' ({file}) is in fact {doc}.",
   "V1.below": "The duty point in the data sheet for {item} does not reach the MAF requirement: {got}.",
-  "V1.missing": "Please show the duty point for {item} in the data sheet.",
+  "V1.missing": "The data sheet for {item} does not show the duty point the MAF asks for.",
   "V2.below": "The maximum working pressure of {item} ({got}) is below the required {req}.",
-  "V2.missing": "Please state the maximum working pressure of {item}.",
+  "V2.missing": "The maximum working pressure of {item} is not stated.",
   "V3.outside": "The liquid temperature range of {item} ({got}) does not reach the {req} required.",
-  "V3.missing": "Please state the liquid temperature range of {item}.",
-  "H1.missing": "Please attach the document that approves {item} for contact with drinking water.",
-    "H1.ask": "Please confirm whether {item} needs an approval for contact with drinking water (aviz sanitar) and attach it if so.",
+  "V3.missing": "The liquid temperature range of {item} is not stated.",
+  "H1.missing": "No document approves {item} for contact with drinking water.",
+  "H1.ask": "No approval for contact with drinking water (aviz sanitar) names {item}.",
   "E1.hrs": "The heat recovery efficiency of {item} ({got} %) is below the {req} % minimum of Regulation (EU) 1253/2014.",
   "E1.sfp": "SFPint of {item} ({got}) exceeds SFPint_limit ({req}).",
-  "E1.filter": "Please confirm the filter warning for {item}.",
-  "E1.missing": "Please state the {what} of {item}.",
-  "C.CL-01": "The data sheet for {item} does not show the exact model; please mark the model offered.",
-  "C.CL-03": "Please state in the MAF where {item} is used.",
-  "C.CL-04": "Please confirm that every component of the BOQ line for {item} is submitted, accessories included.",
-  "C.CL-08": "Please confirm that BMS communication for {item} is included in the supply, not optional.",
-  "C.CL-12": "Please complete the electrical data for {item}: {missing}.",
-  "K1.mismatch": "The DX coil of {item} is selected for {coil} but {unit} uses {got}; please confirm the "
-    + "coil, the kit and the pipework for the refrigerant actually used.",
-  "K1.missing": "Please state the refrigerant of the DX coil of {item} and of {unit}.",
-  "O1.cold": "{item} stands outdoors down to {req} °C, but its {part} works only from {got} °C; please show "
-    + "how it is protected or where it is housed.",
-  "O1.missing": "Please state where {item} is installed and the lowest outdoor temperature its parts are rated for.",
-  "K2.signal": "The controller of {item} sends {coil}, but {unit} takes {got}; please confirm the interface.",
-  "K2.missing": "Please state the control signal between {item} and {unit}.",
-  "K3.pair": "{item} is listed for {got}, not for {unit}; please submit a kit the maker pairs with this unit.",
-  "K3.missing": "Please show the maker's table that pairs {item} with {unit}.",
-  "O2.missing": "Please state the corrosion class (ISO 12944) of the outer casing of {item}, installed outdoors.",
+  "E1.filter": "The filter warning for {item} is not confirmed.",
+  "E1.missing": "The {what} of {item} is not stated.",
+  "C.CL-01": "The data sheet for {item} does not show the exact model.",
+  "C.CL-03": "The MAF does not say where {item} is used.",
+  "C.CL-04": "Nothing shows that every component of the BOQ line for {item} is submitted, accessories included.",
+  "C.CL-08": "The documents for {item} do not show BMS communication as included in the supply.",
+  "C.CL-12": "The electrical data for {item} is incomplete: {missing}.",
+  "K1.mismatch": "The DX coil of {item} is selected for {coil}, but {unit} uses {got}.",
+  "K1.missing": "The refrigerant of the DX coil of {item} or of {unit} is not stated.",
+  "O1.cold": "{item} stands outdoors down to {req} °C, but its {part} works only from {got} °C.",
+  "O1.missing": "Where {item} is installed, or the lowest outdoor temperature its parts are rated for, is not stated.",
+  "K2.signal": "The controller of {item} sends {coil}, but {unit} takes {got}.",
+  "K2.missing": "The control signal between {item} and {unit} is not stated.",
+  "K3.pair": "{item} is listed for {got}, not for {unit}.",
+  "K3.missing": "Nothing shows that the maker pairs {item} with {unit}.",
+  "O2.missing": "The corrosion class (ISO 12944) of the outer casing of {item}, installed outdoors, is not stated.",
   "O2.low": "The outer casing of {item} is {got}; the project asks for at least {req}.",
   "P.rule": "The consultant asks for {item}: {text}.",
-  "Q.rule": "The {where} asks for {item}: {text}; please show it in the submittal.",
-  "Q.none": "Please give the BOQ position that {item} answers.",
+  "Q.rule": "The {where} asks for {item}: {text}.",
+  "Q.none": "No BOQ position is given for {item}.",
+};
+
+// Idea from Concrete Evidence (iaac-maai/AAD_Research_Studio_03, fixes.py), the idea only: their code is AGPL.
+const FIXES: O = {
+  "D1.missing": "attach the {doc} that names {item}.",
+  "D1.published": "attach {where}, p. {page} ({url}).",
+  "D2.no_match": "attach the declarations for {items}.",
+  "D2.extra": "check the attachment, or remove it.",
+  "D3.expired": "send the current version.",
+  "D3.renew": "send the renewed version at delivery.",
+  "D4.not_found": "attach '{label}'.",
+  "D4.type": "attach the document the form announces.",
+  "V1.below": "send a selection whose duty point reaches the MAF requirement.",
+  "V1.missing": "send the pump curve or selection with the duty point marked: {req}.",
+  "V2.below": "send a model rated for at least {req}, or the page that shows it.",
+  "V2.missing": "send the data sheet page that states it; the project asks for at least {req}.",
+  "V3.outside": "send a model rated for {req}, or the page that shows it.",
+  "V3.missing": "send the data sheet page that states it; the project needs {req}.",
+  "H1.missing": "attach the approval (aviz sanitar) that names {item}.",
+  "H1.ask": "confirm whether it needs one and, if so, attach it.",
+  "E1.hrs": "send a selection with at least {req} % heat recovery.",
+  "E1.sfp": "send a selection with SFPint at most {req}.",
+  "E1.filter": "send the data sheet page that shows the filter warning.",
+  "E1.missing": "send the data sheet page that states it.",
+  "C.CL-01": "mark the model offered on the data sheet and send it again.",
+  "C.CL-03": "write on the form where it is used.",
+  "C.CL-04": "list on the form the BOQ position and each of its components, with their data sheets.",
+  "C.CL-08": "send the offer or the order code that shows the communication module for the project's protocol in the supply.",
+  "C.CL-12": "send the data sheet page that states the {missing}.",
+  "K1.mismatch": "send the coil selection for {got}, or an outdoor unit on {coil}, so that both use the same refrigerant.",
+  "K1.missing": "send the pages that state the refrigerant of both.",
+  "O1.cold": "show how the {part} is protected or housed, or send one rated for {req} °C.",
+  "O1.missing": "state on the form where it stands and send the pages with the temperature limits of its parts.",
+  "K2.signal": "send the interface that joins the two, or a kit that takes {coil}.",
+  "K2.missing": "send the pages that state the signal each side sends and takes.",
+  "K3.pair": "send a kit the maker pairs with {unit}, with the maker's table that shows it.",
+  "K3.missing": "send the maker's table that pairs them.",
+  "O2.missing": "send the page that states it.",
+  "O2.low": "send a casing of at least {req}, or the page that shows it.",
+  "P.rule": "send the page or the offer that shows it.",
+  "Q.rule": "show it in the submittal, with its page.",
+  "Q.none": "write on the form the BOQ position it answers.",
 };
 
 const TITLES: O = {
@@ -181,7 +222,11 @@ export function title(r: O): string | null {
 export function comment(r: O): string | null {
   const template = typeof r.code === "string" ? get(TEMPLATES, r.code) : null;
   if (!openVerdict(r) || !template) return null;
-  return format(template, readable(r.params));
+  const params = readable(r.params);
+  let text = format(template, params);
+  const pages = (r.sources ?? []).filter((s: string) => s.includes(", p. "));   // a page to open, not only a file name
+  if (pages.length) text += ` See ${pages.join("; ")}.`;
+  return `${text} To close: ${format(get(FIXES, r.code), params)}`;
 }
 
 // ---------------------------------------------------------------- checks.py
@@ -281,7 +326,7 @@ function missingDocument(pkg: O, ctx: Ctx, item: O, docType: string, ids: string
     reason += `; the manufacturer publishes one, left out of the package: ${str(e.title)}, p. ${str(e.page)} (${str(e.url)})`;
     if (truthy(get(e, "notes"))) reason += `. Note: ${str(e.notes)}`;
     return result("D1", "flag", reason, [...pkg.documents, ...published], {
-      item: item.id, rules: ids, code: "D1.published", params: { ...params, where: e.title, url: e.url }, blocking,
+      item: item.id, rules: ids, code: "D1.published", params: { ...params, where: e.title, page: e.page, url: e.url }, blocking,
     });
   }
   if (searched.length) reason += `; not found on the manufacturer's site either (searched ${str(searched[0].searched_on)})`;
@@ -473,7 +518,7 @@ function tolerance(ctx: Ctx) {
 function v1(pkg: O, ctx: Ctx) {
   const tol = tolerance(ctx), out: O[] = [];
   for (const item of pkg.items) {
-    const ok: string[] = [], short: string[] = [], missing: string[] = [], inputs: O[] = [];
+    const ok: string[] = [], short: string[] = [], missing: string[] = [], inputs: O[] = [], wanted: string[] = [];
     for (const [needKey, gotKey] of DUTY_PAIRS) {
       const need = val(item, needKey), got = val(item, gotKey);
       if (!hasValue(need)) continue;
@@ -481,6 +526,7 @@ function v1(pkg: O, ctx: Ctx) {
       const g = single(got), n = single(need);
       if (!g || !n || g[2] !== n[2] || !["flow", "pressure"].includes(g[2])) {
         missing.push(gotKey);
+        wanted.push(`${gotKey.replaceAll("_", " ")} ${fmt({ ...need, source: null })}`);
         continue;
       }
       const text = `${gotKey} ${fmt(got)} for ${fmt(need)}`;
@@ -488,7 +534,7 @@ function v1(pkg: O, ctx: Ctx) {
       (enough ? ok : short).push(text);
     }
     if (!inputs.length) continue;
-    const params = { item: labelOf(item), got: short.join("; "), req: "" };
+    const params = { item: labelOf(item), got: short.join("; "), req: wanted.join("; ") };
     const a = { item: item.id, rules: ["ENG-DUTY-TOL"] };
     if (missing.length) out.push(result("V1", "unclear", `not found in the data sheet: ${missing.join(", ")}`, [], { ...a, code: "V1.missing", params }));
     else if (short.length) out.push(result("V1", "flag", `below the form's duty: ${short.join("; ")}`, inputs, { ...a, code: "V1.below", params }));

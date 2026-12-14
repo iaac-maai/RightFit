@@ -164,7 +164,7 @@ def missing_document(pkg, ctx, item, doc_type, ids, blocking):
         if e.get("notes"):
             reason += f". Note: {e['notes']}"
         return result("D1", "flag", reason, pkg["documents"] + published, item=item["id"], rules=ids,
-                      code="D1.published", params={**params, "where": e["title"], "url": e["url"]},
+                      code="D1.published", params={**params, "where": e["title"], "page": e["page"], "url": e["url"]},
                       blocking=blocking)
     if searched:
         reason += f"; not found on the manufacturer's site either (searched {searched[0]['searched_on']})"
@@ -375,7 +375,7 @@ def v1_duty_point(pkg, ctx):
     """The data sheet's duty point meets the form's duty."""
     tol, out = tolerance(ctx), []
     for item in pkg["items"]:
-        ok, short, missing, inputs = [], [], [], []
+        ok, short, missing, inputs, wanted = [], [], [], [], []
         for need_key, got_key in DUTY_PAIRS:
             need, got = val(item, need_key), val(item, got_key)
             if not has(need):
@@ -384,13 +384,14 @@ def v1_duty_point(pkg, ctx):
             g, n = single(got), single(need)
             if not g or not n or g[2] != n[2] or g[2] not in ("flow", "pressure"):
                 missing.append(got_key)
+                wanted.append(f"{got_key.replace('_', ' ')} {fmt({**need, 'source': None})}")   # what the contractor must show
                 continue
             text = f"{got_key} {fmt(got)} for {fmt(need)}"
             enough = g[0] >= n[0] * (1 - tol)
             (ok if enough else short).append(text)
         if not inputs:
             continue
-        params = {"item": label_of(item), "got": "; ".join(short), "req": ""}
+        params = {"item": label_of(item), "got": "; ".join(short), "req": "; ".join(wanted)}
         if missing:
             out.append(result("V1", "unclear", f"not found in the data sheet: {', '.join(missing)}", item=item["id"],
                               rules=["ENG-DUTY-TOL"], code="V1.missing", params=params))
