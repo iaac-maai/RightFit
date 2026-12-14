@@ -2,11 +2,12 @@
 // project's own data: the path of one package, from a finding to its rule and its page, a form's revisions, where the BOQ
 // lines stand, and the fit check between Revit and the site. Nothing here is computed again: every box is a value the
 // site already holds (the review, the previous revision, the BOQ register, the fit check runs).
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { api } from "../api";
 import { plural } from "../format";
 import type { CheckResult, PackageData, PackageReview, PackageRow, BoqLine } from "../types";
 import { key, type Entry, type Status } from "../../worker/register";
+import { clock, median, type Timing } from "../../worker/timing_rules";
 
 // ------------------------------------------------------------------ the drawing every diagram shares
 export interface FNode { id: string; col: number; label: string; cls?: string; note?: string }
@@ -49,16 +50,17 @@ export function Flow({ heads, nodes, edges, label, head, onHead }: {
             const on = !picked || e.from === picked || e.to === picked;
             const d = curve(x1, y.get(a.id)!, x2, y.get(b.id)!);
             return (
-              <g key={i}>
-                <path d={d} className={`g-edge ${e.cls ?? ""}${on ? "" : " dim"}`} style={{ animationDelay: `${a.col * 0.12}s` }} />
-                {/* the step picked above: dots run along the lines that come into it */}
-                {head === b.col && !back && on && <circle r="3" className={`g-dot ${e.cls ?? ""}`} style={{ offsetPath: `path("${d}")`, animationDelay: `${(i % 4) * 0.4}s` }} />}
+              <g key={i} className="g-in" style={{ "--c": Math.min(a.col, b.col) } as CSSProperties}>
+                <path d={d} className={`g-edge ${e.cls ?? ""}${on ? "" : " dim"}`} />
+                {on && <circle r="2.6" className={`g-dot ${e.cls ?? ""}`}>
+                  <animateMotion dur="2.4s" begin={`-${((i * 0.37) % 2.4).toFixed(2)}s`} repeatCount="indefinite" path={d} />
+                </circle>}
               </g>
             );
           })}
           {nodes.map((d) => (
-            <g key={d.id} className={`g-node f ${d.cls ?? ""}${lit(d.id) ? "" : " dim"}${picked === d.id ? " picked" : ""}`}
-              transform={`translate(${x(d.col)} ${y.get(d.id)})`} style={{ animationDelay: `${d.col * 0.12}s` }} onClick={() => setPicked(picked === d.id ? null : d.id)}
+            <g key={d.id} style={{ "--c": d.col } as CSSProperties} className={`g-in g-node f ${d.cls ?? ""}${lit(d.id) ? "" : " dim"}${picked === d.id ? " picked" : ""}`}
+              transform={`translate(${x(d.col)} ${y.get(d.id)})`} onClick={() => setPicked(picked === d.id ? null : d.id)}
               role="button" tabIndex={0} aria-label={d.label} aria-pressed={picked === d.id}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPicked(picked === d.id ? null : d.id); } }}>
               <title>{d.label}</title>
@@ -371,6 +373,107 @@ export function BoqRing({ total }: { total: [Status, number][] }) {
       <ul className="ring-key">
         {total.map(([s, n]) => <li key={s}><i style={{ background: RING_CLS[STATUS_CLS[s]] }} />{STATUS_WORDS[s]} <b>{n}</b> <span className="fine">{Math.round((n / sum) * 100)} %</span></li>)}
       </ul>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ the same flows as bands: the wider the band, the more
+// packages take that way
+export interface SLink { from: string; to: string; value: number; cls?: string }
+
+export function Sankey({ heads, nodes, links, label }: { heads: string[]; nodes: FNode[]; links: SLink[]; label: string }) {
+  const [H, W, BAR, GAP, TOP] = [300, 1000, 14, 12, 34];
+  const n = heads.length;
+  const x = (col: number) => 40 + (col * (W - 260)) / Math.max(1, n - 1); // the last column keeps room for its labels
+  const value = (id: string) => Math.max(links.filter((l) => l.to === id).reduce((a, l) => a + l.value, 0), links.filter((l) => l.from === id).reduce((a, l) => a + l.value, 0));
+  const cols = heads.map((_, i) => nodes.filter((d) => d.col === i && value(d.id) > 0));
+  const k = Math.min(...cols.map((c) => (H - GAP * (c.length - 1)) / Math.max(1, c.reduce((a, d) => a + value(d.id), 0))));
+  const top = new Map<string, number>();
+  cols.forEach((c) => c.reduce((at, d) => { top.set(d.id, at); return at + value(d.id) * k + GAP; }, TOP));
+  const out = new Map<string, number>(), into = new Map<string, number>();
+  const bands = links.filter((l) => l.value > 0 && top.has(l.from) && top.has(l.to)).map((l) => {
+    const [a, b] = [nodes.find((d) => d.id === l.from)!, nodes.find((d) => d.id === l.to)!];
+    const h = l.value * k;
+    const y1 = top.get(a.id)! + (out.get(a.id) ?? 0), y2 = top.get(b.id)! + (into.get(b.id) ?? 0);
+    out.set(a.id, (out.get(a.id) ?? 0) + h); into.set(b.id, (into.get(b.id) ?? 0) + h);
+    const [x1, x2] = [x(a.col) + BAR, x(b.col)], m = (x1 + x2) / 2;
+    return { l, a, d: `M${x1} ${y1} C${m} ${y1}, ${m} ${y2}, ${x2} ${y2} L${x2} ${y2 + h} C${m} ${y2 + h}, ${m} ${y1 + h}, ${x1} ${y1 + h} Z` };
+  });
+  return (
+    <div className="graph-wrap">
+      <svg viewBox={`0 0 ${W} ${TOP + H + 20}`} className="graph sankey" role="img" aria-label={label}>
+        {heads.map((h, i) => <text key={h} x={x(i) + BAR / 2} y="16" textAnchor={i === n - 1 ? "start" : "middle"} className="g-head">{h}</text>)}
+        {bands.map(({ l, a, d }, i) => (
+          <path key={i} d={d} className={`s-band g-in ${l.cls ?? ""}`} style={{ "--c": a.col } as CSSProperties}>
+            <title>{`${nodes.find((z) => z.id === l.from)!.label} → ${nodes.find((z) => z.id === l.to)!.label}: ${l.value}`}</title>
+          </path>
+        ))}
+        {cols.flat().map((d) => (
+          <g key={d.id} className={`g-in s-node ${d.cls ?? ""}`} style={{ "--c": d.col } as CSSProperties}>
+            <rect x={x(d.col)} y={top.get(d.id)} width={BAR} height={Math.max(2, value(d.id) * k)} />
+            <text x={x(d.col) + BAR + 6} y={top.get(d.id)! + Math.max(2, value(d.id) * k) / 2 + 4}>{d.label} · {value(d.id)}</text>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+const LETTER_CLS: Record<string, string> = { A: "pass", B: "unclear", C: "flag" };
+
+export function ProjectSankey({ packages }: { packages: PackageRow[] }) {
+  const nodes: FNode[] = [], links: SLink[] = [];
+  const node = (n: FNode) => { if (!nodes.some((d) => d.id === n.id)) nodes.push(n); };
+  const link = (from: string, to: string, cls?: string) => {
+    const l = links.find((x) => x.from === from && x.to === to);
+    if (l) l.value += 1; else links.push({ from, to, value: 1, cls });
+  };
+  for (const p of packages) {
+    const disc = `d${p.discipline || "?"}`, draft = `l${p.letter ?? "-"}`, answer = `a${p.answer ?? "-"}`;
+    node({ id: disc, col: 0, label: p.discipline || "No discipline" });
+    node({ id: draft, col: 1, label: p.letter ? `Draft ${p.letter}` : "Not read yet", cls: LETTER_CLS[p.letter ?? ""] });
+    node({ id: answer, col: 2, label: p.answer ? `Answered ${p.answer}` : "No answer yet", cls: LETTER_CLS[p.answer ?? ""] });
+    link(disc, draft, LETTER_CLS[p.letter ?? ""]);
+    link(draft, answer, LETTER_CLS[p.answer ?? ""]);
+  }
+  nodes.sort((a, b) => a.col - b.col || a.label.localeCompare(b.label));
+  return <Sankey heads={["Discipline", "RightFit's draft", "The reviewer's answer"]} nodes={nodes} links={links}
+    label="The project's packages, from their discipline to RightFit's draft and the reviewer's answer" />;
+}
+
+// ------------------------------------------------------------------ where the time goes, per package: each step on its own
+// scale, since an upload takes seconds and a review hours
+const STEPS: [keyof Timing, string, string][] = [["uploadMs", "Upload", "person"], ["readMs", "AI reading", "ai"], ["reviewActiveMs", "Review, active", "person"]];
+
+export function TimeBars({ projectId }: { projectId: string }) {
+  const [rows, setRows] = useState<(Timing & { formNo?: string })[] | null>(null);
+  useEffect(() => { api<{ packages: (Timing & { formNo?: string })[] }>(`/api/projects/${projectId}/timing`).then((r) => setRows(r.packages), () => setRows([])); }, [projectId]);
+  if (!rows) return <span className="spinner" aria-label="Loading" />;
+  const timed = rows.filter((t) => STEPS.some(([k]) => t[k] !== null)).slice(0, 30);
+  if (!timed.length) return <p className="empty">No package of this project has been timed yet: the times start with packages added on the site since 10 Dec.</p>;
+  const most = STEPS.map(([k]) => Math.max(1, ...timed.map((t) => (t[k] as number | null) ?? 0)));
+  return (
+    <div className="tbars" role="table" aria-label="Time per package">
+      <div className="tbars-row head" role="row">
+        <span role="columnheader">Form</span>
+        {STEPS.map(([k, name]) => <span key={k} role="columnheader">{name} <em>median {clock(median(timed.map((t) => t[k] as number | null)))}</em></span>)}
+        <span role="columnheader">Answer</span>
+      </div>
+      {timed.map((t, r) => (
+        <div key={t.code} className="tbars-row" role="row" style={{ "--r": r } as CSSProperties}>
+          <span role="cell" className="typed">{t.formNo ?? t.code}</span>
+          {STEPS.map(([k, , who], i) => {
+            const v = t[k] as number | null;
+            return (
+              <span key={k} role="cell" className={`tbar ${who}`}>
+                {v !== null && <i style={{ width: `${Math.max(2, (v / most[i]) * 100)}%` }} />}
+                <b>{clock(v)}</b>
+              </span>
+            );
+          })}
+          <span role="cell">{t.answer ? <i className={`letter sm ${t.answer}`}>{t.answer}</i> : "—"}</span>
+        </div>
+      ))}
     </div>
   );
 }

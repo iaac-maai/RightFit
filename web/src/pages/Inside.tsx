@@ -7,7 +7,7 @@ import { ApiError, api } from "../api";
 import { plural } from "../format";
 import type { HomeData, PackageData, PackageRow } from "../types";
 import { TeamLock } from "./ProjectData";
-import { BoqFlow, FindingFlow, FitFlow, PackageBars, PackageFlow, RevisionFlow } from "./InsideFlows";
+import { BoqFlow, FindingFlow, FitFlow, PackageBars, PackageFlow, ProjectSankey, RevisionFlow, TimeBars } from "./InsideFlows";
 import type { Graph as Drawn, GraphEdge as GEdge, GraphNode as GNode } from "../../worker/products";
 
 type Who = "ai" | "rules" | "person";
@@ -79,6 +79,10 @@ function ProjectInside({ projectId, name }: { projectId: string; name: string })
   const read = packages.filter((p) => p.letter);
   return (
     <>
+      <section className="sheet" aria-labelledby="sankey-title">
+        <div className="sheet-head"><span className="lab" id="sankey-title">The project's packages, from the discipline to the answer</span><span className="count">{plural(packages.length, "package", "packages")}; the wider the band, the more packages</span></div>
+        <ProjectSankey packages={packages} />
+      </section>
       <section className="sheet" aria-labelledby="path-title">
         <div className="sheet-head">
           <span className="lab" id="path-title">The path of a package</span>
@@ -105,6 +109,10 @@ function ProjectInside({ projectId, name }: { projectId: string; name: string })
       <section className="sheet" aria-labelledby="rev-title">
         <div className="sheet-head"><span className="lab" id="rev-title">Revisions: what the earlier answer asked and what came back</span></div>
         <RevisionFlow projectId={projectId} packages={packages} />
+      </section>
+      <section className="sheet" aria-labelledby="time-title">
+        <div className="sheet-head"><span className="lab" id="time-title">Where the time goes, package by package</span><span className="count">each step on its own scale; violet is the AI</span></div>
+        <TimeBars projectId={projectId} />
       </section>
       <section className="sheet" aria-labelledby="boq-title">
         <div className="sheet-head"><span className="lab" id="boq-title">Where the BOQ lines stand</span><span className="count">green approved, red returned or no form, violet a person decides</span></div>

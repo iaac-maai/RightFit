@@ -592,14 +592,33 @@ main { min-width: 0; }
 .g-node.f.consultant rect { stroke: var(--green); fill: var(--pale); }
 .g-node.f.checklist rect { stroke: var(--ink-2); fill: var(--band); }
 .g-node.f.dismissed text { fill: var(--label); }
-/* motion: the columns come in from left to right, dots run into the step picked, bars and the ring grow */
-.g-node.f, .graph .g-edge { animation: fade-in .45s var(--ease) backwards; }
-@keyframes fade-in { from { opacity: 0; } }
-.g-dot { fill: var(--green); offset-rotate: 0deg; animation: travel 1.6s linear infinite; pointer-events: none; }
+/* animation: each column comes in after the one before it, and dots run along the lines like a package on its way */
+.g-in { animation: fade .6s var(--ease) both; animation-delay: calc(var(--c, 0) * 160ms); }
+.g-dot { fill: var(--ink-2); opacity: .75; pointer-events: none; }
+.g-dot.pass { fill: var(--green); }
 .g-dot.flag { fill: var(--red); }
 .g-dot.unclear, .g-dot.ai { fill: var(--carbon); }
-.g-dot.wait, .g-dot.dismissed { fill: var(--ink-2); }
-@keyframes travel { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+@media (prefers-reduced-motion: reduce) { .g-dot { display: none; } }
+.sankey .s-band { fill: var(--rule); opacity: .45; transition: opacity .15s; }
+.sankey .s-band:hover { opacity: .8; }
+.sankey .s-band.pass { fill: var(--green); opacity: .35; }
+.sankey .s-band.flag { fill: var(--red); opacity: .35; }
+.sankey .s-band.unclear { fill: var(--carbon); opacity: .3; }
+.sankey .s-node rect { fill: var(--ink-2); }
+.sankey .s-node.pass rect { fill: var(--green); }
+.sankey .s-node.flag rect { fill: var(--red); }
+.sankey .s-node.unclear rect { fill: var(--carbon); }
+.sankey .s-node text { font-size: 12px; fill: var(--ink); font-weight: 600; }
+.tbars { padding: 10px 14px 14px; display: grid; gap: 4px; overflow-x: auto; }
+.tbars-row { display: grid; grid-template-columns: 150px repeat(3, minmax(150px, 1fr)) 60px; gap: 12px; align-items: center; font-size: 12.5px; animation: rise .4s var(--ease) both; animation-delay: calc(var(--r, 0) * 40ms); }
+.tbars-row.head { font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--label); font-weight: 600; }
+.tbars-row.head em { font-style: normal; text-transform: none; letter-spacing: 0; color: var(--ink-2); font-weight: 400; }
+.tbar { position: relative; height: 18px; display: flex; align-items: center; }
+.tbar i { position: absolute; left: 0; top: 3px; bottom: 3px; background: var(--ink-2); opacity: .25; transform-origin: left; animation: grow .9s var(--ease) both; animation-delay: calc(var(--r, 0) * 40ms + 200ms); }
+.tbar.ai i { background: var(--carbon); opacity: .35; }
+.tbar b { position: relative; font: 600 12px var(--type); padding-left: 6px; }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes fade { from { opacity: 0; } }  /* opacity only: an SVG group keeps its own position */
 .bars { display: grid; }
 .bars-row { display: grid; grid-template-columns: minmax(90px, .8fr) minmax(0, 2.2fr) minmax(0, 1.2fr) minmax(0, .9fr); gap: 12px; align-items: center; padding: 7px 14px; border-bottom: 1px solid var(--line-soft); font-size: 13px; animation: rise .35s var(--ease) backwards; }
 .bars-head { font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--label); font-weight: 600; }
@@ -609,7 +628,6 @@ main { min-width: 0; }
 .bar-fill i { display: block; }
 .bar-fill .ok { background: var(--green); }
 .bar-fill .ai { background: repeating-linear-gradient(90deg, var(--carbon) 0 4px, var(--carbon-wash) 4px 6px); }
-@keyframes grow { from { transform: scaleX(0); } }
 .pip { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 3px; }
 .pip.flag { background: var(--red); }
 .pip.unclear { border: 1.5px dashed var(--carbon); background: var(--carbon-wash); }
@@ -622,7 +640,6 @@ main { min-width: 0; }
 @keyframes ring-in { from { stroke-dasharray: 0 400; } }
 .ring-key { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .ring-key i { display: inline-block; width: 10px; height: 10px; margin-right: 7px; vertical-align: -1px; }
-@media (prefers-reduced-motion: reduce) { .g-dot { display: none; } }
 @media (max-width: 720px) { .field.inline { grid-template-columns: 1fr; } .small-select { margin-left: 0; } }
 
 /* ------------------------------------------------------------------ Product lines (the consultant's people): the products
