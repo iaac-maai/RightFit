@@ -61,7 +61,7 @@ The QR code holds only the page's address.
 
 ## 7. Approved
 
-One setting, `APPROVED_ANSWERS` in `web/worker/handover_rules.ts`.
+One setting, `APPROVED_ANSWERS` in `web/worker/handover_rules.ts`: A and B. Decided by Luca on 15 Dec 2026; the BOQ page (`web/worker/register.ts`) counts the same answers.
 
 ## 8. API
 
@@ -78,7 +78,7 @@ Nothing in `checks/`, the review code, the import or the database changes.
 
 ## 10. Pending Luca
 
-1. **A only, or A and B?** Now: A and B.
+1. ~~A only, or A and B?~~ Decided 15 Dec 2026: A and B.
 2. Who sees the record: as above, or also subcontractors once forms have a branch (MAF-32)?
 3. Is every pump on an approved form approved?
 4. Is today's state enough, or must the record be frozen at approval? Freezing means storing a copy.

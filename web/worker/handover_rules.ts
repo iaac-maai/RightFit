@@ -3,7 +3,7 @@ import type { PassportView } from "./passport_rules";
 // What the handover pages list and show (spec/features/handover_record.md). Plain functions with no Cloudflare
 // in them, so handover_rules.test.ts runs them with Node's own test runner.
 
-// The answers that count as approved. Pending Luca: A only, or A and B?
+// The answers that count as approved: A, and B (approved with comments). Luca, 15 Dec 2026 (docs/decisions.md)
 export const APPROVED_ANSWERS: readonly string[] = ["A", "B"];
 export const approved = (answer: string | null | undefined) => APPROVED_ANSWERS.includes(answer ?? "");
 
