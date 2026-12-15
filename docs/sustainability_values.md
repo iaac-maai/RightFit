@@ -57,7 +57,13 @@ Everything else in §2 is shown to the reviewer as read, with page and quote, an
 
 ## 5. Questions for Luca, with proposals
 
+Luca answered all four on 15 Dec 2026; each answer follows its question.
+
 1. **Which scheme and version does the project target?** The form has a "LEED consultant" signature box, so LEED; the version depends on the registration date. Proposal: LEED v4.1 rows first, v5 and BREEAM kept as data for other projects.
+   **Answer:** the scheme is chosen per project (LEED, BREEAM or another), not once for RightFit. Until a project names its scheme, check G shows every row, each labelled with its scheme.
 2. **Info only, outside the checklist?** Built that way: check G never changes the draft status and stays out of `checklist.csv`, which is yours. If you want any row as a checklist item with Flag, it moves there.
+   **Answer:** info only. Check G stays outside the checklist and never changes the draft status.
 3. **GWP when the documents don't print it (#35).** Built: `data/maf/refrigerant_gwp.csv` holds the values of Regulation (EU) 2024/573 (Annexes I, II, VI) and the composition of 16 common blends; `checks/maf/refrigerants.py` works out a blend by Annex VI (weighted average), and each blend matches the Umweltbundesamt's published value. Every row is to_confirm: until you verify it, check G shows the value ("the regulation table gives 2088 once Luca confirms the table") but doesn't count it. Once verified, the value is labelled "from the regulation table, not from the package".
+   **Answer:** Luca verified the whole table (all 32 rows). Every row matches the "GWP F-gas R." column of the Umweltbundesamt table (December 2026), which takes its values from the regulation; the regulation uses the IPCC AR4 values for HFCs (R-410A 2088, not the AR6 2256).
 4. **EPDs as a document type.** Added `epd` to the spec's doc types, the labels, and the reader's schema and validator.
+   **Answer:** kept as its own document type.

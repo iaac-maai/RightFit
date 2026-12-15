@@ -2,7 +2,7 @@
 
 Single substances take the value printed in Regulation (EU) 2024/573 (Annexes I, II and VI); a blend is the weighted
 average of its components, as Annex VI says: the sum of each weight fraction times its GWP. Every row of
-data/maf/refrigerant_gwp.csv records its source and starts as to_confirm; only rows Luca verified count in a check.
+data/maf/refrigerant_gwp.csv records its source and status; only rows Luca verified count in a check (he verified all of them on 15 Dec 2026).
 A GWP found here is always labelled "from the regulation table", never as read from the package.
 """
 import re
