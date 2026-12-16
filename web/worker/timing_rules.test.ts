@@ -44,3 +44,16 @@ test("durations read as people say them; the median and the CSV", () => {
   const [t] = timings([e("package.added", "10:00:00"), e("package.uploaded", "10:00:07")]);
   assert.equal(timingCsv([{ ...t, formNo: "IS 016, pumps" }]).split("\n")[1], 'P52,"IS 016, pumps",2026-12-09T10:00:00Z,7,,,,0,0,,');
 });
+
+test("a package read again after its answer keeps the review of the answer, never a negative time", () => {
+  const [t] = timings([
+    e("package.read", "09:00:00", { ms: 60_000 }),
+    e("review.confirmed", "09:02:00"),
+    e("package.answered", "09:05:00", { answer: "A" }),
+    e("package.read", "13:00:00", { ms: 99_000 }), // Read again, days or hours after the answer
+  ]);
+  assert.equal(t.readMs, 60_000);
+  assert.equal(t.reviewActiveMs, 5 * 60_000);
+  const [only] = timings([e("review.confirmed", "09:02:00"), e("package.answered", "09:05:00", { answer: "A" }), e("package.read", "13:00:00", { ms: 99_000 })]);
+  assert.equal(only.reviewActiveMs, 3 * 60_000);
+});

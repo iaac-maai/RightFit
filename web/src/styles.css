@@ -512,6 +512,9 @@ main { min-width: 0; }
 .mini[aria-pressed="true"] { background: var(--green); color: #fff; border-color: var(--green); }
 .doc-scroll { flex: 1; min-height: 0; overflow: auto; padding: 12px; background: var(--pale); }
 .doc-scroll iframe { width: 100%; height: 100%; min-height: 70dvh; border: 0; }
+.doc-scroll.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.doc-scroll.two > .page { overflow: auto; }
+.sheet-note.quotes .link { margin-right: 10px; }
 .page { position: relative; width: 100%; margin: 0 auto; background: #fff; box-shadow: 0 0 0 1px var(--line); }
 .page.big { width: 170%; max-width: none; }
 .page img { display: block; width: 100%; }
