@@ -32,6 +32,7 @@ const when = (iso: string) => `${day(iso)}, ${new Date(iso).toLocaleTimeString([
 export function FitCheck({ projectId }: { projectId: string }) {
   const [data, setData] = useState<FitData | null>(null);
   const [links, setLinks] = useState<LinkRow[]>([]);
+  const [key, setKey] = useState<{ token: string; computer: string } | null>(null);
   const [error, setError] = useState("");
   const [part, setPart] = useState<"checks" | "sim">("checks"); // the Fit check's two parts: the checks from Revit, the simulators
   const [open, setOpen] = useState<FitRun | null>(null);
@@ -69,6 +70,11 @@ export function FitCheck({ projectId }: { projectId: string }) {
       await post(`/api/projects/${projectId}/fitcheck/choose`, { setId, note });
       load();
     } catch (e) { setError((e as Error).message); }
+  };
+  const makeKey = async () => {
+    const computer = window.prompt("The computer's name, as you will recognise it in this list:");
+    if (computer === null) return;
+    try { setKey(await post<{ token: string; computer: string }>("/api/revit/keys", { computer })); load(); } catch (e) { setError((e as Error).message); }
   };
   const unlink = async (id: string) => {
     try { await post(`/api/revit/links/${id}/unlink`); load(); } catch (e) { setError((e as Error).message); }
@@ -201,8 +207,16 @@ export function FitCheck({ projectId }: { projectId: string }) {
           In Revit: RightFit › Online › Connect this computer. Revit shows a code and opens this site to approve it; it never sees your
           password. Unlink a computer you no longer use. To open a locked project from Revit, approve the link from a browser where the
           project is open with the team password. Once linked, <b>Preview in Revit</b> next to a pump set draws it in your open Revit, from
-          this page on any device.
+          this page on any device. Or skip the code: make a key here and paste it in Revit, RightFit › Online › Paste a key.
         </p>
+        <p><button type="button" className="btn small" onClick={() => void makeKey()}>Make a key for Revit</button></p>
+        {key && (
+          <p className="band" role="status">
+            Key for <b>{key.computer}</b>, shown only now: <code style={{ userSelect: "all", wordBreak: "break-all" }}>{key.token}</code>{" "}
+            <button type="button" className="btn small" onClick={() => void navigator.clipboard.writeText(key.token)}>Copy</button>{" "}
+            <button type="button" className="btn small" onClick={() => setKey(null)}>Done</button>
+          </p>
+        )}
         {links.length ? (
           <ul className="fit-links">
             {links.map((l) => (

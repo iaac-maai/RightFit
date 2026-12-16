@@ -30,7 +30,7 @@ status = u"{} · {} → {}{}".format(
     u" · {} check(s) waiting".format(waiting) if waiting else u"")
 
 if not lk.get("token"):
-    options = ["Connect this computer"]
+    options = ["Connect this computer", "Paste a key"]
 else:
     options = ["Link this project folder", "Send project data", "Get project data", "Send waiting checks",
                "Open the Fit check page", "Disconnect this computer"]
@@ -60,6 +60,20 @@ if choice == "Connect this computer":
         import rf_listen
         rf_listen.start()  # Preview in Revit works now, without reloading pyRevit
     forms.alert(msg + (u"\n\nNow: RightFit › Online › Link this project folder." if state == "approved" else u""))
+
+elif choice == "Paste a key":
+    key = forms.ask_for_string(prompt=u"Paste the key from the site (a project's Fit check page › Make a key for Revit):",
+                               title=u"RightFit: link with a key")
+    if not key:
+        script.exit()
+    try:
+        ok, msg = rf_online.use_key(key)
+    except rf_online.Offline as e:
+        fail(u"RightFit online can't be reached ({}). Check the internet and try again.".format(e))
+    if ok:
+        import rf_listen
+        rf_listen.start()
+    forms.alert(msg + (u"\n\nNow: RightFit › Online › Link this project folder." if ok else u""))
 
 elif choice == "Link this project folder":
     if not s.get("project"):

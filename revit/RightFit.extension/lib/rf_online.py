@@ -114,6 +114,21 @@ def finish_link(device_code, wait_s=30, interval_s=3):
         time.sleep(interval_s)
 
 
+def use_key(key):
+    """Link with a key made on the site's Fit check page instead of a code. Returns (ok, message); keeps the key when it works."""
+    key = (key or u"").strip()
+    if not key.startswith(u"rfr_"):
+        return False, u"That is not a RightFit key: it starts with rfr_. Make one on a project's Fit check page."
+    status, a = call("GET", "/api/revit/me", token=key)
+    if status != 200:
+        return False, a.get("error") or u"The site answered {}.".format(status)
+    lk = core.link()
+    lk.update({"token": key, "user": a.get("user"), "computer": computer()})
+    core.save_link(lk)
+    u = a.get("user") or {}
+    return True, u"Linked to RightFit online as {} ({}).".format(u.get("name", u""), u.get("email", u""))
+
+
 def disconnect():
     core.forget_link()
 

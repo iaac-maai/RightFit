@@ -21,7 +21,8 @@ Revit never sees a password. It is the same idea as signing in to a television:
 2. Revit opens the approval page in the browser and shows the code. The person signs in to the site as usual, checks the code and the computer's name, and approves (or refuses).
 3. Revit asks again with its secret, gets a token once, and keeps it in `%APPDATA%\RightFit\online.json`, outside the repository. The site keeps only the SHA-256 of the secret and of the token, as it does for invitations.
 4. The token acts for that person, with their role in each project, nothing more. A locked project opens for the token only if the browser that approved it had the team password; changing the team password closes it again.
-5. The site lists a person's linked computers on the Fit check page; unlinking one stops its token at once. Deleting the account deletes its links.
+5. **Or a key, without the code (9 Dec 2026).** On a project's Fit check page, **Make a key for Revit** asks for the computer's name and shows a key (`rfr_...`) once; in Revit, RightFit › Online › Paste a key checks it with `GET /api/revit/me` and keeps it as the token. The site makes the same token a link gives (`POST /api/revit/keys {computer}`, session only), so it is hashed, listed, opens locked projects only if this browser has the team password, and is unlinked the same way. For a computer where the approval page can't open, or for an agent that calls the site directly.
+6. The site lists a person's linked computers on the Fit check page; unlinking one stops its token at once. Deleting the account deletes its links.
 
 ## 4. What travels
 
