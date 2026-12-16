@@ -42,9 +42,8 @@ function one(code: string, events: Pick<Activity, "action" | "at" | "detail">[])
   // the answer that stands: the last one recorded, unless it was cleared after
   const lastAnswer = events.filter((e) => e.action === "package.answered").at(-1);
   const answered = lastAnswer && ["A", "B", "C"].includes(String(lastAnswer.detail.answer)) ? lastAnswer : undefined;
-  // the reading the answer was given on: a package read again after its answer keeps the reading before it
-  const reads = events.filter((e) => e.action === "package.read");
-  const read = answered ? reads.filter((e) => e.at <= answered.at).at(-1) : reads[0];
+  // the first reading, where the review starts; one made after the answer is not part of that review
+  const read = events.find((e) => e.action === "package.read" && (!answered || e.at <= answered.at));
   const changes = events.filter((e) => REVIEW.has(e.action) && (!read || e.at >= read.at) && (!answered || e.at <= answered.at));
   // the review's moments: the end of the reading, each change, the answer
   const moments = [read?.at, ...changes.map((e) => e.at), answered?.at].filter((t): t is string => Boolean(t));

@@ -751,9 +751,9 @@ function Dates({ v }: { v: PackageReview }) {
 }
 
 // ------------------------------------------------------------------ the document beside the work, and the package's files
-// The page beside the work: every PDF opens in the browser's own PDF viewer at the cited page (pages, zoom, rotate, search,
-// download, print). Where the laptop drew the page at the import with the quoted lines marked (violet and dashed what the
-// AI read, ink once a person confirmed it), "Show them marked" swaps the viewer for that drawn page.
+// The page beside the work: a PDF opens in the browser's own PDF viewer at the cited page (pages, zoom, rotate, search,
+// download, print). Where the page was drawn at the import with the quoted lines marked (violet and dashed what the AI
+// read, ink once a person confirmed it), that drawn page comes first and "Back to the PDF viewer" swaps it.
 function Document({ v, step, place, url, extra, image, onPlace }: {
   v: PackageReview; step: Step; place: Place; url: (file: string, page?: number) => string; extra: PackageExtra | null;
   image: (no: number, page: number) => string; onPlace: (p: Place) => void;
@@ -782,6 +782,8 @@ function Document({ v, step, place, url, extra, image, onPlace }: {
   const unmarked = wanted.filter((w) => !(onPage[w.quote] ?? []).length);
   const marked = wanted.length - unmarked.length;
   const drawnPage = Boolean(src && missing !== src && drawn && marked > 0);
+  const quotes = [...new Set(wanted.map((w) => w.quote))]; // two products can cite the same line
+  const second = beside === place.file ? null : beside; // never the same document twice
   const go = (page: number) => onPlace({ file: place.file, page, quotes: place.quotes });
   const pane = (
     <aside className={`doc-pane sheet${max ? " max" : ""}`} aria-label="The document">
@@ -797,12 +799,12 @@ function Document({ v, step, place, url, extra, image, onPlace }: {
             {drawnPage && <button type="button" className="mini" aria-pressed={big} aria-label="Zoom the page" onClick={() => setBig(!big)}>{big ? "−" : "+"}</button>}
           </span>
         )}
-        <select aria-label="A second document beside it" className="mini" value={beside ?? ""}
+        <select aria-label="A second document beside it" className="mini" value={second ?? ""}
           onChange={(e) => { setBeside(e.target.value || null); if (e.target.value) setMax(true); }}>
           <option value="">Side by side…</option>
-          {v.documents.filter((d) => d.file !== place.file).map((d) => <option key={d.file} value={d.file}>{pad(d.no)} · {d.file}</option>)}
+          {v.documents.filter((d) => d.file !== place.file && /\.pdf$/i.test(d.file)).map((d) => <option key={d.file} value={d.file}>{pad(d.no)} · {d.file}</option>)}
         </select>
-        <button type="button" className="mini" aria-pressed={max} title={max ? "Back beside the work (Esc)" : "The page over the whole window"} onClick={() => { setMax(!max); setBeside(null); }}>{max ? "Close ✕" : "Full screen"}</button>
+        <button type="button" className="mini" aria-pressed={max} title={max ? "Back beside the work (Esc, when the cursor is not inside a PDF)" : "The page over the whole window"} onClick={() => { setMax(!max); setBeside(null); }}>{max ? "Close ✕" : "Full screen"}</button>
         <a className="meta" href={url(place.file, place.page)} target="_blank" rel="noreferrer">Open the PDF</a>
       </div>
       {place.own === false && <p className="sheet-note band">No page in this package shows this, so the product's data sheet is open.</p>}
@@ -812,33 +814,31 @@ function Document({ v, step, place, url, extra, image, onPlace }: {
           <button type="button" className="link" onClick={() => setDrawn(!drawn)}>{drawn ? "Back to the PDF viewer" : "Show them marked"}</button>
         </p>
       )}
-      {!drawnPage && pdf && wanted.length > 0 && (
+      {!drawnPage && pdf && quotes.length > 0 && (
         <p className="sheet-note band quotes">Look for:{" "}
-          {wanted.slice(0, 4).map((w) => (
-            <button key={w.quote} type="button" className="link" title="Copy, then Cmd+F and Cmd+V in the PDF"
-              onClick={() => void navigator.clipboard.writeText(w.quote).then(() => setCopied(w.quote))}>
-              "{w.quote.length > 60 ? `${w.quote.slice(0, 60)}…` : w.quote}"{copied === w.quote ? " ✓ copied" : ""}
+          {quotes.map((q) => (
+            <button key={q} type="button" className="link" title="Copy, then search for it in the PDF"
+              onClick={() => void navigator.clipboard.writeText(q).then(() => setCopied(q), () => window.prompt("Copy this text:", q))}>
+              "{q.length > 60 ? `${q.slice(0, 60)}…` : q}"{copied === q ? " ✓ copied" : ""}
             </button>
           ))}
-          <span className="meta"> Click one to copy it, then Cmd+F, Cmd+V.</span>
+          <span className="meta"> Click one to copy it, then Cmd+F (Ctrl+F on Windows) and paste.{marked === 0 && " On a scanned page the search finds nothing: look for it by eye."}</span>
         </p>
       )}
       {unmarked.length > 0 && drawnPage && (
-        <p className="scan">{unmarked.length < wanted.length ? "Some lines could not be marked" : "This page is a scan, so the line cannot be marked"}. Look for: {unmarked.map((w) => `"${w.quote}"`).join("; ")}</p>
+        <p className="scan">Some lines could not be marked. Look for: {unmarked.map((w) => `"${w.quote}"`).join("; ")}</p>
       )}
-      <div className={`doc-scroll${beside ? " two" : ""}`}>
+      <div className={`doc-scroll${second ? " two" : ""}`}>
         {drawnPage ? (
-          <div className={`page${big ? " big" : ""}`}>
+          <div className="page-box"><div className={`page${big ? " big" : ""}`}>
             <img src={src ?? undefined} alt={`Page ${place.page} of ${place.file}`} onError={() => setMissing(src)} />
             {wanted.flatMap((w, i) => (onPage[w.quote] ?? []).map(([x, y, wd, h], j) => (
               <i key={`${i}-${j}`} className={`m${w.ok ? " ok" : ""}`} style={{ left: `${x}%`, top: `${y}%`, width: `${wd}%`, height: `${h}%` }} />
             )))}
-          </div>
+          </div></div>
         ) : pdf ? <iframe key={`${place.file}#${place.page}`} src={`${url(place.file, place.page)}&view=FitH&navpanes=1`} title={`${place.file}, page ${place.page}`} />
           : <p className="empty">This file is not a PDF, so it opens in a new tab.</p>}
-        {beside && (/\.pdf$/i.test(beside)
-          ? <iframe key={beside} src={`${url(beside, 1)}&view=FitH&navpanes=1`} title={`${beside}, beside`} />
-          : <p className="empty">{beside} is not a PDF, so it opens in a new tab.</p>)}
+        {second && <iframe key={second} src={`${url(second, 1)}&view=FitH&navpanes=1`} title={`${second}, beside`} />}
       </div>
     </aside>
   );

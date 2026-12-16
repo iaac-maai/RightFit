@@ -57,3 +57,14 @@ test("a package read again after its answer keeps the review of the answer, neve
   const [only] = timings([e("review.confirmed", "09:02:00"), e("package.answered", "09:05:00", { answer: "A" }), e("package.read", "13:00:00", { ms: 99_000 })]);
   assert.equal(only.reviewActiveMs, 3 * 60_000);
 });
+
+test("a package read again in the middle of its review keeps the ticks made before", () => {
+  const [t] = timings([
+    e("package.read", "09:00:00", { ms: 60_000 }),
+    e("review.confirmed", "09:10:00"),
+    e("package.read", "09:15:00", { ms: 99_000 }),
+    e("package.answered", "09:20:00", { answer: "A" }),
+  ]);
+  assert.equal(t.confirmed, 1);
+  assert.equal(t.reviewActiveMs, 20 * 60_000);
+});
