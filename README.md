@@ -13,11 +13,12 @@ IAAC MaAI01 · Operable Futures · 2026–27
 <a href="web/"><img alt="RightFit online on Cloudflare Workers, with D1 and R2" src="https://img.shields.io/badge/online-Cloudflare_Workers-0E3B2E?style=flat-square&logo=cloudflareworkers&logoColor=white"></a>
 <a href="web/"><img alt="The page in React and TypeScript" src="https://img.shields.io/badge/page-React_%2B_TypeScript-0E3B2E?style=flat-square&logo=react&logoColor=white"></a>
 <a href="revit/"><img alt="The fit check in Revit, through pyRevit" src="https://img.shields.io/badge/fit_check-Revit_%2B_pyRevit-0E3B2E?style=flat-square&logo=autodesk&logoColor=white"></a>
+<a href="https://blog.iaac.net/rightfit-ai-reads-rules-decide-a-person-signs/"><img alt="The story on the IAAC blog" src="https://img.shields.io/badge/story-IAAC_blog-EB6834?style=flat-square"></a>
 </p>
 
 RightFit checks a material approval form (MAF) for MEP equipment before the consultant signs it. It reads the documents attached to the form and checks them against the law in force, the project's bill of quantities (BOQ), a checklist built from past reviewers' comments and the consultant's own rules. Then it drafts the answer, with the page behind every finding. The reviewer decides and signs.
 
-**[Open RightFit online](https://rightfit.hackathon-team6-cubicasa-app.workers.dev)** · [the tools for agents](#for-agents) · [the fit check in Revit](#the-fit-check-in-revit) · [how it works: the backend](#how-it-works-the-backend)
+**[Open RightFit online](https://rightfit.hackathon-team6-cubicasa-app.workers.dev)** · **[Read the story on the IAAC blog](https://blog.iaac.net/rightfit-ai-reads-rules-decide-a-person-signs/)** · [the final presentation](https://htmlpreview.github.io/?https://github.com/iaac-maai/RightFit/blob/main/docs/presentation/index.html) · [the tools for agents](#for-agents) · [the fit check in Revit](#the-fit-check-in-revit) · [how it works: the backend](#how-it-works-the-backend)
 
 ![RightFit at work: a material approval form and its PDFs come in, a violet line reads the data sheet and marks the product number, the duty point and the BMS module, the findings appear one by one with their page, a red B stamp lands, approved as noted, and a person signs](docs/images/hero.svg)
 
@@ -44,9 +45,11 @@ A project holds its MAF packages, its BOQ and its rules. For each package RightF
 - recognises the same file in another package by its fingerprint, and offers what a person already confirmed on it there;
 - drafts the answer, A (approved), B (approved as noted) or C (revise and resubmit), with one comment per issue and the page behind each;
 - marks on the BOQ where each line stands: approved, submitted, returned, or with no form yet;
-- shows what the package does and does not show for the LEED, BREEAM and VERDE credits (check G), as information only: it never changes the draft letter. When the package names a refrigerant but not its GWP, the value comes from the table of Regulation (EU) 2024/573, labelled as such, and counts only once Luca has confirmed that row;
+- shows what the package does and does not show for the LEED, BREEAM and VERDE credits (check G), as information only: it never changes the draft letter. When the package names a refrigerant but not its GWP, the value comes from the table of Regulation (EU) 2024/573, labelled as such; Luca checked all 32 rows of that table on 15 Dec against the regulation's column of the Umweltbundesamt table;
 - on a new revision, brings back the previous revision's comments, each marked resolved, not resolved or to check;
-- shows red only when a document shows something wrong; what a data sheet does not state is a question for the reviewer, not a problem;
+- shows red only when a document shows something wrong; what a data sheet does not state, or a value read just short of its limit, is a question for the reviewer, not a problem;
+- says in each finding what closes it: the page where it shows, and the document or value the contractor sends back;
+- counts the days each form has waited for its answer against the project's answer time (14 calendar days unless the consultant sets another) and lists the forms past it;
 - times each package on the site (upload, AI reading, review up to the answer), on the package page and as a CSV;
 - gives every approved pump a handover record with a QR code: the answer and its date, the values a person confirmed and the approved documents, and a pump passport, opened as a booklet from its QR code, where delivery, installation and warranty are entered by hand and confirmed by the reviewers.
 
@@ -102,7 +105,7 @@ Since 14 Dec every package, BOQ line and rule has a right-click menu. A package 
 
 A package opens with RightFit's draft letter at the top, "not an answer yet", and why it is that letter. Then three steps:
 
-1. **The problems.** The page of the document sits large beside the work, with the quoted line marked in yellow; a click on a problem turns to its page, and the page goes full screen when a reviewer needs to read it. Each problem is kept in the answer or marked not a problem, with the reason. The products are drawn as cards (their size and weight when the documents give them) and each duty point as asked against offered.
+1. **The problems.** The page of the document sits large beside the work, with the quoted lines marked; a click on a problem turns to its page. Every PDF also opens in the browser's own viewer at the cited page, with its page thumbnails, each quoted phrase listed once to copy for Cmd+F, and a second document beside it on the whole screen. Each problem is kept in the answer or marked not a problem, with the reason. The products are drawn as cards (their size and weight when the documents give them) and each duty point as asked against offered.
 2. **The readings.** What the AI read, line by line or a whole page at a time. Violet with a dashed line is what the AI read, black with a solid line is what a person confirmed. Every file carries its fingerprint, so the same file is recognised in another package whatever it is called: the reviewer confirms what a person already confirmed on it there with one click, or sees what was read differently.
 3. **The answer.** The comments in order, ready to copy or to download, or the MAF form filled in with the status and comments as a PDF, with the confirmed values and what was marked not a problem. Once the form is signed, the reviewer records the answer it got (A, B or C), and the BOQ shows it.
 
@@ -440,9 +443,9 @@ AI reads, rules decide. The reading is probabilistic, so every AI part is measur
 | Job | Done by | Compared with | Result so far |
 |---|---|---|---|
 | What kind of document each PDF page is | Our own classifier, trained from scratch | Keyword search | 62 % of pages right against 35 %, on 184 locked pages of real packages; on set A (111 pages of P01 and P02), scored once, 68 % against 27 %, macro F1 0.70 against 0.47; set B not scored. Not used online: only the laptop's `classify_pages` tool for agents |
-| Which product family a form's row belongs to | Our second classifier, trained from scratch on 21 rows | The family's words (keyword rule) | 28 of 37 locked rows right, against 35 for the words: the words win, so the model is not used and is to be marked retired |
+| Which product family a form's row belongs to | Our second classifier, trained from scratch on 21 rows | The family's words (keyword rule) | 28 of 37 locked rows right, against 35 for the words: the words win, so the model is not used and is marked retired on its card |
 | Which products each document covers | AI matching | Text matching | The same answer on all 51 pairs; the AI also says how a document covers a product |
-| Reading values from the documents | AI reader, whose answer a validator refuses when a quote is not on its page, is too long or claims a value is verified (`ingest/validate_reading.py`) | A person | Not measured yet: 95 of 116 values confirmed, 21 not stated in the documents |
+| Reading values from the documents | AI reader, whose answer a validator refuses when a quote is not on its page, is too long or claims a value is verified (`ingest/validate_reading.py`) | A person | The reader gate (`eval/reader_gate/`), since 14 Dec: against the 95 values Luca confirmed on P01 and P02, 71 right, 14 wrong, 10 missed and 1 invented. A change to the reader's instructions, the shape of its answer or its model fails the tests until it scores no worse |
 | Finding the papers a package leaves out | AI with web search (Find what's missing), labelled as AI output | A reviewer searching the makers' sites | Not measured; each paper found is accepted or rejected by a person |
 | Turning a rule typed in words, or a BOQ line, into items to check | AI, labelled as AI output | | Not measured; the reviewer sees each item before it counts |
 | The whole review | RightFit | General AI chatbots | The protocol was written before any run (`eval/chatbot_baseline/`). Scored on P01 and P02 on 9 Dec ([`results.md`](eval/chatbot_baseline/results.md)): every chatbot run answered C on both, RightFit B, Luca A. Chatbots found more real problems on P02, but most of their findings were not worth raising (52 groups against 15 real); RightFit raised 4 against 8 and gave no wrong page or quote. A demonstration: both packages helped build the rules |
@@ -452,7 +455,7 @@ AI reads, rules decide. The reading is probabilistic, so every AI part is measur
   <img alt="Our own models against the plain way, scored once on locked data. Page type, 184 pages: our model 62 %, keywords 35 %. Product family, 37 rows: our model 76 % (28 of 37), family words 95 % (35 of 37)" src="docs/images/models.svg">
 </picture>
 
-More in [`spec/constitution/mission.md`](spec/constitution/mission.md) §8 and in [`eval/`](eval/). The trained models are not in Git: the page classifier keeps the words it learned from real documents, and a few of them are names. They are in a private repository on Hugging Face, `lucaobejdeanu/rightfit-models`, with a card that explains them; it last changed on 21 Nov. Neither model is used online: since 9 Dec the AI reader reads every page there, and the page classifier is left only in the laptop's MCP tool `classify_pages`.
+More in [`spec/constitution/mission.md`](spec/constitution/mission.md) §8 and in [`eval/`](eval/). The trained models are not in Git: the page classifier keeps the words it learned from real documents, and a few of them are names. They are in a private repository on Hugging Face, `lucaobejdeanu/rightfit-models`, with a card that explains them, last brought up to date on 16 Dec. Neither model is used online: since 9 Dec the AI reader reads every page there, and the page classifier is left only in the laptop's MCP tool `classify_pages`.
 
 The two models taught us two things. The first page classifier learned only from public manufacturer PDFs and found 15 % of the data sheet pages of real packages; trained on real packages as well, the second finds 69 %, so a model has to learn from pages like the ones it will read. And words written by someone who knows the trade can beat a model that had too few examples: with 21 training rows for 13 families, the family model got 28 of 37 locked rows right, the family's words 35.
 
@@ -495,25 +498,29 @@ The terms, privacy policy, data processing agreement, cookie policy and legal no
 | The limits and ethics check and the narrative draft | [`docs/limits_and_ethics.md`](docs/limits_and_ethics.md), [`docs/narrative.md`](docs/narrative.md) | 9 Dec 2026 |
 | K3, zips and several zips at once, the BOQ read and added on the site, correcting, reading again and deleting a package, the answer as a PDF, the time per package, the previous revision's comments, the chatbot baseline's results and the session sheet for a new reviewer | [`web/`](web/), [`checks/maf/`](checks/maf/), [`eval/`](eval/) | 10 Dec 2026 |
 | The pump passport as a booklet from its QR code | [`web/src/pages/Booklet.tsx`](web/src/pages/Booklet.tsx) | 10 Dec 2026 |
-| The final presentation as one offline file | [`docs/presentation/`](docs/presentation/) | 13 Dec 2026 |
+| The first presentation as one offline file | [`docs/presentation/`](docs/presentation/) | 13 Dec 2026 |
 | Values compared by measure, unit and range; red only for what a document shows; right-click menus and ticks; reading again for missing values; Inside RightFit drawn and animated | [`checks/maf/`](checks/maf/), [`web/`](web/) | 14 Dec 2026 |
+| The days each form waits and the overdue ones, what closes each finding, a rule's link opening the official text at its sentence, misses and false alarms counted apart, the reader gate, and the Python tests on GitHub | [`web/`](web/), [`checks/maf/`](checks/maf/), [`eval/`](eval/), [`.github/workflows/`](.github/workflows/) | 14 Dec 2026 |
+| B counts as approved at handover; the GWP table checked row by row | [`docs/decisions.md`](docs/decisions.md), [`data/maf/`](data/maf/) | 15 Dec 2026 |
+| Every PDF in the browser's viewer at the cited page; the final presentation; the story on the IAAC blog | [`web/`](web/), [`docs/presentation/`](docs/presentation/), [the blog](https://blog.iaac.net/rightfit-ai-reads-rules-decide-a-person-signs/) | 16 Dec 2026 |
 
-## Where we are (14 Dec 2026)
+## Where we are (16 Dec 2026)
 
 - Two packages are read and checked by a person: P01, a set of Grundfos pumps, and P02, an air handling unit with its outdoor units, at revision 4. Luca confirmed 95 of 116 values and all 15 documents; 21 values are not stated in the documents and stay unclear. On those confirmed values RightFit drafts B for both, where Luca's own reference answer is A (`eval/reference_answers/`): the gap is what we study next.
 - 51 packages of the same project are in RightFit online, in a locked project, with their original files and the BOQ lines.
 - All 28 legal rules in `data/maf/rules.csv` were read in the official text, and each rule's dates pick the law in force on the review date. The other four rules are reviewers' practice and one engineer's input, and each rule shows which it is. Since 17 Nov the rule watch asks the official sources whether the act behind a rule changed (all 28 unchanged on its first run).
 - The fit check finds the right fit in the room, has been tried in Revit 2026 on a test room, and draws the room, the options, the way in and the simulators online; its rules were approved by Luca on 26 Nov.
 - RightFit online has been live since 20 Nov, with Google sign-in, and since 21 Nov the reviewers do the review there and only there. Since 9 Dec a package is also added and read there, so a reviewer needs nothing but a browser; the laptop app is kept for development and for scanned pages that need OCR.
-- Since 21 Nov our two scored models are in a private repository on Hugging Face, with a card for the whole project. Neither is used online; the page classifier stays only as a tool for agents on the laptop, and the family classifier, beaten by the family's words, is to be marked retired.
-- Check G, the GWP table, the handover record and the pump passport are in as proposed: Luca still decides whether a B answer counts as approved for the handover, the four questions in `docs/sustainability_values.md`, and each row of the GWP table, which counts only once he has confirmed it.
+- Since 21 Nov our two scored models are in a private repository on Hugging Face, with a card for the whole project. Neither is used online; the page classifier stays only as a tool for agents on the laptop, and the family classifier, beaten by the family's words, is marked retired.
+- Check G, the GWP table, the handover record and the pump passport are in. Luca decided on 15 Dec that a B answer counts as approved for the handover, answered the four questions in `docs/sustainability_values.md` (check G stays information only, the scheme is chosen per project, an EPD is kept as its own document) and checked all 32 rows of the GWP table.
 - Since 9 Dec a package can be read online, Find what's missing looks for the papers a package leaves out, and the MAF checks run in TypeScript in the site's Worker, checked against the Python on every push. Five new checks (control panel, K1, K2, O1, O2) came from Luca's reading of what the chatbots found; with them P01 goes from 13 flags to 8, still B. Their new readings stay unclear until a person confirms them.
 - On 10 Dec the proof of concept (#18) ran on a package RightFit had never seen, a MAGNA3 pump: sent as a zip in 7 s and read online in 1 min 22 s. What stopped it became fixes the same day (zips, the duty point from the form and the data sheet, the BOQ line by duty).
 - The chatbot baseline is scored on P01 and P02 (`eval/chatbot_baseline/results.md`): every chatbot answered C on both, RightFit drafts B, Luca's answer is A. The session sheet for a new reviewer and a practising one is in `eval/reviewer_session/protocol.md` (#21, #22).
 - A pump on the primary of a domestic hot water exchanger is read as circulation, so it no longer asks for the drinking water approval.
 - Since 14 Dec values compare as numbers with their measure, in any spelling, unit or range, and red is kept for what a document shows to be wrong; a value a data sheet does not state is a question. A package that already has its answer can be read again for the values it never had, without touching what a person confirmed.
-- The final presentation is one offline file with its animations (`docs/presentation/index.html`: arrows to move, N for the speaker notes, F for full screen).
-- 301 tests for the Python part (`pytest`, 9 skipped) and 172 for RightFit online (`npm test` in `web/`) pass.
+- The AI reader has a gate since 14 Dec: on P01 and P02 it reads 71 of the 95 confirmed values right, 14 wrong, misses 10 and invents 1, and no change to it goes in that scores worse.
+- The final presentation, for 17 Dec, is one offline file with its animations ([open it](https://htmlpreview.github.io/?https://github.com/iaac-maai/RightFit/blob/main/docs/presentation/index.html), or download `docs/presentation/index.html`; the longer first version is `long.html`, and the demo plays when `demo.mp4` sits beside it: arrows to move, N for the speaker notes, F for full screen). The story of the project is on the [IAAC blog](https://blog.iaac.net/rightfit-ai-reads-rules-decide-a-person-signs/).
+- 314 tests for the Python part (`pytest`, 9 skipped) and 183 for RightFit online (`npm test` in `web/`) pass.
 - All the packages come from one project, so for now the results are a demonstration, not an evaluation.
 
 The project started as a kitchen hood selector. On 5 Nov 2026 the team moved it to MAF review, and the hood version stays in the Git history.
